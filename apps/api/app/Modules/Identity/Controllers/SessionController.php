@@ -53,6 +53,7 @@ final class SessionController
             'email' => $user->email,
             'organization_id' => (string) $user->organization_id,
             'permissions' => $user->must_change_password ? [] : $permissions->for($user),
+            'is_owner' => $permissions->isOwner($user),
             'preferences' => $user->preferences,
             'must_change_password' => $user->must_change_password,
         ]]);

@@ -55,7 +55,7 @@ final class OrganizationController
     public function permissions(Request $request, Permissions $permissions): JsonResponse
     {
         if (!$this->allowed($request, $permissions, 'identity.role.read')) return $this->denied();
-        return response()->json(['data' => ['delegable' => Permissions::DELEGABLE, 'protected' => Permissions::ADMIN]]);
+        return response()->json(['data' => ['delegable' => Permissions::DELEGABLE, 'protected' => Permissions::PROTECTED]]);
     }
 
     public function roles(Request $request, Permissions $permissions): JsonResponse

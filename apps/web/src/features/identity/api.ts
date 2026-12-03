@@ -1,6 +1,6 @@
 import type { Preferences } from "@/lib/preferences/definition"
 
-export type IdentityProfile = { id: string; name: string; email: string; organization_id: string; permissions: string[]; preferences: Preferences | null; must_change_password: boolean }
+export type IdentityProfile = { id: string; name: string; email: string; organization_id: string; permissions: string[]; preferences: Preferences | null; must_change_password: boolean; is_owner: boolean }
 export type PageMeta = { page: number; last_page: number; total: number; currency_code?: string }
 export type Envelope<T> = { data: T; meta?: PageMeta }
 export type Company = { id: string | number; code: string; name: string; name_en: string | null; email: string | null; phone: string | null; address: string | null; currency_code: string; timezone: string }
@@ -16,6 +16,7 @@ export class IdentityError extends Error {
       status === 403 ? "لا تملك صلاحية تنفيذ هذه العملية، أو يلزم تغيير كلمة المرور." :
       status === 404 ? "الخدمة غير مفعلة أو السجل غير متاح." :
       status === 409 ? "تغيّر السجل منذ فتحه. حدّث القائمة قبل التعديل مجدداً." :
+      status === 413 ? "حجم الملف أكبر من الحد المسموح به على الخادم." :
       status === 419 ? "انتهى رمز الحماية. أعد المحاولة بعد التحقق من حالة الجلسة." :
       status === 422 ? "تحقق من الحقول المدخلة أو كلمة المرور الحالية." :
       status === 429 ? "محاولات كثيرة. أعد المحاولة لاحقاً." :
@@ -25,7 +26,7 @@ export class IdentityError extends Error {
 }
 export function messageFor(error: unknown) { return error instanceof IdentityError ? error.message : "تعذر الاتصال بالخادم. تحقق من تشغيل الخدمة." }
 
-const paths = /^(?:auth\/(?:csrf|login|me|logout)|profile\/(?:preferences|password)|organization(?:\/branches(?:\/[1-9][0-9]{0,17})?)?|identity\/(?:users(?:\/[1-9][0-9]{0,17})?|roles(?:\/[1-9][0-9]{0,17})?|permissions|audit)|catalog\/(?:product|service|bundle)\/(?:types|items(?:\/[1-9][0-9]{0,17})?))$/
+const paths = /^(?:auth\/(?:csrf|login|me|logout)|profile\/(?:preferences|password)|organization(?:\/branches(?:\/[1-9][0-9]{0,17})?)?|identity\/(?:users(?:\/[1-9][0-9]{0,17})?|roles(?:\/[1-9][0-9]{0,17})?|permissions|audit)|catalog\/(?:product|service|bundle)\/(?:types|items(?:\/[1-9][0-9]{0,17}(?:\/media(?:\/links|\/[1-9][0-9]{0,17})?)?)?))$/
 export function identityUrl(path: string, page?: number, filters?: { q?: string; status?: string; sort?: string }) {
   if (!paths.test(path)) throw new Error("Unsupported identity API path")
   if (page !== undefined && (!Number.isSafeInteger(page) || page < 1 || page > 10000)) throw new Error("Invalid page")
@@ -57,17 +58,29 @@ async function send<T>(path: string, options: RequestInit = {}, page?: number, f
 export function getIdentity<T>(path: string, page?: number, signal?: AbortSignal, filters?: { q?: string; status?: string; sort?: string }) {
   return send<T>(path, { signal }, page, filters)
 }
-export async function mutateIdentity<T>(path: string, method: "POST" | "PATCH", data: Record<string, unknown>) {
+async function write<T>(path: string, method: "POST" | "PATCH" | "DELETE", body?: BodyInit, contentType?: string): Promise<Envelope<T>> {
   // Fresh CSRF for each deliberate write, never persist a token or replay an uncertain mutation.
   const { data: csrf } = await getIdentity<{csrf_token: string}>("auth/csrf")
   if (typeof csrf.csrf_token !== "string" || !csrf.csrf_token) throw new IdentityError(502)
-  return send<T>(path, { method, headers: { "Content-Type": "application/json", "X-CSRF-TOKEN": csrf.csrf_token }, body: JSON.stringify(data) })
+  const headers = new Headers({ "X-CSRF-TOKEN": csrf.csrf_token })
+  if (contentType) headers.set("Content-Type", contentType)
+  return send<T>(path, { method, headers, body })
+}
+export function mutateIdentity<T>(path: string, method: "POST" | "PATCH", data: Record<string, unknown>) {
+  return write<T>(path, method, JSON.stringify(data), "application/json")
+}
+// Multipart uploads let the browser set the boundary; the file is never read into memory by the client code.
+export function uploadIdentity<T>(path: string, form: FormData) {
+  return write<T>(path, "POST", form)
+}
+export function deleteIdentity<T>(path: string, data?: Record<string, unknown>) {
+  return write<T>(path, "DELETE", data ? JSON.stringify(data) : undefined, data ? "application/json" : undefined)
 }
 export function profileIsValid(value: unknown): value is IdentityProfile {
   if (!value || typeof value !== "object") return false
   const v = value as Partial<IdentityProfile>
   return typeof v.id === "string" && typeof v.name === "string" && typeof v.email === "string" && typeof v.organization_id === "string" &&
-    Array.isArray(v.permissions) && v.permissions.every(x => typeof x === "string") && typeof v.must_change_password === "boolean"
+    Array.isArray(v.permissions) && v.permissions.every(x => typeof x === "string") && typeof v.must_change_password === "boolean" && typeof v.is_owner === "boolean"
 }
 export const permissionLabels: Record<string,string> = {
  "organization.profile.read":"قراءة بيانات الشركة","organization.profile.update":"تعديل بيانات الشركة",

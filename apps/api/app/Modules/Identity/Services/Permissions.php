@@ -7,9 +7,11 @@ use Illuminate\Support\Facades\DB;
 
 final class Permissions
 {
-    public const DELEGABLE = ['organization.profile.read', 'identity.user.read', 'identity.role.read', 'identity.audit.read'];
-    public const ADMIN = ['organization.profile.update', 'organization.branch.manage', 'identity.user.manage', 'identity.role.manage', 'catalog.read', 'catalog.manage'];
-    public const REGISTERED = [...self::DELEGABLE, ...self::ADMIN];
+    // Capabilities a non-owner role may hold when the owner assigns them to it.
+    public const DELEGABLE = ['organization.profile.read', 'identity.user.read', 'identity.role.read', 'identity.audit.read', 'catalog.read', 'catalog.manage'];
+    // Capabilities reserved to the owner role.
+    public const PROTECTED = ['organization.profile.update', 'organization.branch.manage', 'identity.user.manage', 'identity.role.manage'];
+    public const REGISTERED = [...self::DELEGABLE, ...self::PROTECTED];
 
     public function for(User $user): array
     {

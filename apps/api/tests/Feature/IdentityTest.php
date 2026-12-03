@@ -3,55 +3,9 @@
 namespace Tests\Feature;
 
 use App\Modules\Identity\Models\User;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
-use Tests\TestCase;
 
-final class IdentityTest extends TestCase
+final class IdentityTest extends IsolatedDatabaseTestCase
 {
-    private bool $transactionStarted = false;
-
-    protected function setUp(): void
-    {
-        parent::setUp();
-        // No migrate:fresh or database truncation. Check the actual server database before any schema or data write.
-        if (!app()->environment('testing') || DB::connection()->getDriverName() !== 'pgsql' ||
-            DB::selectOne('select current_database() as name')->name !== 'al_riyada_control_test') {
-            throw new \RuntimeException('Refusing identity tests outside the isolated PostgreSQL test database.');
-        }
-        $this->artisan('migrate', ['--force' => true])->assertSuccessful();
-        DB::beginTransaction();
-        $this->transactionStarted = true;
-        config(['identity.enabled' => true, 'session.driver' => 'array', 'cache.default' => 'array']);
-    }
-
-    protected function tearDown(): void
-    {
-        if ($this->transactionStarted) DB::rollBack();
-        parent::tearDown();
-    }
-
-    private function user(string $suffix, bool $grant = false): User
-    {
-        $org = DB::table('organizations')->insertGetId(['code' => 'test_'.$suffix, 'name' => 'Synthetic']);
-        $user = new User(['name' => 'Synthetic', 'email' => $suffix.'@example.test', 'password' => Hash::make('Synthetic-pass-123')]);
-        $user->organization_id = $org;
-        $user->save();
-        $user->refresh();
-        if ($grant) {
-            $role = DB::table('roles')->insertGetId(['organization_id' => $org, 'key' => 'reader', 'name' => 'Reader']);
-            DB::table('permissions')->insertOrIgnore(['key' => 'identity.user.read']);
-            DB::table('role_permissions')->insert(['role_id' => $role, 'permission_key' => 'identity.user.read']);
-            DB::table('role_assignments')->insert(['organization_id' => $org, 'user_id' => $user->id, 'role_id' => $role]);
-        }
-        return $user;
-    }
-
-    private function asSession(User $user): self
-    {
-        return $this->actingAs($user, 'web')->withSession(['identity_version' => $user->session_version]);
-    }
-
     public function test_disabled_pilot_and_guest_are_denied(): void
     {
         config(['identity.enabled' => false]);
@@ -72,7 +26,7 @@ final class IdentityTest extends TestCase
 
     public function test_scoped_permissions_and_no_cross_organization_users(): void
     {
-        $reader = $this->user('reader', true);
+        $reader = $this->user('reader', ['identity.user.read']);
         $other = $this->user('other');
         $this->asSession($reader)->getJson('/api/v1/identity/users?organization_id='.$other->organization_id)
             ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.email', $reader->email)->assertJsonMissingPath('data.0.password');
@@ -104,7 +58,7 @@ final class IdentityTest extends TestCase
     }
     public function test_disabled_accounts_and_organizations_cannot_continue(): void
     {
-        $user = $this->user('inactive', true);
+        $user = $this->user('inactive', ['identity.user.read']);
         $user->active = false;
         $user->save();
         $this->asSession($user)->getJson('/api/v1/auth/me')->assertUnauthorized();
@@ -116,7 +70,7 @@ final class IdentityTest extends TestCase
 
     public function test_database_rejects_cross_organization_role_assignment(): void
     {
-        $a = $this->user('grant_a', true);
+        $a = $this->user('grant_a', ['identity.user.read']);
         $b = $this->user('grant_b');
         $role = DB::table('roles')->where('organization_id', $a->organization_id)->value('id');
         // Nested transaction creates a PostgreSQL savepoint for the expected constraint failure.
@@ -128,18 +82,6 @@ final class IdentityTest extends TestCase
         } catch (\Illuminate\Database\QueryException $exception) {
             $this->assertSame('23503', (string) $exception->getCode());
         }
-    }
-
-    private function owner(string $suffix): User
-    {
-        $user = $this->user($suffix);
-        $role = DB::table('roles')->insertGetId(['organization_id' => $user->organization_id, 'key' => 'owner', 'name' => 'Owner']);
-        foreach (\App\Modules\Identity\Services\Permissions::REGISTERED as $key) {
-            DB::table('permissions')->insertOrIgnore(['key' => $key]);
-            DB::table('role_permissions')->insert(['role_id' => $role, 'permission_key' => $key]);
-        }
-        DB::table('role_assignments')->insert(['organization_id' => $user->organization_id, 'user_id' => $user->id, 'role_id' => $role]);
-        return $user;
     }
 
     public function test_company_and_branches_are_owner_managed_and_audited(): void
@@ -189,7 +131,7 @@ final class IdentityTest extends TestCase
     {
         $owner = $this->owner('admin_scope');
         $other = $this->owner('other_scope');
-        $reader = $this->user('unprivileged', true);
+        $reader = $this->user('unprivileged', ['identity.user.read']);
         $payload = ['name' => 'Edited', 'email' => $other->email, 'role_ids' => [], 'active' => false, 'current_password' => 'Synthetic-pass-123'];
         $this->asSession($owner)->patchJson('/api/v1/identity/users/'.$other->id, $payload)->assertNotFound();
         $this->postJson('/api/v1/identity/roles', ['key' => 'test', 'name' => 'Test', 'permissions' => [], 'current_password' => 'wrong'])->assertUnprocessable();
@@ -242,6 +184,6 @@ final class IdentityTest extends TestCase
         $this->postJson('/api/v1/catalog/product/items',$payload)->assertUnprocessable();
         $this->asSession($other)->postJson('/api/v1/catalog/service/items',$payload)->assertUnprocessable();
         $this->getJson('/api/v1/catalog/service/types')->assertOk()->assertJsonCount(0,'data');
-        $this->asSession($this->user('catalog_reader',true))->getJson('/api/v1/catalog/service/items')->assertForbidden();
+        $this->asSession($this->user('catalog_reader', ['identity.user.read']))->getJson('/api/v1/catalog/service/items')->assertForbidden();
     }
 }

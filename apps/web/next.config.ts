@@ -10,15 +10,26 @@ const identityPaths = [
   "identity/permissions", "identity/audit",
   "catalog/:kind(product|service|bundle)/types", "catalog/:kind(product|service|bundle)/items",
   "catalog/:kind(product|service|bundle)/items/:id([1-9][0-9]{0,17})",
+  "catalog/:kind(product|service|bundle)/items/:id([1-9][0-9]{0,17})/media",
+  "catalog/:kind(product|service|bundle)/items/:id([1-9][0-9]{0,17})/media/links",
+  "catalog/:kind(product|service|bundle)/items/:id([1-9][0-9]{0,17})/media/:media([1-9][0-9]{0,17})",
 ];
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   async rewrites() {
     // Local pilot only, fixed loopback upstream; no arbitrary destination or public production proxy.
-    return pilot ? identityPaths.map(path => ({
-      source: "/identity-api/" + path,
-      destination: "http://127.0.0.1:8000/api/v1/" + path.replace(":id([1-9][0-9]{0,17})", ":id").replace(":kind(product|service|bundle)", ":kind"),
-    })) : [];
+    if (!pilot) return [];
+    return [
+      ...identityPaths.map(path => ({
+        source: "/identity-api/" + path,
+        destination: "http://127.0.0.1:8000/api/v1/" + path
+          .replace(":id([1-9][0-9]{0,17})", ":id")
+          .replace(":media([1-9][0-9]{0,17})", ":media")
+          .replace(":kind(product|service|bundle)", ":kind"),
+      })),
+      // Uploaded catalog media from the API's public storage disk (php artisan storage:link).
+      { source: "/identity-media/:path*", destination: "http://127.0.0.1:8000/storage/:path*" },
+    ];
   },
 };
 

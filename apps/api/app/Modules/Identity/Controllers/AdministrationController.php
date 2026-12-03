@@ -72,7 +72,7 @@ final class AdministrationController
     {
         $rules = [
             'name' => ['required', 'string', 'max:160'],
-            'permissions' => ['present', 'array', 'max:4'],
+            'permissions' => ['present', 'array', 'max:6'],
             'permissions.*' => ['required', 'string', 'distinct', Rule::in(Permissions::DELEGABLE)],
         ];
         if ($create) $rules['key'] = ['required', 'regex:/^[a-z][a-z0-9_]{0,63}$/', 'not_in:owner'];
