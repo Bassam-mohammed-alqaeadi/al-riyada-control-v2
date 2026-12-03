@@ -103,7 +103,7 @@ final class CatalogMediaTest extends IsolatedDatabaseTestCase
         $payload = ['type_id'=>$type,'code'=>'sample-1','name'=>'Synthetic item','price_mode'=>'quote','amount'=>null,'status'=>'draft','attributes'=>[]];
         $this->postJson('/api/v1/catalog/product/items', $payload + ['current_password'=>self::PASSWORD])->assertUnprocessable();
         $item = $this->postJson('/api/v1/catalog/product/items', $payload)->assertCreated()->json('data.id');
-        $this->patchJson('/api/v1/catalog/product/items/'.$item, $payload + ['revision'=>1,'status'=>'published'])
+        $this->patchJson('/api/v1/catalog/product/items/'.$item, array_replace($payload, ['revision'=>1,'status'=>'published']))
             ->assertOk()->assertJsonPath('data.status','published')->assertJsonPath('data.published_by',(string)$manager->id);
         $this->postJson('/api/v1/catalog/product/items/'.$item.'/media/links', ['media_kind'=>'video','url'=>'https://example.test/clip.mp4'])->assertCreated();
         $this->postJson('/api/v1/identity/roles', ['key'=>'x','name'=>'X','permissions'=>[],'current_password'=>self::PASSWORD])->assertForbidden();
