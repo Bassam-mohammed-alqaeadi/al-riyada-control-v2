@@ -58,8 +58,9 @@ test("external media links require HTTPS without credentials and known embeds ar
  for(const url of ["https://www.youtube.com/watch?v=bad","https://evil.example/embed/abc","http://youtube.com/watch?v=dQw4w9WgXcQ","/storage/catalog/1.mp4"])assert.equal(videoEmbedUrl(url),null)
 })
 test("uploaded media is proxied same-origin while external and preview sources pass through",()=>{
- assert.equal(mediaSrc({url:"/storage/catalog/1/product/2/photo.png"}),"/identity-media/catalog/1/product/2/photo.png")
- assert.equal(mediaSrc({url:"/storage/catalog/1/product 2/a b.png"}),"/identity-media/catalog/1/product%202/a%20b.png")
+ assert.equal(mediaSrc({url:"/api/v1/media/catalog/1/product/2/photo.png"}),"/identity-media/catalog/1/product/2/photo.png")
+ assert.equal(mediaSrc({url:"/api/v1/media/catalog/1/product 2/a b.png"}),"/identity-media/catalog/1/product%202/a%20b.png")
+ assert.equal(mediaSrc({url:"/storage/catalog/1/product/2/photo.png"}),"/storage/catalog/1/product/2/photo.png")
  assert.equal(mediaSrc({url:"https://example.test/a.jpg"}),"https://example.test/a.jpg")
  assert.equal(mediaSrc({url:"blob:http://localhost/abc"}),"blob:http://localhost/abc")
  assert.equal(mediaKindFor("IMAGE/PNG"),"image")

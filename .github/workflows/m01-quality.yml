@@ -65,8 +65,9 @@ jobs:
           node-version: '22.23.2'
           cache: npm
           cache-dependency-path: apps/web/package-lock.json
-      # Each verification step writes the tail of its output to the job summary so that
-      # failures stay readable on the pull request without downloading the full log.
+      # Each verification step writes the tail of its output to the job summary, and a
+      # failure also becomes an error annotation, so that failures stay readable on the
+      # pull request without downloading the full log.
       - name: Verify locked backend and tests
         working-directory: apps/api
         run: |
@@ -86,6 +87,9 @@ jobs:
             tail -n 80 /tmp/api-verify.log
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$status" -ne 0 ]; then
+            printf '::error title=Backend verification failed::%s\n' "$(tail -n 40 /tmp/api-verify.log | cut -c1-200 | tr -d '\r' | awk '{ gsub(/%/, "%25"); printf "%s%s", (NR > 1 ? "%0A" : ""), $0 }')"
+          fi
           exit "$status"
       - name: Verify locked frontend
         working-directory: apps/web
@@ -109,6 +113,9 @@ jobs:
             tail -n 80 /tmp/web-verify.log
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$status" -ne 0 ]; then
+            printf '::error title=Frontend verification failed::%s\n' "$(tail -n 40 /tmp/web-verify.log | cut -c1-200 | tr -d '\r' | awk '{ gsub(/%/, "%25"); printf "%s%s", (NR > 1 ? "%0A" : ""), $0 }')"
+          fi
           exit "$status"
       - name: Local integration on isolated runner
         shell: bash
@@ -143,6 +150,9 @@ jobs:
             tail -n 20 /tmp/arc-web.log 2>/dev/null || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$status" -ne 0 ]; then
+            printf '::error title=Local integration failed::%s\n' "$( { tail -n 20 /tmp/integration.log; tail -n 10 /tmp/arc-api.log 2>/dev/null; tail -n 10 /tmp/arc-web.log 2>/dev/null; } | cut -c1-200 | tr -d '\r' | awk '{ gsub(/%/, "%25"); printf "%s%s", (NR > 1 ? "%0A" : ""), $0 }')"
+          fi
           exit "$status"
       - name: Check lockfiles remain unchanged
         run: |

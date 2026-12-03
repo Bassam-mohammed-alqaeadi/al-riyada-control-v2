@@ -27,8 +27,8 @@ const nextConfig: NextConfig = {
           .replace(":media([1-9][0-9]{0,17})", ":media")
           .replace(":kind(product|service|bundle)", ":kind"),
       })),
-      // Uploaded catalog media from the API's public storage disk (php artisan storage:link).
-      { source: "/identity-media/:path*", destination: "http://127.0.0.1:8000/storage/:path*" },
+      // Uploaded catalog media is streamed by the API for the signed-in session; no public storage symlink is required.
+      { source: "/identity-media/:path*", destination: "http://127.0.0.1:8000/api/v1/media/:path*" },
     ];
   },
 };

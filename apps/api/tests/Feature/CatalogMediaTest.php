@@ -28,32 +28,40 @@ final class CatalogMediaTest extends IsolatedDatabaseTestCase
         $this->post($base, ['media_kind'=>'image','file'=>UploadedFile::fake()->create('payload.php', 4, 'text/x-php'),'current_password'=>self::PASSWORD])->assertUnprocessable();
         $this->post($base, ['media_kind'=>'image','file'=>UploadedFile::fake()->create('large.png', 6000, 'image/png'),'current_password'=>self::PASSWORD])->assertUnprocessable();
         $this->post($base, ['media_kind'=>'image','file'=>UploadedFile::fake()->create('photo.png', 12, 'image/png'),'current_password'=>'wrong-password'])->assertUnprocessable();
-        Storage::disk('public')->assertDirectoryEmpty('catalog');
+        Storage::disk('public')->assertMissing('catalog');
 
         $upload = $this->post($base, ['media_kind'=>'image','file'=>UploadedFile::fake()->create('photo.png', 12, 'image/png'),'title'=>'العبوة','current_password'=>self::PASSWORD])
             ->assertCreated()->assertJsonPath('data.media_kind','image')->assertJsonPath('data.source','upload')
             ->assertJsonPath('data.mime_type','image/png')->assertJsonPath('data.size_bytes',12288)
             ->assertJsonPath('data.title','العبوة')->assertJsonPath('data.sort_order',1)->json('data');
-        $this->assertStringStartsWith('/storage/catalog/'.$owner->organization_id.'/product/'.$item.'/', $upload['url']);
-        Storage::disk('public')->assertExists(substr($upload['url'], strlen('/storage/')));
+        $this->assertStringStartsWith('/api/v1/media/catalog/'.$owner->organization_id.'/product/'.$item.'/', $upload['url']);
+        Storage::disk('public')->assertExists(substr($upload['url'], strlen('/api/v1/media/')));
+        // The application streams the stored file for the signed-in organization and never exposes a public storage path.
+        $file = $this->get($upload['url'])->assertOk()->assertHeader('Content-Type', 'image/png');
+        $this->assertStringContainsString('private', (string) $file->headers->get('Cache-Control'));
+        $this->get('/api/v1/media/catalog/'.$owner->organization_id.'/product/'.$item.'/00000000-0000-4000-8000-000000000000.png')->assertNotFound();
 
         $this->postJson($base.'/links', ['media_kind'=>'video','url'=>'http://example.test/clip.mp4','current_password'=>self::PASSWORD])->assertUnprocessable();
         $this->postJson($base.'/links', ['media_kind'=>'video','url'=>'https://user:secret@example.test/clip.mp4','current_password'=>self::PASSWORD])->assertUnprocessable();
         $link = $this->postJson($base.'/links', ['media_kind'=>'video','url'=>'https://www.youtube.com/watch?v=dQw4w9WgXcQ','title'=>'شرح الاستخدام','current_password'=>self::PASSWORD])
             ->assertCreated()->assertJsonPath('data.source','external')->assertJsonPath('data.sort_order',2)->json('data');
+        $document = $this->post($base, ['media_kind'=>'document','file'=>UploadedFile::fake()->create('manual.pdf', 8, 'application/pdf'),'current_password'=>self::PASSWORD])
+            ->assertCreated()->assertJsonPath('data.sort_order',3)->json('data');
+        $this->assertStringContainsString('attachment', (string) $this->get($document['url'])->assertOk()->headers->get('Content-Disposition'));
 
-        $this->getJson($base)->assertOk()->assertJsonCount(2,'data')->assertJsonPath('data.0.id',$upload['id'])->assertJsonPath('data.1.id',$link['id']);
-        $this->getJson('/api/v1/catalog/product/items')->assertOk()->assertJsonPath('data.0.media_count',2);
+        $this->getJson($base)->assertOk()->assertJsonCount(3,'data')->assertJsonPath('data.0.id',$upload['id'])->assertJsonPath('data.1.id',$link['id']);
+        $this->getJson('/api/v1/catalog/product/items')->assertOk()->assertJsonPath('data.0.media_count',3);
 
         $this->patchJson($base.'/'.$upload['id'], ['title'=>'صورة العبوة','title_en'=>'Pack photo','sort_order'=>5,'current_password'=>self::PASSWORD])
             ->assertOk()->assertJsonPath('data.title','صورة العبوة')->assertJsonPath('data.title_en','Pack photo')->assertJsonPath('data.sort_order',5);
         $this->patchJson($base.'/'.$upload['id'], ['title'=>null,'title_en'=>null,'sort_order'=>0])->assertUnprocessable();
 
         $this->deleteJson($base.'/'.$upload['id'], ['current_password'=>self::PASSWORD])->assertOk()->assertJsonPath('data.status','deleted');
-        Storage::disk('public')->assertMissing(substr($upload['url'], strlen('/storage/')));
+        Storage::disk('public')->assertMissing(substr($upload['url'], strlen('/api/v1/media/')));
+        $this->get($upload['url'])->assertNotFound();
         $this->deleteJson($base.'/'.$upload['id'], ['current_password'=>self::PASSWORD])->assertNotFound();
         $this->deleteJson($base.'/'.$link['id'], ['current_password'=>self::PASSWORD])->assertOk();
-        $this->getJson($base)->assertOk()->assertJsonCount(0,'data');
+        $this->getJson($base)->assertOk()->assertJsonCount(1,'data');
         foreach (['catalog.media.upload','catalog.media.link','catalog.media.update','catalog.media.delete'] as $action) {
             $this->assertDatabaseHas('audit_events', ['actor_id'=>$owner->id,'action'=>$action,'resource_type'=>'catalog_media']);
         }
@@ -67,15 +75,22 @@ final class CatalogMediaTest extends IsolatedDatabaseTestCase
         $item = $this->item($owner);
         $base = '/api/v1/catalog/product/items/'.$item.'/media';
         $this->postJson($base.'/links', ['media_kind'=>'image','url'=>'https://example.test/photo.jpg','current_password'=>self::PASSWORD])->assertCreated();
+        $file = $this->post($base, ['media_kind'=>'image','file'=>UploadedFile::fake()->create('photo.png', 12, 'image/png'),'current_password'=>self::PASSWORD])->assertCreated()->json('data');
 
         $this->asSession($other)->getJson($base)->assertNotFound();
         $this->postJson($base.'/links', ['media_kind'=>'image','url'=>'https://example.test/other.jpg','current_password'=>self::PASSWORD])->assertNotFound();
+        $this->get($file['url'])->assertForbidden();
         $this->asSession($owner)->getJson('/api/v1/catalog/service/items/'.$item.'/media')->assertNotFound();
 
-        $this->asSession($this->user('media_reader', ['catalog.read']))->getJson($base)->assertOk()->assertJsonCount(1,'data');
+        // A delegated reader inside the same organization sees the record and its file but cannot write.
+        $this->asSession($this->staff($owner, 'media_reader', ['catalog.read']))->getJson($base)->assertOk()->assertJsonCount(2,'data');
+        $this->get($file['url'])->assertOk();
         $this->postJson($base.'/links', ['media_kind'=>'image','url'=>'https://example.test/reader.jpg'])->assertForbidden();
         $this->post($base, ['media_kind'=>'image','file'=>UploadedFile::fake()->create('photo.png', 12, 'image/png')])->assertForbidden();
         $this->asSession($this->user('media_guest'))->getJson($base)->assertForbidden();
+        $this->get($file['url'])->assertForbidden();
+        $this->app['auth']->forgetGuards();
+        $this->get($file['url'])->assertUnauthorized();
     }
 
     public function test_delegated_manager_writes_without_owner_password_and_cannot_administer_identity(): void

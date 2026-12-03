@@ -687,7 +687,7 @@ paths:
           description: Rate limited
     post:
       operationId: uploadCatalogMedia
-      summary: Upload one image, video or document to the public storage disk
+      summary: Upload one image, video or document to the catalog media storage
       security: [{sessionCookie: []}]
       parameters:
         - name: kind
@@ -842,6 +842,47 @@ paths:
           description: Invalid CSRF token
         '422':
           description: Invalid input
+        '429':
+          description: Rate limited
+  /media/catalog/{organization}/{kind}/{item}/{file}:
+    get:
+      operationId: readCatalogMediaFile
+      summary: Stream one uploaded catalog file to a session that may read the catalog
+      description: The url of an uploaded CatalogMedia record; documents are sent as attachments.
+      security: [{sessionCookie: []}]
+      parameters:
+        - name: organization
+          in: path
+          required: true
+          schema: {type: string, pattern: '^[1-9][0-9]{0,17}$'}
+        - name: kind
+          in: path
+          required: true
+          schema: {type: string, enum: [product, service, bundle]}
+        - name: item
+          in: path
+          required: true
+          schema: {type: string, pattern: '^[1-9][0-9]{0,17}$'}
+        - name: file
+          in: path
+          required: true
+          schema: {type: string, pattern: '^[0-9a-fA-F-]{36}\.[a-z0-9]{1,10}$'}
+      responses:
+        '200':
+          description: File content with its stored media type; range requests are supported
+          content:
+            image/*:
+              schema: {type: string, format: binary}
+            video/*:
+              schema: {type: string, format: binary}
+            application/pdf:
+              schema: {type: string, format: binary}
+        '401':
+          description: Missing or stale session
+        '403':
+          description: Permission denied or another organization
+        '404':
+          description: Pilot disabled or file missing
         '429':
           description: Rate limited
 components:

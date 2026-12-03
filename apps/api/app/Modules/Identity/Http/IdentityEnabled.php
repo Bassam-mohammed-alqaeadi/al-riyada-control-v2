@@ -4,6 +4,7 @@ namespace App\Modules\Identity\Http;
 
 use Closure;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\Response;
 
 final class IdentityEnabled
@@ -14,7 +15,10 @@ final class IdentityEnabled
             return response()->json(['error' => ['code' => 'NOT_FOUND', 'message' => 'Not found']], 404);
         }
         $response = $next($request);
-        $response->headers->set('Cache-Control', 'no-store, private');
+        // JSON carries session-scoped data and must never be stored; streamed media keeps the cache policy of its controller.
+        if (!$response instanceof BinaryFileResponse) {
+            $response->headers->set('Cache-Control', 'no-store, private');
+        }
         return $response;
     }
 }

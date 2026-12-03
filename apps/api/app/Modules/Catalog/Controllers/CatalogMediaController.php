@@ -58,9 +58,8 @@ final class CatalogMediaController
 
     private function publicUrl(string $path): string
     {
-        // Same-origin path only; the web application proxies it to the API's public storage.
-        $url = Storage::disk('public')->url($path);
-        return parse_url($url, PHP_URL_PATH) ?: $url;
+        // Path of the streaming endpoint on the API origin; the web application proxies it for same-origin media.
+        return '/api/v1/media/'.$path;
     }
 
     private function insert(User $actor, $scope, array $values, string $action, string $errorKey, ?string $storedPath = null): JsonResponse

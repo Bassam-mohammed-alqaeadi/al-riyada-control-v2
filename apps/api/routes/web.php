@@ -2,6 +2,7 @@
 
 use App\Modules\Catalog\Controllers\CatalogController;
 use App\Modules\Catalog\Controllers\CatalogMediaController;
+use App\Modules\Catalog\Controllers\CatalogMediaFileController;
 use App\Modules\Identity\Controllers\OrganizationController;
 use App\Modules\Identity\Controllers\AdministrationController;
 use App\Modules\Identity\Controllers\ProfileController;
@@ -11,6 +12,12 @@ use App\Modules\Identity\Http\RequireActiveSession;
 use Illuminate\Support\Facades\Route;
 
 // Native Laravel web session and CSRF middleware; same-origin integration only.
+// Uploaded media keeps its own request budget so a page of images cannot exhaust the JSON API limiter.
+Route::prefix('api/v1')->middleware([IdentityEnabled::class, RequireActiveSession::class])->group(function (): void {
+    Route::get('media/catalog/{organization}/{kind}/{item}/{file}', [CatalogMediaFileController::class, 'show'])
+        ->where(['organization' => '[1-9][0-9]{0,17}', 'kind' => 'product|service|bundle', 'item' => '[1-9][0-9]{0,17}', 'file' => '[0-9a-fA-F-]{36}\.[a-z0-9]{1,10}'])
+        ->middleware('throttle:240,1,catalog-media-file');
+});
 Route::prefix('api/v1')->middleware([IdentityEnabled::class, 'throttle:60,1,identity-api'])->group(function (): void {
     Route::get('auth/csrf', [SessionController::class, 'csrf']);
     Route::post('auth/login', [SessionController::class, 'login'])->middleware('throttle:10,1,identity-login');

@@ -51,6 +51,22 @@ abstract class IsolatedDatabaseTestCase extends TestCase
         return $user;
     }
 
+    /** Add a non-owner staff member to an existing organization so that scoping stays testable. */
+    protected function staff(User $owner, string $suffix, array $permissions): User
+    {
+        $user = new User(['name' => 'Synthetic', 'email' => $suffix.'@example.test', 'password' => Hash::make('Synthetic-pass-123')]);
+        $user->organization_id = $owner->organization_id;
+        $user->save();
+        $user->refresh();
+        $role = DB::table('roles')->insertGetId(['organization_id' => $owner->organization_id, 'key' => 'staff_'.$suffix, 'name' => 'Staff']);
+        foreach ($permissions as $key) {
+            DB::table('permissions')->insertOrIgnore(['key' => $key]);
+            DB::table('role_permissions')->insert(['role_id' => $role, 'permission_key' => $key]);
+        }
+        DB::table('role_assignments')->insert(['organization_id' => $owner->organization_id, 'user_id' => $user->id, 'role_id' => $role]);
+        return $user;
+    }
+
     protected function asSession(User $user): self
     {
         return $this->actingAs($user, 'web')->withSession(['identity_version' => $user->session_version]);

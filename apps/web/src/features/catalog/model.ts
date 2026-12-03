@@ -72,10 +72,11 @@ export function videoEmbedUrl(url:string):string|null{
   return null
  }catch{return null}
 }
-// Uploaded files are served same-origin through the pilot proxy; external links and local preview blobs pass through.
+// Uploaded files are streamed by the API and proxied same-origin in the pilot; external links and local preview blobs pass through.
 export function mediaSrc(media:CatalogMedia){
- if(!media.url.startsWith("/storage/"))return media.url
- return "/identity-media/"+media.url.slice("/storage/".length).split("/").map(encodeURIComponent).join("/")
+ const prefix="/api/v1/media/"
+ if(!media.url.startsWith(prefix))return media.url
+ return "/identity-media/"+media.url.slice(prefix.length).split("/").map(encodeURIComponent).join("/")
 }
 export function formatBytes(bytes:number|null){
  if(bytes==null||!Number.isFinite(bytes)||bytes<0)return ""
