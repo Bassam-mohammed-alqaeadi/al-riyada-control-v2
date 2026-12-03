@@ -9,7 +9,7 @@ export const workspaceNavigation = [
     ...adminSections.map(section => ({ label: section.label, icon: section.icon, href: adminHref(section), group: "main" })),
     { label: "الإعدادات الشخصية", icon: SlidersHorizontal, href: "/preferences", group: "main" },
   ] : []),
-  { label: "جاهزية بيئة العمل", icon: Activity, href: "/", group: "main" },
+  { label: "جاهزية بيئة العمل", icon: Activity, href: "/readiness", group: "main" },
 ]
 export const workspaceGroups = [
   { id: "main", label: "" },

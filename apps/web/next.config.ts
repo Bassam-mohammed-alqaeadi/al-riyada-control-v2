@@ -16,6 +16,17 @@ const identityPaths = [
 ];
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // The floating development badge would sit on top of the control panel during design review.
+  devIndicators: false,
+  // Dev-only: extra hostnames that may load dev resources (for example a remote preview tunnel).
+  // Keep it empty by default and set DEV_ALLOWED_ORIGINS locally; it has no effect on a production build.
+  allowedDevOrigins: (process.env.DEV_ALLOWED_ORIGINS ?? "").split(",").map(origin => origin.trim()).filter(Boolean),
+  async redirects() {
+    // Development and design-preview builds open the control panel at the root (real 307, no client delay).
+    // A normal production build keeps the diagnostics page at /, which the smoke checks read.
+    if (process.env.NODE_ENV !== "development" && process.env.PANEL_DESIGN_PREVIEW !== "true") return [];
+    return [{ source: "/", destination: "/admin", permanent: false }];
+  },
   async rewrites() {
     // Local pilot only, fixed loopback upstream; no arbitrary destination or public production proxy.
     if (!pilot) return [];

@@ -43,6 +43,8 @@ test("HTTP failures and malformed responses fail closed",async t=>{
 test("catalog transport accepts bounded list filters and rejects arbitrary paths",()=>{
  assert.equal(identityUrl("catalog/product/items",2,{q:"a & b",status:"draft",sort:"code"}),"/identity-api/catalog/product/items?page=2&q=a+%26+b&status=draft&sort=code")
  assert.equal(identityUrl("catalog/bundle/items/12"),"/identity-api/catalog/bundle/items/12")
+ assert.equal(identityUrl("catalog/product/items",1,{status:"published"}),"/identity-api/catalog/product/items?page=1&status=published")
+ assert.throws(()=>identityUrl("catalog/product/items",1,{status:"deleted"}))
  for(const path of ["catalog/unknown/items","catalog/product/items/0","catalog/service/types/1","catalog/product/items?x=1"])assert.throws(()=>identityUrl(path))
  assert.throws(()=>identityUrl("catalog/product/items",1,{sort:"raw sql"}))
  assert.throws(()=>identityUrl("identity/users",1,{q:"a"}))

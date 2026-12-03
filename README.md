@@ -48,4 +48,6 @@
 رفع الفيديوهات حتى 20 م.ب يحتاج `upload_max_filesize=25M` و`post_max_size=30M` في `php.ini`. التفاصيل والقيود: [M03/M08](docs/implementation/M03-M08-CATALOG-PILOT.md).
 
 ## نظام التصميم — M01
-تم دمج نظام التصميم الأصلي الذي قدمه المالك، مع ألوان شعار الريادة كنترول وإزالة النظام الأولي السابق. [دليل الدمج](docs/implementation/M01-DESIGN-IMPORT.md) · [دليل الواجهة](apps/web/README.md) · [الهوية](design/brand/README.md). ملف القفل متزامن مع `package.json` (يتحقق منه `npm ci` في CI). الصفحة `/` لفحص الاتصال، و`/design-system` معرض المكونات أثناء التطوير فقط. لا إغلاق M01 بعد.
+تم دمج نظام التصميم الأصلي الذي قدمه المالك، مع ألوان شعار الريادة كنترول وإزالة النظام الأولي السابق. [دليل الدمج](docs/implementation/M01-DESIGN-IMPORT.md) · [دليل الواجهة](apps/web/README.md) · [الهوية](design/brand/README.md). ملف القفل متزامن مع `package.json` (يتحقق منه `npm ci` في CI). في التطوير ومعاينة التصميم تفتح `/` لوحة التحكم؛ وفي بناء الإنتاج العادي تبقى `/` شاشة فحص الاتصال التي تقرأها اختبارات التشغيل، و`/readiness` مسارها الدائم. `/design-system` معرض المكونات أثناء التطوير فقط. لا إغلاق M01 بعد.
+
+لوحة التحكم (`/admin`) لا تستخدم التصميم المستورد: لها نظام تصميم المشروع الخاص في `apps/web/src/features/panel` بقرار المالك (ADR-0016)، وتُعرض في بيئة العمل قبل ربط الخادم. [DOC-010](docs/foundation/DOC-010-DESIGN-SYSTEM.md) · [ADR](docs/governance/DOC-018-ADR.md).

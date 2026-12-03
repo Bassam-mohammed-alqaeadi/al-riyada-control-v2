@@ -94,7 +94,7 @@ const contains=(value:string,q:string)=>value.toLowerCase().includes(q)
 export function BranchPanel({profile,onExpired}:Props){
   const canEdit=profile.permissions.includes("organization.branch.manage")
   return <ListPanel<Branch> path="organization/branches" title="الفروع" onExpired={onExpired} canEdit={canEdit} columns={["الاسم","الرمز","الحالة","العملية"]} filter={(r,q)=>contains(r.name+" "+r.code,q)} renderRow={(r,edit)=><tr key={r.id}><td>{r.name}</td><td dir="ltr">{r.code}</td><td>{active(r.active)}</td><td>{canEdit&&<Button variant="outline" size="sm" onClick={edit}>تعديل</Button>}</td></tr>} editor={(r,done)=><SaveForm key={r?.id??"new"} title={r?"تعديل الفرع":"إضافة فرع"} onExpired={onExpired} onSaved={done} action={d=>mutateIdentity(r?"organization/branches/"+r.id:"organization/branches",r?"PATCH":"POST",{name:text(d,"name"),...(r?{active:d.has("active")}:{code:text(d,"code")}),current_password:text(d,"current_password")})}>
-    {!r&&<Field label="رمز الفرع" name="code" required pattern="[a-z][a-z0-9_-]{0,63}" maxLength={64} dir="ltr"/>}<Field label="اسم الفرع" name="name" defaultValue={r?.name??""} required maxLength={160}/>{r&&<label className="identity-check"><input name="active" type="checkbox" defaultChecked={r.active}/>فرع نشط</label>}
+    {!r&&<Field label="رمز الفرع" name="code" required pattern="[a-z][a-z0-9_\-]{0,63}" maxLength={64} dir="ltr"/>}<Field label="اسم الفرع" name="name" defaultValue={r?.name??""} required maxLength={160}/>{r&&<label className="identity-check"><input name="active" type="checkbox" defaultChecked={r.active}/>فرع نشط</label>}
   </SaveForm>}/>
 }
 

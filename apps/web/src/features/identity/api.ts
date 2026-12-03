@@ -35,7 +35,7 @@ export function identityUrl(path: string, page?: number, filters?: { q?: string;
   if (filters) {
     if (!/^catalog\/(product|service|bundle)\/items$/.test(path)) throw new Error("Filters require a catalog list")
     if (filters.q !== undefined) { if (filters.q.length > 100) throw new Error("Invalid search"); query.set("q", filters.q) }
-    if (filters.status) { if (!["draft","ready","archived"].includes(filters.status)) throw new Error("Invalid status"); query.set("status", filters.status) }
+    if (filters.status) { if (!["draft","ready","published","archived"].includes(filters.status)) throw new Error("Invalid status"); query.set("status", filters.status) }
     if (filters.sort) { if (!["newest","name","code"].includes(filters.sort)) throw new Error("Invalid sort"); query.set("sort", filters.sort) }
   }
   return "/identity-api/" + path + (query.size ? "?" + query.toString() : "")

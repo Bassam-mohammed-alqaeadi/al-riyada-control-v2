@@ -72,3 +72,43 @@ test("uploaded media is proxied same-origin while external and preview sources p
  assert.equal(formatBytes(2048),"2.0 ك.ب")
  assert.equal(formatBytes(1572864),"1.5 م.ب")
 })
+
+const {buildDemoState,previewIsEmpty,updatePreview,previewSnapshot,clearPreview,subscribePreview}=await load("../src/features/catalog/preview-store.ts")
+test("preview demo records are labelled, valid for their type and carry their media count",()=>{
+ const state=buildDemoState()
+ assert.equal(previewIsEmpty(state),false)
+ for(const kind of ["product","service","bundle"]){
+  const slice=state[kind]
+  assert.ok(slice.types.length>=1)
+  for(const item of slice.items){
+   const draft={...item}
+   for(const key of ["id","currency_code","revision","published_at","published_by","media_count"]) delete draft[key]
+   assert.equal(validateDraft(draft,slice.types.find(type=>type.id===item.type_id)),null)
+   assert.match(item.name,/تجريبي/)
+   assert.match(item.code,/^DEMO-/)
+   assert.equal(item.media_count,slice.media[item.id].length)
+   assert.equal(item.status==="published",Boolean(item.published_at))
+  }
+ }
+ assert.ok(state.product.items.length>=4)
+ assert.ok(state.service.items.length>=3)
+})
+test("preview store updates replace the slice, notify subscribers and reset to empty",()=>{
+ assert.equal(previewIsEmpty(),true)
+ let calls=0
+ const unsubscribe=subscribePreview(()=>{calls++})
+ const before=previewSnapshot()
+ updatePreview("product",slice=>({...slice,types:[{id:"t",key:"demo",name:"Demo",version:1,fields:[]}]}))
+ const after=previewSnapshot()
+ assert.notEqual(before,after)
+ assert.equal(before.product.types.length,0)
+ assert.equal(after.product.types.length,1)
+ assert.equal(after.service.types.length,0)
+ assert.equal(calls,1)
+ clearPreview()
+ assert.equal(previewIsEmpty(),true)
+ assert.equal(calls,2)
+ unsubscribe()
+ updatePreview("service",slice=>slice)
+ assert.equal(calls,2)
+})

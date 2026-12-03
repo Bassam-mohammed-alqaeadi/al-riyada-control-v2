@@ -21,7 +21,9 @@ export const mediaAccept = Object.values(mediaLimits).map(limit=>limit.accept).j
 export const validKey=(key:string)=>/^[a-z][a-z0-9_]{0,63}$/.test(key)&&!["constructor","prototype","__proto__"].includes(key)
 export const validAmount=(amount:string)=>/^(0|[1-9][0-9]{0,11})(\.[0-9]{1,2})?$/.test(amount)
 export function validateType(key:string,name:string,fields:CatalogField[]):string|null{
- if(!validKey(key)||!name.trim()||name.length>160||fields.length>20)return "تحقق من اسم النوع ومفتاحه وعدد الحقول."
+ if(!validKey(key))return "مفتاح النوع يبدأ بحرف إنجليزي صغير ويقتصر على الأحرف الصغيرة والأرقام والشرطة السفلية (حتى 64 حرفاً)."
+ if(!name.trim()||name.length>160)return "أدخل اسم النوع بما لا يتجاوز 160 حرفاً."
+ if(fields.length>20)return "الحد الأقصى 20 حقلاً لكل نوع."
  if(new Set(fields.map(f=>f.key)).size!==fields.length)return "مفاتيح الحقول يجب أن تكون فريدة."
  for(const f of fields){
   if(!validKey(f.key)||!f.label.trim()||f.label.length>160||!["text","integer","boolean","select"].includes(f.kind))return "تحقق من مفتاح الحقل واسمه ونوعه."
@@ -30,7 +32,12 @@ export function validateType(key:string,name:string,fields:CatalogField[]):strin
  return null
 }
 export function validateDraft(d:CatalogDraft,t:CatalogType):string|null{
- if(d.type_id!==t.id||!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/.test(d.code)||!d.name.trim()||d.name.length>160||(d.name_en?.length??0)>160||(d.category?.length??0)>120||(d.description?.length??0)>5000||(d.description_en?.length??0)>5000)return "تحقق من البيانات الأساسية."
+ if(d.type_id!==t.id)return "اختر نوعاً معرّفاً للسجل."
+ if(!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/.test(d.code))return "الرمز يبدأ بحرف أو رقم ويقتصر على الحروف والأرقام والشرطة والشرطة السفلية (حتى 64 حرفاً)."
+ if(!d.name.trim()||d.name.length>160)return "أدخل الاسم العربي بما لا يتجاوز 160 حرفاً."
+ if((d.name_en?.length??0)>160)return "الاسم الإنجليزي لا يتجاوز 160 حرفاً."
+ if((d.category?.length??0)>120)return "التصنيف لا يتجاوز 120 حرفاً."
+ if((d.description?.length??0)>5000||(d.description_en?.length??0)>5000)return "الوصف لا يتجاوز 5000 حرف."
  if(d.price_mode==="fixed"?(d.amount===null||!validAmount(d.amount)):d.price_mode!=="quote"||d.amount!==null)return "حدد سعراً صحيحاً أو اختر طلب عرض."
  if(!["draft","ready","published","archived"].includes(d.status))return "حالة غير صالحة."
  if(Object.keys(d.attributes).some(key=>!t.fields.some(f=>f.key===key)))return "خاصية غير معرفة."
