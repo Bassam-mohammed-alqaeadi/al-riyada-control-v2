@@ -2,7 +2,7 @@
 
 منصة أعمال ديناميكية لشركة الريادة كنترول في اليمن، لإدارة الخدمات والمنتجات والطلبات والتجارة تدريجياً.
 
-- الحالة: راجع سجل المعالم؛ M00 مغلق كنطاق تأسيسي؛ M01 وM02 وM03/M08 قيد التنفيذ. CI أخضر على المستودع الحالي (التشغيل 47181894388 على commit 2410176).
+- الحالة: راجع سجل المعالم؛ M00 مغلق كنطاق تأسيسي؛ M01 وM02 وM03/M08 قيد التنفيذ. CI أخضر على المستودع الحالي (التشغيل 47190639475 على commit 5bfa90b).
 - الوثيقة المرجعية: [الخطة المؤسسية الموسعة](docs/PROJECT-BLUEPRINT.md).
 - المعمارية المستهدفة: React + Next.js / Laravel API / PostgreSQL.
 - المبدأ الحاكم: لا ترتبط المنصة بمنتج أو خدمة أو قطاع بعينه؛ يتم تكوين الأعمال من لوحة التحكم وفق ضوابط آمنة.
@@ -38,6 +38,14 @@
 
 ## البدء المحلي — M01
 راجع [تقرير التأسيس البرمجي وتشغيل Windows](docs/implementation/M01-BOOTSTRAP.md). من جذر الفرع شغّل `./scripts/check-environment.ps1` ثم `./scripts/setup-local.ps1`. اضبط قاعدة PostgreSQL محلياً، وشغّل التطبيقين في طرفيتين ثم `./scripts/smoke-local.ps1`. لا ترفع `.env` أو `.env.local` أو كلمات المرور. تم التحقق من التشغيل المحلي على Windows وتوليد `composer.lock` و`package-lock.json`، وCI أخضر على المستودع الحالي. عقد API: [OpenAPI](contracts/openapi.yaml).
+
+### تجربة لوحة التحكم والمنتجات (M03/M08)
+1. تأكد من وجود قاعدة PostgreSQL باسم `al_riyada_control_pilot` وخذ نسخة احتياطية قبل أي ترحيل.
+2. في `apps/api/.env`: `APP_ENV=local`، `DB_DATABASE=al_riyada_control_pilot`، `IDENTITY_ENABLED=true`، ثم من `apps/api` شغّل `php artisan migrate`. إذا لم يوجد مالك بعد شغّل `php artisan identity:bootstrap --pilot` مرة واحدة.
+3. في `apps/web/.env.local` أضف `IDENTITY_PILOT=true`، ثم شغّل `php artisan serve --host=127.0.0.1 --port=8000` و`npm run dev`.
+4. سجّل الدخول من `/identity` ثم افتح `/admin/products` أو `/admin/services`. المالك يدخل المنتجات والخدمات بنفسه؛ لا توجد بيانات مسودة.
+
+رفع الفيديوهات حتى 20 م.ب يحتاج `upload_max_filesize=25M` و`post_max_size=30M` في `php.ini`. التفاصيل والقيود: [M03/M08](docs/implementation/M03-M08-CATALOG-PILOT.md).
 
 ## نظام التصميم — M01
 تم دمج نظام التصميم الأصلي الذي قدمه المالك، مع ألوان شعار الريادة كنترول وإزالة النظام الأولي السابق. [دليل الدمج](docs/implementation/M01-DESIGN-IMPORT.md) · [دليل الواجهة](apps/web/README.md) · [الهوية](design/brand/README.md). ملف القفل متزامن مع `package.json` (يتحقق منه `npm ci` في CI). الصفحة `/` لفحص الاتصال، و`/design-system` معرض المكونات أثناء التطوير فقط. لا إغلاق M01 بعد.
