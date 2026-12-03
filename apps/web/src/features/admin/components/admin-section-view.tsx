@@ -4,7 +4,7 @@ import { CustomersPage } from "@/features/business/components/customers-page"
 import { TeamPage } from "@/features/team/components/team-page"
 import { WebsitePage } from "@/features/website/components/website-page"
 import { SettingsPage } from "@/features/settings/components/settings-page"
-import { SETTINGS_TABS, type SettingsTab } from "@/features/settings/model"
+import { SETTINGS_TABS, WEBSITE_TABS, type SettingsTab, type WebsiteTab } from "@/features/settings/model"
 import type { AdminSection } from "../sections"
 
 type Query = Record<string, string | string[] | undefined>
@@ -27,7 +27,10 @@ export function AdminSectionView({ section, query }: { section: AdminSection; qu
   }
   if (section.id === "sales") return <SalesPage key={first(query.tab)} tab={first(query.tab) === "quotes" ? "quotes" : "requests"} />
   if (section.id === "customers") return <CustomersPage />
-  if (section.id === "website") return <WebsitePage />
+  if (section.id === "website") {
+    const tab = first(query.tab)
+    return <WebsitePage tab={WEBSITE_TABS.find(entry => entry.id === tab)?.id ?? "pages" as WebsiteTab} />
+  }
   if (section.id === "team") return <TeamPage />
   if (section.id === "settings") {
     const tab = first(query.tab)

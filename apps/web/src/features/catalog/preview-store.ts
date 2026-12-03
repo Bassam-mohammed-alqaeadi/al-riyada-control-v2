@@ -39,53 +39,77 @@ function cover(from: string, to: string, shape: "circles" | "bars" | "ring") {
   return "data:image/svg+xml," + encodeURIComponent(svg)
 }
 
-// Demo categories show how a category and its properties look. They are flagged as demo and removed with the demo data.
+// Demo categories show how a category and its properties look in a pest-control and environmental services
+// business. They are flagged as demo and removed with the demo data; the owner replaces them with his own.
 export function demoCategories(): Record<CatalogKind, Category[]> {
   return {
     product: [
-      { id: "demo-product-cat-1", key: "product_cat_1", name: "خزانات مياه", description: "تصنيف تجريبي للمعاينة فقط.", demo: true, fields: [
-        { key: "p_1", label: "السعة", kind: "text", required: true, showInList: true },
-        { key: "p_2", label: "عدد الطبقات", kind: "integer", required: false, showInList: true },
-        { key: "p_3", label: "شامل الضمان", kind: "boolean", required: false },
+      { id: "demo-product-cat-1", key: "product_cat_1", name: "مبيدات منزلية", description: "تصنيف تجريبي للمعاينة فقط.", demo: true, fields: [
+        { key: "p_1", label: "الشكل", kind: "select", required: true, showInList: true, options: [{ value: "option_1", label: "بخاخ" }, { value: "option_2", label: "جل" }, { value: "option_3", label: "طعم" }] },
+        { key: "p_2", label: "الوزن أو الحجم", kind: "text", required: false, showInList: true },
+        { key: "p_3", label: "مناسب للاستخدام المنزلي", kind: "boolean", required: false },
       ] },
-      { id: "demo-product-cat-2", key: "product_cat_2", name: "فلاتر ومعالجات مياه", description: "تصنيف تجريبي للمعاينة فقط.", demo: true, fields: [
-        { key: "p_1", label: "نوع الفلتر", kind: "select", required: true, showInList: true, options: [{ value: "option_1", label: "تحلية" }, { value: "option_2", label: "رواسب" }, { value: "option_3", label: "كربون" }] },
-        { key: "p_2", label: "عدد المراحل", kind: "integer", required: false, showInList: true },
+      { id: "demo-product-cat-2", key: "product_cat_2", name: "معدات الوقاية", description: "تصنيف تجريبي للمعاينة فقط.", demo: true, fields: [
+        { key: "p_1", label: "النوع", kind: "text", required: true, showInList: true },
+        { key: "p_2", label: "العدد في العبوة", kind: "integer", required: false, showInList: true },
       ] },
     ],
     service: [
-      { id: "demo-service-cat-1", key: "service_cat_1", name: "تنظيف وتعقيم الخزانات", description: "تصنيف تجريبي للمعاينة فقط.", demo: true, fields: [
-        { key: "p_1", label: "مدة التنفيذ (أيام)", kind: "integer", required: false, showInList: true },
-        { key: "p_2", label: "في موقع العميل", kind: "boolean", required: false },
+      { id: "demo-service-cat-1", key: "service_cat_1", name: "مكافحة الحشرات الزاحفة", description: "تصنيف تجريبي للمعاينة فقط.", demo: true, fields: [
+        { key: "p_1", label: "مدة التنفيذ (دقيقة)", kind: "integer", required: false, showInList: true },
+        { key: "p_2", label: "عدد الزيارات", kind: "integer", required: true, showInList: true },
+        { key: "p_3", label: "في موقع العميل", kind: "boolean", required: false },
       ] },
-      { id: "demo-service-cat-2", key: "service_cat_2", name: "صيانة الفلاتر", description: "تصنيف تجريبي للمعاينة فقط.", demo: true, fields: [
-        { key: "p_1", label: "عدد الزيارات", kind: "integer", required: false, showInList: true },
+      { id: "demo-service-cat-2", key: "service_cat_2", name: "مكافحة بق الفراش", description: "تصنيف تجريبي للمعاينة فقط.", demo: true, fields: [
+        { key: "p_1", label: "عدد الزيارات", kind: "integer", required: true, showInList: true },
+        { key: "p_2", label: "معالجة بالبخار", kind: "boolean", required: false },
+      ] },
+      { id: "demo-service-cat-3", key: "service_cat_3", name: "مكافحة القوارض", description: "تصنيف تجريبي للمعاينة فقط.", demo: true, fields: [
+        { key: "p_1", label: "عدد الزيارات", kind: "integer", required: true, showInList: true },
+        { key: "p_2", label: "سد الفتحات", kind: "boolean", required: false },
+      ] },
+      { id: "demo-service-cat-4", key: "service_cat_4", name: "مكافحة النمل الأبيض (الأرضة)", description: "تصنيف تجريبي للمعاينة فقط.", demo: true, fields: [
+        { key: "p_1", label: "نوع المعالجة", kind: "select", required: true, showInList: true, options: [{ value: "option_1", label: "قبل البناء" }, { value: "option_2", label: "بعد البناء" }] },
+        { key: "p_2", label: "عدد الزيارات", kind: "integer", required: false },
+      ] },
+      { id: "demo-service-cat-5", key: "service_cat_5", name: "مكافحة الحشرات الطائرة", description: "تصنيف تجريبي للمعاينة فقط.", demo: true, fields: [
+        { key: "p_1", label: "عدد الزيارات", kind: "integer", required: true, showInList: true },
+      ] },
+      { id: "demo-service-cat-6", key: "service_cat_6", name: "التعقيم والتطهير", description: "تصنيف تجريبي للمعاينة فقط.", demo: true, fields: [
+        { key: "p_1", label: "المساحة (م²)", kind: "integer", required: false, showInList: true },
+        { key: "p_2", label: "في موقع العميل", kind: "boolean", required: false },
       ] },
     ],
     bundle: [
-      { id: "demo-bundle-cat-1", key: "bundle_cat_1", name: "باقات صيانة سنوية", description: "تصنيف تجريبي للمعاينة فقط.", demo: true, fields: [
-        { key: "p_1", label: "عدد الزيارات السنوية", kind: "integer", required: false, showInList: true },
-        { key: "p_2", label: "نسبة الخصم %", kind: "integer", required: false },
+      { id: "demo-bundle-cat-1", key: "bundle_cat_1", name: "عقود وباقات", description: "تصنيف تجريبي للمعاينة فقط.", demo: true, fields: [
+        { key: "p_1", label: "عدد الزيارات السنوية", kind: "integer", required: true, showInList: true },
+        { key: "p_2", label: "نسبة الخصم %", kind: "integer", required: false, showInList: true },
       ] },
     ],
   }
 }
 
-type DemoRow = { category: string; name: string; name_en: string; status: CatalogStatus; price_mode: "fixed" | "quote"; amount: string | null; attributes: CatalogItem["attributes"]; published_at: string | null; covers: string[] }
+type DemoRow = { category: string; name: string; name_en: string; description: string; status: CatalogStatus; price_mode: "fixed" | "quote"; amount: string | null; attributes: CatalogItem["attributes"]; published_at: string | null; covers: string[] }
 const rows: Record<CatalogKind, DemoRow[]> = {
   product: [
-    { category: "demo-product-cat-1", name: "خزان مياه تجريبي 1000 لتر", name_en: "Demo water tank 1000 L", status: "published", price_mode: "fixed", amount: "125000.00", attributes: { p_1: "1000 لتر", p_2: 3, p_3: true }, published_at: "2026-12-01T09:00:00.000Z", covers: [cover("#141848", "#ee952b", "circles"), cover("#1d6f5f", "#0f1136", "bars")] },
-    { category: "demo-product-cat-1", name: "خزان مياه تجريبي 5000 لتر", name_en: "Demo water tank 5000 L", status: "ready", price_mode: "quote", amount: null, attributes: { p_1: "5000 لتر", p_2: 4, p_3: true }, published_at: null, covers: [cover("#2b6cb0", "#0f1136", "ring")] },
-    { category: "demo-product-cat-2", name: "فلتر مياه تجريبي 3 مراحل", name_en: "Demo 3-stage water filter", status: "draft", price_mode: "fixed", amount: "32000.50", attributes: { p_1: "option_2", p_2: 3 }, published_at: null, covers: [] },
-    { category: "demo-product-cat-2", name: "فلتر مياه تجريبي 5 مراحل", name_en: "Demo 5-stage water filter", status: "published", price_mode: "fixed", amount: "78000.00", attributes: { p_1: "option_1", p_2: 5 }, published_at: "2026-12-02T13:30:00.000Z", covers: [cover("#7155a5", "#0f1136", "bars")] },
+    { category: "demo-product-cat-1", name: "بخاخ حشرات منزلي (تجريبي)", name_en: "Demo household insect spray", description: "منتج تجريبي للمعاينة فقط؛ لا يُحفظ ولا يُنشر.", status: "published", price_mode: "fixed", amount: "3500.00", attributes: { p_1: "option_1", p_2: "500 مل", p_3: true }, published_at: "2026-12-01T09:00:00.000Z", covers: [cover("#141848", "#ee952b", "circles"), cover("#1d6f5f", "#0f1136", "bars")] },
+    { category: "demo-product-cat-1", name: "جل للصراصير (تجريبي)", name_en: "Demo cockroach gel", description: "منتج تجريبي للمعاينة فقط؛ لا يُحفظ ولا يُنشر.", status: "published", price_mode: "fixed", amount: "2500.00", attributes: { p_1: "option_2", p_2: "30 جم", p_3: true }, published_at: "2026-12-02T13:30:00.000Z", covers: [] },
+    { category: "demo-product-cat-1", name: "طعم للفئران (تجريبي)", name_en: "Demo rodent bait", description: "منتج تجريبي للمعاينة فقط؛ لا يُحفظ ولا يُنشر.", status: "ready", price_mode: "fixed", amount: "4000.00", attributes: { p_1: "option_3", p_2: "100 جم", p_3: false }, published_at: null, covers: [] },
+    { category: "demo-product-cat-2", name: "شبك حماية من الحشرات (تجريبي)", name_en: "Demo insect screen", description: "منتج تجريبي للمعاينة فقط؛ لا يُحفظ ولا يُنشر.", status: "published", price_mode: "fixed", amount: "6500.00", attributes: { p_1: "شبك نافذة", p_2: 1 }, published_at: "2026-12-02T16:10:00.000Z", covers: [cover("#7155a5", "#0f1136", "ring")] },
   ],
   service: [
-    { category: "demo-service-cat-1", name: "خدمة تنظيف خزان تجريبية", name_en: "Demo tank cleaning service", status: "published", price_mode: "quote", amount: null, attributes: { p_1: 1, p_2: true }, published_at: "2026-12-01T10:15:00.000Z", covers: [cover("#0f1136", "#2b6cb0", "ring")] },
-    { category: "demo-service-cat-1", name: "خدمة تعقيم خزان تجريبية", name_en: "Demo tank sanitizing service", status: "ready", price_mode: "fixed", amount: "45000.00", attributes: { p_1: 2, p_2: true }, published_at: null, covers: [cover("#ee952b", "#0f1136", "circles"), cover("#1d6f5f", "#141848", "bars")] },
-    { category: "demo-service-cat-2", name: "خدمة صيانة فلاتر تجريبية", name_en: "Demo filter maintenance service", status: "draft", price_mode: "quote", amount: null, attributes: { p_1: 2 }, published_at: null, covers: [] },
+    { category: "demo-service-cat-1", name: "مكافحة الصراصير (تجريبي)", name_en: "Demo cockroach control", description: "خدمة تجريبية للمعاينة فقط؛ لا تُحفظ ولا تُنشر. السعر بعد المعاينة.", status: "published", price_mode: "quote", amount: null, attributes: { p_1: 60, p_2: 1, p_3: true }, published_at: "2026-12-01T10:15:00.000Z", covers: [cover("#0f1136", "#2b6cb0", "ring")] },
+    { category: "demo-service-cat-1", name: "مكافحة النمل (تجريبي)", name_en: "Demo ant control", description: "خدمة تجريبية للمعاينة فقط؛ لا تُحفظ ولا تُنشر.", status: "published", price_mode: "fixed", amount: "7000.00", attributes: { p_1: 45, p_2: 1, p_3: true }, published_at: "2026-12-01T11:00:00.000Z", covers: [] },
+    { category: "demo-service-cat-2", name: "مكافحة بق الفراش (تجريبي)", name_en: "Demo bed bug control", description: "خدمة تجريبية للمعاينة فقط؛ لا تُحفظ ولا تُنشر. السعر بعد المعاينة.", status: "published", price_mode: "quote", amount: null, attributes: { p_1: 2, p_2: true }, published_at: "2026-12-01T12:20:00.000Z", covers: [] },
+    { category: "demo-service-cat-3", name: "مكافحة الفئران (تجريبي)", name_en: "Demo rodent control", description: "خدمة تجريبية للمعاينة فقط؛ لا تُحفظ ولا تُنشر.", status: "published", price_mode: "fixed", amount: "15000.00", attributes: { p_1: 2, p_2: true }, published_at: "2026-12-02T09:40:00.000Z", covers: [cover("#ee952b", "#0f1136", "circles")] },
+    { category: "demo-service-cat-4", name: "معالجة النمل الأبيض (تجريبي)", name_en: "Demo termite treatment", description: "خدمة تجريبية للمعاينة فقط؛ لا تُحفظ ولا تُنشر. السعر بعد المعاينة.", status: "published", price_mode: "quote", amount: null, attributes: { p_1: "option_2", p_2: 2 }, published_at: "2026-12-02T10:05:00.000Z", covers: [] },
+    { category: "demo-service-cat-5", name: "رش البعوض والذباب (تجريبي)", name_en: "Demo mosquito and fly spraying", description: "خدمة تجريبية للمعاينة فقط؛ لا تُحفظ ولا تُنشر.", status: "published", price_mode: "fixed", amount: "9000.00", attributes: { p_1: 1 }, published_at: "2026-12-02T11:30:00.000Z", covers: [] },
+    { category: "demo-service-cat-6", name: "تعقيم منزل (تجريبي)", name_en: "Demo home sanitizing", description: "خدمة تجريبية للمعاينة فقط؛ لا تُحفظ ولا تُنشر.", status: "draft", price_mode: "fixed", amount: "12000.00", attributes: { p_1: 120, p_2: true }, published_at: null, covers: [] },
   ],
   bundle: [
-    { category: "demo-bundle-cat-1", name: "باقة صيانة سنوية تجريبية", name_en: "Demo annual maintenance bundle", status: "draft", price_mode: "fixed", amount: "90000.00", attributes: { p_1: 4, p_2: 15 }, published_at: null, covers: [cover("#141848", "#7155a5", "circles")] },
+    { category: "demo-bundle-cat-1", name: "باقة زيارة واحدة (تجريبي)", name_en: "Demo single-visit plan", description: "باقة تجريبية للمعاينة فقط؛ لا تُحفظ ولا تُنشر.", status: "published", price_mode: "fixed", amount: "7000.00", attributes: { p_1: 1, p_2: 0 }, published_at: "2026-12-01T08:00:00.000Z", covers: [] },
+    { category: "demo-bundle-cat-1", name: "باقة نصف سنوية (تجريبي)", name_en: "Demo half-year plan", description: "باقة تجريبية للمعاينة فقط؛ لا تُحفظ ولا تُنشر.", status: "published", price_mode: "fixed", amount: "18900.00", attributes: { p_1: 3, p_2: 10 }, published_at: "2026-12-01T08:10:00.000Z", covers: [] },
+    { category: "demo-bundle-cat-1", name: "عقد سنوي للمنازل (تجريبي)", name_en: "Demo annual home contract", description: "باقة تجريبية للمعاينة فقط؛ لا تُحفظ ولا تُنشر.", status: "published", price_mode: "fixed", amount: "33600.00", attributes: { p_1: 6, p_2: 20 }, published_at: "2026-12-01T08:20:00.000Z", covers: [cover("#141848", "#7155a5", "circles")] },
   ],
 }
 const prefixes: Record<CatalogKind, string> = { product: "PRD", service: "SRV", bundle: "BND" }
@@ -101,7 +125,7 @@ export function buildDemoState(): PreviewState {
       media[id] = row.covers.map((url, position) => ({ id: `${id}-media-${position + 1}`, item_id: id, media_kind: "image", source: "upload", url, mime_type: "image/svg+xml", size_bytes: null, title: "صورة تجريبية " + (position + 1), title_en: null, sort_order: position + 1 }))
       return {
         id, type_id: row.category, code, name: row.name, name_en: row.name_en, category: null,
-        description: "عنصر تجريبي للمعاينة فقط؛ لا يُحفظ ولا يُنشر.", description_en: "Demo item for preview only.",
+        description: row.description, description_en: "Demo item for preview only.",
         price_mode: row.price_mode, amount: row.amount, currency_code: "YER", status: row.status,
         published_at: row.published_at, published_by: null, attributes: row.attributes, revision: 1, media_count: row.covers.length,
       } satisfies CatalogItem

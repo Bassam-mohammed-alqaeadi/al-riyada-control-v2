@@ -3,7 +3,7 @@
 import Link from "next/link"
 import Image from "next/image"
 import { usePathname } from "next/navigation"
-import { ChevronsLeft, ChevronsRight } from "lucide-react"
+import { ChevronsLeft, ChevronsRight, ExternalLink } from "lucide-react"
 import { adminHome, adminSections, type AdminSection } from "@/features/admin/sections"
 import { useSettings } from "@/features/settings/store"
 import { accessFor, useTeam } from "@/features/team/store"
@@ -48,6 +48,10 @@ export function PanelSidebar() {
           </div>
         </nav>
         <div className="rp-side-foot">
+          <Link href="/" className="rp-side-link" onClick={close} title="معاينة الموقع الإلكتروني">
+            <ExternalLink size={17} aria-hidden="true" />
+            <span>معاينة الموقع</span>
+          </Link>
           <div className="rp-mode-card" data-mode={pilot ? "pilot" : "preview"}>
             <strong><i aria-hidden="true" />{pilot ? "تجربة محلية" : "معاينة التصميم"}</strong>
             <span>{pilot ? "بيانات الكتالوج من قاعدة التجربة المعزولة." : "البيانات مؤقتة داخل المتصفح ولا تُرسل إلى الخادم."}</span>

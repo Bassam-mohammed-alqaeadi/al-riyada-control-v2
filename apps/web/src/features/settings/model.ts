@@ -17,16 +17,34 @@ export type StatusSetting = { key: CatalogStatus; label: string; tone: BadgeTone
 export type SectionSetting = { id: SectionId; visible: boolean }
 export type ShortcutSetting = { id: ShortcutId; visible: boolean }
 export type Company = { name: string; tagline: string; phone: string; whatsapp: string; email: string; address: string; currency: string; taxNote: string; terms: string }
+// Public website content. Steps and questions start with editable text that only describes how the platform itself
+// works; safety, guarantee, figures and reviews stay empty because only the owner can state them.
+export type WebsiteStep = { id: string; title: string; description: string }
+export type WebsiteFaq = { id: string; question: string; answer: string }
+export type WebsiteStat = { id: string; value: string; label: string }
+export type WebsiteReview = { id: string; name: string; area: string; text: string; rating: number }
 export type Website = {
   heroTitle: string
   heroSubtitle: string
   announcement: string
+  promise: string
+  about: string
+  safety: string
+  guarantee: string
   pages: { id: WebsitePageId; visible: boolean }[]
   showPrices: boolean
   seoTitle: string
   seoDescription: string
   social: { facebook: string; instagram: string; x: string }
+  steps: WebsiteStep[]
+  faq: WebsiteFaq[]
+  stats: WebsiteStat[]
+  reviews: WebsiteReview[]
 }
+export const MAX_STEPS = 6
+export const MAX_FAQ = 20
+export const MAX_STATS = 4
+export const MAX_REVIEWS = 12
 export type PanelSettings = {
   version: typeof SETTINGS_VERSION
   company: Company
@@ -53,6 +71,14 @@ export const SETTINGS_TABS = [
   { id: "display", label: "العرض" },
 ] as const
 export type SettingsTab = (typeof SETTINGS_TABS)[number]["id"]
+export const WEBSITE_TABS = [
+  { id: "pages", label: "الصفحات" },
+  { id: "home", label: "الرئيسية" },
+  { id: "about", label: "من نحن والثقة" },
+  { id: "faq", label: "الأسئلة الشائعة" },
+  { id: "contact", label: "التواصل والظهور" },
+] as const
+export type WebsiteTab = (typeof WEBSITE_TABS)[number]["id"]
 export const websitePageLabels: Record<WebsitePageId, string> = { home: "الرئيسية", about: "من نحن", products: "المنتجات", services: "الخدمات", bundles: "الباقات", faq: "الأسئلة الشائعة", contact: "تواصل معنا" }
 export const toneLabels: Record<BadgeTone, string> = { neutral: "محايد", warn: "تنبيه", info: "معلومة", success: "نجاح", danger: "خطر", gold: "ذهبي" }
 export const STATUS_KEYS: CatalogStatus[] = ["draft", "ready", "published", "archived"]
@@ -83,11 +109,30 @@ export function defaultSettings(): PanelSettings {
       heroTitle: "",
       heroSubtitle: "",
       announcement: "",
+      promise: "",
+      about: "",
+      safety: "",
+      guarantee: "",
       pages: WEBSITE_PAGE_IDS.map(id => ({ id, visible: true })),
       showPrices: true,
       seoTitle: "",
       seoDescription: "",
       social: { facebook: "", instagram: "", x: "" },
+      // Editable starting text; it describes the request flow the owner confirmed (reference number, fixed packages
+      // or a quote after inspection) and nothing about materials, guarantees or results.
+      steps: [
+        { id: "step_1", title: "أرسل طلبك", description: "اختر ما تحتاجه من الخدمات أو المنتجات، وأدخل اسمك ورقم هاتفك." },
+        { id: "step_2", title: "نراجع الطلب", description: "يصلنا طلبك برقم مرجعي، ونتواصل معك لتأكيد التفاصيل." },
+        { id: "step_3", title: "عرض سعر واضح", description: "الباقات ذات السعر الثابت يظهر سعرها مباشرة، ولغيرها يُرسل عرض سعر بعد المعاينة." },
+        { id: "step_4", title: "التنفيذ", description: "تُنفَّذ الخدمة في الموعد المتفق عليه." },
+      ],
+      faq: [
+        { id: "faq_1", question: "كيف أطلب خدمة أو منتجاً؟", answer: "اختر ما تحتاجه ثم اضغط «اطلب الآن» وأدخل اسمك ورقم هاتفك. يُسجَّل طلبك برقم مرجعي يظهر لك فوراً، ويمكنك التواصل مع الشركة بهذا الرقم." },
+        { id: "faq_2", question: "كيف أعرف السعر قبل التنفيذ؟", answer: "العناصر ذات السعر الثابت يظهر سعرها في الصفحة. أما العناصر المسعّرة «حسب الطلب» فيُرسل لك عرض سعر بعد المراجعة أو المعاينة." },
+        { id: "faq_3", question: "كيف أتابع طلبي؟", answer: "تواصل مع الشركة واذكر الرقم المرجعي للطلب. وسائل التواصل المتاحة تظهر في أعلى الموقع وفي صفحة «تواصل معنا»." },
+      ],
+      stats: [],
+      reviews: [],
     },
   }
 }
@@ -129,6 +174,26 @@ function normalizeCategories(value: unknown, fallback: Category[]): Category[] {
   const list = categories as Category[]
   return new Set(list.map(category => category.id)).size === list.length && new Set(list.map(category => category.key)).size === list.length ? list : fallback
 }
+
+// Website lists keep only complete entries, with stable identifiers and no duplicates. A list that was never stored
+// (settings saved before the website had it) falls back to the default; an empty stored list stays empty.
+function normalizeList<T extends { id: string }>(value: unknown, max: number, fallback: T[], read: (entry: Record<string, unknown>, id: string) => T | null): T[] {
+  if (!Array.isArray(value)) return fallback
+  const list: T[] = []
+  const seen = new Set<string>()
+  for (const entry of value) {
+    if (list.length >= max) break
+    if (!isRecord(entry)) continue
+    const id = typeof entry.id === "string" && /^[A-Za-z0-9_-]{1,40}$/.test(entry.id) ? entry.id : "e" + (list.length + 1)
+    if (seen.has(id)) continue
+    const item = read(entry, id)
+    if (!item) continue
+    seen.add(id)
+    list.push(item)
+  }
+  return list
+}
+const text = (value: unknown, max: number) => typeof value === "string" && value.trim() && value.length <= max ? value : ""
 
 function normalizeOrder<T extends string>(value: unknown, allowed: T[], locked: T[]): { id: T; visible: boolean }[] {
   const seen = new Set<T>()
@@ -188,11 +253,36 @@ export function normalizeSettings(value: unknown): PanelSettings {
       heroTitle: bounded(website.heroTitle, 120),
       heroSubtitle: bounded(website.heroSubtitle, 300),
       announcement: bounded(website.announcement, 160),
+      promise: bounded(website.promise, 160),
+      about: bounded(website.about, 2000),
+      safety: bounded(website.safety, 600),
+      guarantee: bounded(website.guarantee, 600),
       pages: normalizeOrder(website.pages, WEBSITE_PAGE_IDS, LOCKED_PAGES),
       showPrices: website.showPrices !== false,
       seoTitle: bounded(website.seoTitle, 70),
       seoDescription: bounded(website.seoDescription, 160),
       social: { facebook: secureUrl(social.facebook), instagram: secureUrl(social.instagram), x: secureUrl(social.x) },
+      steps: normalizeList(website.steps, MAX_STEPS, defaults.website.steps, (entry, id) => {
+        const title = text(entry.title, 80)
+        const description = text(entry.description, 240)
+        return title && description ? { id, title, description } : null
+      }),
+      faq: normalizeList(website.faq, MAX_FAQ, defaults.website.faq, (entry, id) => {
+        const question = text(entry.question, 160)
+        const answer = text(entry.answer, 600)
+        return question && answer ? { id, question, answer } : null
+      }),
+      stats: normalizeList(website.stats, MAX_STATS, defaults.website.stats, (entry, id) => {
+        const value = text(entry.value, 40)
+        const label = text(entry.label, 60)
+        return value && label ? { id, value, label } : null
+      }),
+      reviews: normalizeList(website.reviews, MAX_REVIEWS, defaults.website.reviews, (entry, id) => {
+        const name = text(entry.name, 80)
+        const reviewText = text(entry.text, 500)
+        const rating = typeof entry.rating === "number" && Number.isInteger(entry.rating) && entry.rating >= 1 && entry.rating <= 5 ? entry.rating : 5
+        return name && reviewText ? { id, name, area: bounded(entry.area, 80), text: reviewText, rating } : null
+      }),
     },
   }
 }
@@ -281,11 +371,23 @@ export function validateWebsite(website: Website): string | null {
   if (website.heroTitle.length > 120) return "العنوان الرئيسي لا يتجاوز 120 حرفاً."
   if (website.heroSubtitle.length > 300) return "النص التعريفي لا يتجاوز 300 حرف."
   if (website.announcement.length > 160) return "شريط الإعلان لا يتجاوز 160 حرفاً."
+  if (website.promise.length > 160) return "سطر الوعد لا يتجاوز 160 حرفاً."
+  if (website.about.length > 2000) return "نبذة الشركة لا تتجاوز 2000 حرف."
+  if (website.safety.length > 600) return "نص السلامة لا يتجاوز 600 حرف."
+  if (website.guarantee.length > 600) return "نص الضمان لا يتجاوز 600 حرف."
   if (website.seoTitle.length > 70) return "عنوان الصفحة في محركات البحث لا يتجاوز 70 حرفاً."
   if (website.seoDescription.length > 160) return "وصف الصفحة في محركات البحث لا يتجاوز 160 حرفاً."
   for (const [label, url] of [["فيسبوك", website.social.facebook], ["إنستغرام", website.social.instagram], ["منصة إكس", website.social.x]] as const) {
     if (url && !/^https:\/\/[^\s]+$/.test(url)) return "رابط " + label + " يجب أن يبدأ بـ https://."
   }
+  if (website.steps.length > MAX_STEPS) return "الحد الأقصى " + MAX_STEPS + " خطوات."
+  if (website.faq.length > MAX_FAQ) return "الحد الأقصى " + MAX_FAQ + " سؤالاً."
+  if (website.stats.length > MAX_STATS) return "الحد الأقصى " + MAX_STATS + " أرقام."
+  if (website.reviews.length > MAX_REVIEWS) return "الحد الأقصى " + MAX_REVIEWS + " تقييماً."
+  if (website.steps.some(step => !step.title.trim() || step.title.length > 80 || !step.description.trim() || step.description.length > 240)) return "أدخل عنوان كل خطوة ووصفها (العنوان حتى 80 حرفاً والوصف حتى 240 حرفاً)."
+  if (website.faq.some(entry => !entry.question.trim() || entry.question.length > 160 || !entry.answer.trim() || entry.answer.length > 600)) return "أدخل كل سؤال وإجابته (السؤال حتى 160 حرفاً والإجابة حتى 600 حرف)."
+  if (website.stats.some(entry => !entry.value.trim() || entry.value.length > 40 || !entry.label.trim() || entry.label.length > 60)) return "أدخل كل رقم ووصفه (الرقم حتى 40 حرفاً والوصف حتى 60 حرفاً)."
+  if (website.reviews.some(entry => !entry.name.trim() || entry.name.length > 80 || !entry.text.trim() || entry.text.length > 500 || entry.area.length > 80 || !Number.isInteger(entry.rating) || entry.rating < 1 || entry.rating > 5)) return "أدخل اسم كل عميل ونص تقييمه (الاسم حتى 80 حرفاً والنص حتى 500 حرف)."
   return null
 }
 

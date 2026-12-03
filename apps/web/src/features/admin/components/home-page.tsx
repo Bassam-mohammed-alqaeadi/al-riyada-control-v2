@@ -53,7 +53,7 @@ export function HomePage() {
     { id: "categories", done: categoryCount > 0, label: "أضف تصنيفاً واحداً على الأقل", hint: "التصنيف يحدد الخصائص التي تظهر عند إضافة عنصر", href: "/admin/settings?tab=categories", section: "settings" as const },
     { id: "item", done: entries.length > 0, label: "أضف أول منتج أو خدمة", hint: "التصنيف، ثم الاسم والسعر والصور", href: "/admin/catalog", section: "catalog" as const },
     { id: "team", done: team.members.length > 0, label: "أضف عضو فريق وحدد صلاحياته", hint: "اختياري", href: "/admin/team", section: "team" as const },
-    { id: "website", done: Boolean(settings.website.heroTitle || settings.website.seoTitle), label: "جهّز محتوى الموقع الإلكتروني", hint: "اختياري", href: "/admin/website", section: "website" as const },
+    { id: "website", done: Boolean(settings.website.heroTitle || settings.website.about || settings.website.seoTitle), label: "جهّز محتوى الموقع الإلكتروني", hint: "اختياري", href: "/admin/website", section: "website" as const },
   ].filter(step => can(step.section))
   const doneSteps = steps.filter(step => step.done).length
   const attention = [
@@ -66,7 +66,7 @@ export function HomePage() {
     sales: business.requests.length + " طلب · " + business.quotes.length + " عرض سعر",
     customers: business.customers.length + " عميل",
     catalog: entries.length + " عنصر · " + published.length + " منشور",
-    website: "غير مطلق بعد",
+    website: settings.website.heroTitle || settings.website.about ? "محتوى مخصص" : "محتوى افتراضي",
     team: team.members.length + " عضو",
     settings: categoryCount + " تصنيف",
   }

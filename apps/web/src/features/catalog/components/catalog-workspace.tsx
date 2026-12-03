@@ -360,7 +360,7 @@ function CatalogPanel({ kind, newItem, remote, canEdit, requiresPassword }: { ki
                   <PanelEmpty
                     icon={<FolderTree size={30} />}
                     title="أضف تصنيفاً أولاً"
-                    description={"التصنيف يحدد الخصائص التي تظهر عند إضافة " + kindSingular[kind] + ". مثال: " + (kind === "product" ? "خزانات مياه" : kind === "service" ? "تنظيف الخزانات" : "باقات صيانة سنوية") + "."}
+                    description={"التصنيف يحدد الخصائص التي تظهر عند إضافة " + kindSingular[kind] + ". مثال: " + (kind === "product" ? "مبيدات منزلية" : kind === "service" ? "مكافحة الصراصير" : "عقود سنوية") + "."}
                     action={editable ? <PanelButton onClick={() => open({ kind: "categories" })} disabled={busy}><Plus size={16} />إضافة تصنيف</PanelButton> : undefined}
                   />
                 )

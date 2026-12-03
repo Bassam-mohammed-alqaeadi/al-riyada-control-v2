@@ -66,7 +66,7 @@ export function CategoryEditorForm({ formId, kind, category, onSaved }: { formId
     <form id={formId} className="rp-form-stack" onSubmit={submit} noValidate>
       <section className="rp-section">
         <h3>بيانات التصنيف</h3>
-        <PanelField label="اسم التصنيف" value={name} required maxLength={160} data-autofocus placeholder={kind === "product" ? "مثال: خزانات مياه" : kind === "service" ? "مثال: تنظيف الخزانات" : "مثال: باقات صيانة سنوية"} onChange={event => setName(event.target.value)} />
+        <PanelField label="اسم التصنيف" value={name} required maxLength={160} data-autofocus placeholder={kind === "product" ? "مثال: مبيدات منزلية" : kind === "service" ? "مثال: مكافحة الصراصير" : "مثال: عقود سنوية"} onChange={event => setName(event.target.value)} />
         <PanelTextarea label="وصف مختصر (اختياري)" value={description} maxLength={500} onChange={event => setDescription(event.target.value)} />
       </section>
       <section className="rp-section">
@@ -131,7 +131,7 @@ export function CategoryManager({ kind, canEdit, counts = {}, onChanged }: { kin
       </div>
       {error && <PanelNote tone="danger" action={<PanelButton size="sm" variant="ghost" onClick={() => setError(null)}>إخفاء</PanelButton>}>{error}</PanelNote>}
       {categories.length === 0
-        ? <PanelEmpty icon={<FolderPlus size={30} />} title={"لا توجد تصنيفات بعد"} description={"أضف أول تصنيف لتبدأ بإضافة " + kindSingular[kind] + "، مثل: " + (kind === "product" ? "خزانات مياه" : kind === "service" ? "تنظيف الخزانات" : "باقات صيانة سنوية") + "."} action={canEdit ? <PanelButton onClick={() => setEditing({})}><Plus size={16} />إضافة تصنيف</PanelButton> : undefined} />
+        ? <PanelEmpty icon={<FolderPlus size={30} />} title={"لا توجد تصنيفات بعد"} description={"أضف أول تصنيف لتبدأ بإضافة " + kindSingular[kind] + "، مثل: " + (kind === "product" ? "مبيدات منزلية" : kind === "service" ? "مكافحة الصراصير" : "عقود سنوية") + "."} action={canEdit ? <PanelButton onClick={() => setEditing({})}><Plus size={16} />إضافة تصنيف</PanelButton> : undefined} />
         : (
           <ul className="rp-cat-list">
             {categories.map(category => {

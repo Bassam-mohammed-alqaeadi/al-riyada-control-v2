@@ -1,0 +1,259 @@
+"use client"
+
+// Shared pieces of the public website. Everything shown here comes from the owner's settings and catalog; nothing
+// is hard-coded about the company. Plain elements styled by site.css; no component library is added.
+import type { ReactNode } from "react"
+import Link from "next/link"
+import { ArrowLeft, BadgeCheck, Bug, Building2, Bird, Check, ChevronDown, Droplets, Home, Layers, MapPin, Package, Rat, ShieldCheck, Sparkles, SprayCan, Star, Trees, Wrench, type LucideIcon } from "lucide-react"
+import { useSettings } from "@/features/settings/store"
+import { mediaSrc, type CatalogItem, type CatalogKind, type CatalogMedia } from "@/features/catalog/model"
+import { coverImage, excerpt, iconFor, kindCount, kindPlural, kindRoute, pageVisible, priceLabel, propertyRows, type CategoryView, type ItemView, type SiteIcon } from "../model"
+import type { WebsitePageId, WebsiteReview, WebsiteStat } from "@/features/settings/model"
+
+const icons: Record<SiteIcon, LucideIcon> = { bug: Bug, rat: Rat, bird: Bird, spray: SprayCan, droplets: Droplets, wrench: Wrench, sparkles: Sparkles, trees: Trees, home: Home, building: Building2, package: Package, layers: Layers, shield: ShieldCheck }
+
+export function SiteIconView({ icon, size = 22 }: { icon: SiteIcon; size?: number }) {
+  const Icon = icons[icon]
+  return <Icon size={size} aria-hidden="true" />
+}
+
+/** A page the owner switched off in the website settings is not shown. */
+export function SiteGuard({ page, children }: { page: WebsitePageId; children: ReactNode }) {
+  const settings = useSettings()
+  if (!pageVisible(settings, page)) return <SiteMessage title="هذه الصفحة غير متاحة حالياً" text="أوقف مالك الموقع عرض هذه الصفحة. يمكنك العودة إلى الصفحة الرئيسية." />
+  return <>{children}</>
+}
+
+export function SiteMessage({ title, text, action }: { title: string; text: string; action?: ReactNode }) {
+  return (
+    <section className="st-section st-section--tight">
+      <div className="st-wrap">
+        <div className="st-message">
+          <h1>{title}</h1>
+          <p>{text}</p>
+          {action ?? <Link href="/" className="st-btn st-btn-navy">العودة إلى الرئيسية</Link>}
+        </div>
+      </div>
+    </section>
+  )
+}
+
+export function SitePageHead({ title, text, crumb, icon }: { title: string; text?: string; crumb?: { label: string; href: string }; icon?: SiteIcon }) {
+  return (
+    <section className="st-pagehead">
+      <div className="st-wrap">
+        <nav className="st-crumbs" aria-label="مسار الصفحة">
+          <Link href="/">الرئيسية</Link>
+          {crumb && <><span aria-hidden="true">/</span><Link href={crumb.href}>{crumb.label}</Link></>}
+          <span aria-hidden="true">/</span><span aria-current="page">{title}</span>
+        </nav>
+        <div className="st-pagehead-title">
+          {icon && <span className="st-pagehead-icon"><SiteIconView icon={icon} size={28} /></span>}
+          <h1>{title}</h1>
+        </div>
+        {text && <p className="st-lead">{text}</p>}
+      </div>
+    </section>
+  )
+}
+
+export function SectionHead({ eyebrow, title, text, action }: { eyebrow?: string; title: string; text?: string; action?: ReactNode }) {
+  return (
+    <div className="st-head">
+      <div>
+        {eyebrow && <span className="st-eyebrow">{eyebrow}</span>}
+        <h2>{title}</h2>
+        {text && <p>{text}</p>}
+      </div>
+      {action && <div className="st-head-action">{action}</div>}
+    </div>
+  )
+}
+
+export function PriceTag({ item, large }: { item: CatalogItem; large?: boolean }) {
+  const settings = useSettings()
+  const fixed = item.price_mode === "fixed" && item.amount !== null
+  return <span className={"st-price" + (fixed ? "" : " st-price--quote") + (large ? " st-price--large" : "")}>{priceLabel(item, settings.company.currency, settings.website.showPrices)}</span>
+}
+
+export function ItemThumb({ kind, item, cover }: { kind: CatalogKind; item: CatalogItem; cover?: CatalogMedia }) {
+  const settings = useSettings()
+  const category = settings.categories[kind].find(entry => entry.id === item.type_id)
+  if (cover) {
+    // Owner-uploaded files and external links are served as they are; no image optimizer applies.
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img className="st-thumb-img" src={mediaSrc(cover)} alt="" loading="lazy" />
+  }
+  return <span className="st-thumb-icon"><SiteIconView icon={iconFor(category?.name ?? "", kind)} size={34} /></span>
+}
+
+export function ItemCard({ kind, item, cover }: { kind: CatalogKind; item: CatalogItem; cover?: CatalogMedia }) {
+  const settings = useSettings()
+  const category = settings.categories[kind].find(entry => entry.id === item.type_id)
+  const href = "/item/" + item.id
+  return (
+    <article className="st-card st-item">
+      <Link href={href} className="st-item-media" aria-label={item.name}><ItemThumb kind={kind} item={item} cover={cover} /></Link>
+      <div className="st-item-body">
+        {category && <span className="st-chip">{category.name}</span>}
+        <h3><Link href={href}>{item.name}</Link></h3>
+        {item.description && <p>{excerpt(item.description, 110)}</p>}
+        <div className="st-item-foot">
+          <PriceTag item={item} />
+          <Link href={"/request?item=" + item.id} className="st-btn st-btn-navy st-btn-sm">اطلب الآن</Link>
+        </div>
+      </div>
+    </article>
+  )
+}
+
+export function CategoryCard({ view, kind }: { view: CategoryView; kind: CatalogKind }) {
+  const href = kindRoute[kind] + "/" + view.category.id
+  const count = kindCount(kind, view.items.length)
+  return (
+    <article className="st-card st-cat">
+      <div className="st-cat-head">
+        <span className="st-cat-icon"><SiteIconView icon={iconFor(view.category.name, kind)} size={26} /></span>
+        <div>
+          <h3><Link href={href}>{view.category.name}</Link></h3>
+          <small>{count}</small>
+        </div>
+      </div>
+      {view.category.description && <p className="st-cat-desc">{excerpt(view.category.description, 120)}</p>}
+      <ul className="st-cat-list">
+        {view.items.slice(0, 3).map(item => (
+          <li key={item.id}><Link href={"/item/" + item.id}><span>{item.name}</span><PriceTag item={item} /></Link></li>
+        ))}
+      </ul>
+      <Link href={href} className="st-link">عرض كل {kindPlural[kind]} <ArrowLeft size={16} aria-hidden="true" /></Link>
+    </article>
+  )
+}
+
+/** A service, product or bundle in a list: details on one side, price and actions on the other. */
+export function ItemRow({ view }: { view: ItemView }) {
+  const { kind, item, category, media } = view
+  const rows = propertyRows(category, item)
+  const cover = coverImage(media)
+  return (
+    <article className="st-card st-row">
+      <Link href={"/item/" + item.id} className="st-row-media" aria-label={item.name}><ItemThumb kind={kind} item={item} cover={cover} /></Link>
+      <div className="st-row-body">
+        <h3><Link href={"/item/" + item.id}>{item.name}</Link></h3>
+        {item.description && <p>{excerpt(item.description, 220)}</p>}
+        {rows.length > 0 && <ul className="st-tags">{rows.map(row => <li key={row.label}><span>{row.label}:</span> {row.value}</li>)}</ul>}
+      </div>
+      <div className="st-row-side">
+        <PriceTag item={item} large />
+        <Link href={"/request?item=" + item.id} className="st-btn st-btn-primary">اطلب الآن</Link>
+        <Link href={"/item/" + item.id} className="st-btn st-btn-ghost st-btn-sm">التفاصيل</Link>
+      </div>
+    </article>
+  )
+}
+
+export function PlanCard({ view }: { view: ItemView }) {
+  const { item, category } = view
+  const rows = propertyRows(category, item)
+  return (
+    <article className="st-card st-plan">
+      <h3>{item.name}</h3>
+      {item.description && <p className="st-plan-desc">{excerpt(item.description, 160)}</p>}
+      <PriceTag item={item} large />
+      {rows.length > 0 && <ul className="st-plan-list">{rows.map(row => <li key={row.label}><Check size={17} aria-hidden="true" /><span><b>{row.label}:</b> {row.value}</span></li>)}</ul>}
+      <Link href={"/request?item=" + item.id} className="st-btn st-btn-primary st-btn-block">اطلب الباقة</Link>
+    </article>
+  )
+}
+
+export function StepsList({ steps, compact }: { steps: { id: string; title: string; description: string }[]; compact?: boolean }) {
+  if (steps.length === 0) return null
+  return (
+    <ol className={"st-steps" + (compact ? " st-steps--compact" : "")}>
+      {steps.map((step, index) => (
+        <li key={step.id}>
+          <span className="st-step-num st-num" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
+          <div><strong>{step.title}</strong><p>{step.description}</p></div>
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+export function FaqList({ items }: { items: { id: string; question: string; answer: string }[] }) {
+  return (
+    <div className="st-faq">
+      {items.map(entry => (
+        <details key={entry.id}>
+          <summary><span>{entry.question}</span><ChevronDown size={20} aria-hidden="true" /></summary>
+          <p>{entry.answer}</p>
+        </details>
+      ))}
+    </div>
+  )
+}
+
+export function CoverageList({ areas }: { areas: string[] }) {
+  return <ul className="st-chips">{areas.map(area => <li key={area}><MapPin size={15} aria-hidden="true" />{area}</li>)}</ul>
+}
+
+/** Statements only the owner can make: materials and safety, and the guarantee. Hidden while they are empty. */
+export function TrustCards({ safety, guarantee }: { safety: string; guarantee: string }) {
+  return (
+    <div className="st-grid st-grid--2">
+      {safety && <article className="st-card st-trust"><span className="st-trust-icon"><ShieldCheck size={24} /></span><div><h3>السلامة والمواد</h3><p>{safety}</p></div></article>}
+      {guarantee && <article className="st-card st-trust"><span className="st-trust-icon"><BadgeCheck size={24} /></span><div><h3>الضمان</h3><p>{guarantee}</p></div></article>}
+    </div>
+  )
+}
+
+export function StatsStrip({ stats }: { stats: WebsiteStat[] }) {
+  if (stats.length === 0) return null
+  return <ul className="st-stats">{stats.map(stat => <li key={stat.id}><strong className="st-num">{stat.value}</strong><span>{stat.label}</span></li>)}</ul>
+}
+
+export function ReviewsGrid({ reviews }: { reviews: WebsiteReview[] }) {
+  return (
+    <div className="st-grid st-grid--3">
+      {reviews.map(review => (
+        <article key={review.id} className="st-card st-review">
+          <div className="st-stars" aria-label={"تقييم " + review.rating + " من 5"}>{[1, 2, 3, 4, 5].map(value => <Star key={value} size={16} aria-hidden="true" data-on={value <= review.rating ? "true" : "false"} />)}</div>
+          <p>«{review.text}»</p>
+          <footer><strong>{review.name}</strong>{review.area && <small>{review.area}</small>}</footer>
+        </article>
+      ))}
+    </div>
+  )
+}
+
+/** Shown while the catalog has nothing published; in the preview it tells the owner what to do next. */
+export function SiteEmptyCatalog({ kind }: { kind: CatalogKind }) {
+  return (
+    <div className="st-message st-message--soft">
+      <h3>لا توجد {kindPlural[kind]} منشورة بعد</h3>
+      <p>أضف {kindPlural[kind]} من لوحة التحكم ثم انشرها لتظهر هنا. في وضع المعاينة يمكنك تحميل بيانات تجريبية من الشريط العلوي.</p>
+      <Link href="/admin/catalog" className="st-btn st-btn-navy">فتح الكتالوج</Link>
+    </div>
+  )
+}
+
+export function ContactBand() {
+  const settings = useSettings()
+  const { company } = settings
+  return (
+    <section className="st-section">
+      <div className="st-wrap">
+        <div className="st-band">
+          <div>
+            <h2>جاهزون لخدمتك</h2>
+            <p>أرسل طلبك من الموقع وسيصلك رقم مرجعي فوراً{company.phone || company.whatsapp ? "، أو تواصل معنا مباشرة" : ""}.</p>
+          </div>
+          <div className="st-band-actions">
+            <Link href="/request" className="st-btn st-btn-primary st-btn-lg">اطلب خدمة الآن</Link>
+            <Link href="/contact" className="st-btn st-btn-on-dark st-btn-lg">تواصل معنا</Link>
+          </div>
+        </div>
+      </div>
+    </section>
+  )
+}

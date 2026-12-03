@@ -237,7 +237,7 @@ test("preview demo items are labelled, valid for their category and carry their 
  }
  assert.ok(state.product.items.length>=4)
  assert.ok(state.service.items.length>=3)
- assert.equal(state.bundle.items.length,1)
+ assert.ok(state.bundle.items.length>=3)
 })
 test("preview store updates replace the slice, notify subscribers and reset to empty",()=>{
  assert.equal(previewIsEmpty(),true)
@@ -257,4 +257,109 @@ test("preview store updates replace the slice, notify subscribers and reset to e
  unsubscribe()
  updatePreview("service",slice=>slice)
  assert.equal(calls,2)
+})
+
+test("website lists keep complete entries, honour stored empties and reject malformed values",()=>{
+ const d=defaultSettings()
+ assert.equal(d.website.steps.length,4)
+ assert.equal(d.website.faq.length,3)
+ assert.deepEqual(d.website.stats,[])
+ assert.deepEqual(d.website.reviews,[])
+ // A list that was never stored falls back to the default; a stored empty list stays empty.
+ assert.deepEqual(normalizeSettings({version:1}).website.steps,d.website.steps)
+ assert.deepEqual(normalizeSettings({version:1,website:{steps:[],faq:[]}}).website.steps,[])
+ assert.deepEqual(normalizeSettings({version:1,website:{steps:[],faq:[]}}).website.faq,[])
+ const s=normalizeSettings({version:1,website:{steps:[{id:"a",title:"عنوان",description:"وصف"},{title:"بدون معرف",description:"وصف"},{id:"a",title:"مكرر",description:"وصف"},{id:"b",title:"",description:"وصف"},42],faq:[{id:"f",question:"س",answer:"ج"}],stats:[{id:"s",value:"+10",label:"سنوات"}],reviews:[{id:"r",name:"عميل",text:"ممتاز",rating:9}],promise:"معاينة خلال 24 ساعة",safety:"مواد معتمدة"}})
+ assert.deepEqual(s.website.steps,[{id:"a",title:"عنوان",description:"وصف"},{id:"e2",title:"بدون معرف",description:"وصف"}])
+ assert.equal(s.website.faq.length,1)
+ assert.equal(s.website.stats[0].value,"+10")
+ assert.equal(s.website.reviews[0].rating,5)
+ assert.equal(s.website.promise,"معاينة خلال 24 ساعة")
+ assert.equal(s.website.safety,"مواد معتمدة")
+ assert.equal(validateWebsite(d.website),null)
+ assert.equal(validateWebsite({...d.website,steps:[],faq:[]}),null)
+ assert.ok(validateWebsite({...d.website,promise:"x".repeat(161)}))
+ assert.ok(validateWebsite({...d.website,steps:[{id:"a",title:"",description:"وصف"}]}))
+ assert.ok(validateWebsite({...d.website,faq:[{id:"f",question:"س",answer:""}]}))
+ assert.ok(validateWebsite({...d.website,reviews:[{id:"r",name:"عميل",text:"ممتاز",area:"",rating:0}]}))
+})
+
+const site=await load("../src/features/site/model.ts")
+const {sitePages,pageVisible,activePage,publishedItems,categoryViews,findCategoryView,itemViews,findItem,priceLabel,formatAmount,propertyRows,excerpt,iconFor,telHref,mailHref,buildSiteRequest,requestText,stepIssue,kindCount,areaCount}=site
+const siteItem=(id,type_id,status,extra={})=>({id,type_id,code:"X-1",name:"عنصر",name_en:null,category:null,description:null,description_en:null,price_mode:"quote",amount:null,currency_code:"YER",status,published_at:null,published_by:null,attributes:{},revision:1,media_count:0,...extra})
+const siteSettings={...defaultSettings(),categories:{
+ product:[{id:"p1",key:"product_cat_1",name:"مبيدات منزلية",description:"",demo:false,fields:[{key:"p_1",label:"الشكل",kind:"select",required:true,options:[{value:"option_1",label:"بخاخ"}]},{key:"p_2",label:"مناسب للمنزل",kind:"boolean",required:false}]}],
+ service:[{id:"s1",key:"service_cat_1",name:"مكافحة الصراصير",description:"",demo:false,fields:[]},{id:"s2",key:"service_cat_2",name:"صيانة الفلاتر",description:"",demo:false,fields:[]}],
+ bundle:[],
+}}
+const siteState={
+ product:{items:[siteItem("a","p1","published",{price_mode:"fixed",amount:"3500.00",attributes:{p_1:"option_1",p_2:false}}),siteItem("b","p1","draft")],media:{a:[{id:"m1",item_id:"a",media_kind:"image",source:"upload",url:"https://example.test/a.jpg",mime_type:"image/jpeg",size_bytes:null,title:null,title_en:null,sort_order:2},{id:"m2",item_id:"a",media_kind:"image",source:"upload",url:"https://example.test/b.jpg",mime_type:"image/jpeg",size_bytes:null,title:null,title_en:null,sort_order:1}]}},
+ service:{items:[siteItem("c","s1","published"),siteItem("d","s2","ready")],media:{}},
+ bundle:{items:[],media:{}},
+}
+test("public site shows only published items and only categories that have them",()=>{
+ assert.deepEqual(publishedItems(siteState,"product").map(item=>item.id),["a"])
+ assert.deepEqual(categoryViews(siteSettings,siteState,"service").map(view=>view.category.id),["s1"])
+ assert.equal(categoryViews(siteSettings,siteState,"product")[0].items.length,1)
+ assert.equal(findCategoryView(siteSettings,siteState,"service","s2"),undefined)
+ assert.equal(findItem(siteSettings,siteState,"b"),undefined)
+ assert.equal(findItem(siteSettings,siteState,"a").kind,"product")
+ assert.equal(findItem(siteSettings,siteState,"c").category.name,"مكافحة الصراصير")
+ assert.deepEqual(itemViews(siteSettings,siteState,"bundle"),[])
+ // Media comes back in the owner's order, so the first image is the cover.
+ assert.deepEqual(findItem(siteSettings,siteState,"a").media.map(entry=>entry.id),["m2","m1"])
+ assert.equal(site.coverImage(findItem(siteSettings,siteState,"a").media).id,"m2")
+})
+test("prices, properties and counts are labelled for visitors",()=>{
+ assert.equal(formatAmount("125000.00"),"125,000")
+ assert.equal(formatAmount("32000.50"),"32,000.50")
+ assert.equal(formatAmount("100.00"),"100")
+ assert.equal(priceLabel(siteState.product.items[0],"YER",true),"3,500 YER")
+ assert.equal(priceLabel(siteState.product.items[0],"YER",false),"السعر عند الطلب")
+ assert.equal(priceLabel(siteState.service.items[0],"YER",true),"حسب الطلب")
+ assert.equal(priceLabel(siteItem("x","p1","published",{price_mode:"fixed",amount:"1e3"}),"YER",true),"حسب الطلب")
+ assert.deepEqual(propertyRows(siteSettings.categories.product[0],siteState.product.items[0]),[{label:"الشكل",value:"بخاخ"},{label:"مناسب للمنزل",value:"لا"}])
+ assert.deepEqual(propertyRows(undefined,siteState.product.items[0]),[])
+ assert.equal(excerpt("  نص   طويل ","50"),"نص طويل")
+ assert.equal(excerpt("x".repeat(20),10).length,10)
+ assert.equal(kindCount("service",1),"خدمة واحدة")
+ assert.equal(kindCount("service",2),"خدمتان")
+ assert.equal(kindCount("service",5),"5 خدمات")
+ assert.equal(kindCount("product",15),"15 منتج")
+ assert.equal(areaCount(2),"منطقتين")
+})
+test("navigation follows the owner's page choices and highlights the current section",()=>{
+ const hidden=normalizeSettings({version:1,website:{pages:[{id:"faq",visible:false}]}})
+ assert.deepEqual(sitePages(hidden).map(page=>page.id),["home","about","products","services","bundles","contact"])
+ assert.equal(pageVisible(hidden,"faq"),false)
+ assert.equal(pageVisible(hidden,"home"),true)
+ assert.equal(activePage("/"),"home")
+ assert.equal(activePage("/about"),"about")
+ assert.equal(activePage("/services/abc"),"services")
+ assert.equal(activePage("/item/x"),null)
+ assert.equal(activePage("/nope"),null)
+})
+test("category icons, contact links and website requests stay safe",()=>{
+ assert.equal(iconFor("مكافحة الصراصير","service"),"bug")
+ assert.equal(iconFor("مكافحة الفئران والقوارض","service"),"rat")
+ assert.equal(iconFor("مكافحة الحمام","service"),"bird")
+ assert.equal(iconFor("تعقيم الخزانات","service"),"droplets")
+ assert.equal(iconFor("رش المبيدات","service"),"spray")
+ assert.equal(iconFor("عقود سنوية","bundle"),"layers")
+ assert.equal(iconFor("شيء آخر","product"),"package")
+ assert.equal(iconFor("شيء آخر","service"),"shield")
+ assert.equal(telHref("+967 700 000 001"),"tel:+967700000001")
+ assert.equal(telHref("123"),null)
+ assert.equal(telHref("javascript:alert(1)"),null)
+ assert.equal(mailHref("info@example.test"),"mailto:info@example.test")
+ assert.equal(mailHref("bad"),null)
+ const request=buildSiteRequest({name:"  سارة ",phone:" +967 700 000 001 ",area:" صنعاء ",notes:" ",lines:[{name:" خدمة ",qty:2}]})
+ assert.deepEqual(request,{customer_id:null,customer_name:"سارة",phone:"+967 700 000 001",channel:"website",area:"صنعاء",lines:[{name:"خدمة",qty:2}],notes:"",status:"new"})
+ assert.equal(validateRequest(request),null)
+ assert.match(requestText({reference:"RQ-0001",lines:[{name:"خدمة",qty:2}]},"الريادة"),/RQ-0001/)
+ const empty={name:"",phone:"",area:"",notes:"",lines:[]}
+ assert.equal(stepIssue(1,empty),"اختر عنصراً واحداً على الأقل، أو اكتب ما تحتاجه.")
+ assert.equal(stepIssue(2,{...empty,phone:"+967 700 000 001",lines:[{name:"x",qty:1}]}),"أدخل اسمك.")
+ assert.equal(stepIssue(2,{...empty,name:"س",phone:"12",lines:[{name:"x",qty:1}]}),"أدخل رقم هاتف صحيحاً مع رمز الدولة.")
+ assert.equal(stepIssue(3,empty),null)
 })

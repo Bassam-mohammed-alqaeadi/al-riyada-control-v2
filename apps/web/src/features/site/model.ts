@@ -1,0 +1,199 @@
+// Public website logic: what a visitor may see and how it is labelled. Only published catalog items are public, and
+// nothing here invents company facts — every statement comes from the owner's settings or from the catalog.
+// This module has no runtime imports so the Node test suite can load it; other modules are imported for types only.
+import type { AttributeValue, CatalogField, CatalogItem, CatalogKind, CatalogMedia } from "@/features/catalog/model"
+import type { Category, Company, PanelSettings, WebsitePageId } from "@/features/settings/model"
+import type { PreviewState } from "@/features/catalog/preview-store"
+import type { SaleRequest } from "@/features/business/model"
+
+export const sitePageHrefs: Record<WebsitePageId, string> = { home: "/", about: "/about", products: "/products", services: "/services", bundles: "/bundles", faq: "/faq", contact: "/contact" }
+export const sitePageLabels: Record<WebsitePageId, string> = { home: "الرئيسية", about: "من نحن", products: "المنتجات", services: "الخدمات", bundles: "الباقات", faq: "الأسئلة الشائعة", contact: "تواصل معنا" }
+export const KINDS: CatalogKind[] = ["product", "service", "bundle"]
+export const kindRoute: Record<CatalogKind, string> = { product: "/products", service: "/services", bundle: "/bundles" }
+export const kindWords: Record<CatalogKind, string> = { product: "منتج", service: "خدمة", bundle: "باقة" }
+export const kindPlural: Record<CatalogKind, string> = { product: "منتجات", service: "خدمات", bundle: "باقات" }
+
+const kindCountWords: Record<CatalogKind, [string, string, string, string]> = {
+  product: ["منتج واحد", "منتجان", "منتجات", "منتج"],
+  service: ["خدمة واحدة", "خدمتان", "خدمات", "خدمة"],
+  bundle: ["باقة واحدة", "باقتان", "باقات", "باقة"],
+}
+
+/** A count with the right Arabic form: one, two, a few (3–10) or many. */
+export function countLabel(count: number, words: [string, string, string, string]): string {
+  const [one, two, few, many] = words
+  if (count === 1) return one
+  if (count === 2) return two
+  return count + " " + (count >= 3 && count <= 10 ? few : many)
+}
+export function kindCount(kind: CatalogKind, count: number): string {
+  return countLabel(count, kindCountWords[kind])
+}
+export function areaCount(count: number): string {
+  return countLabel(count, ["منطقة واحدة", "منطقتين", "مناطق", "منطقة"])
+}
+
+export type SitePage = { id: WebsitePageId; href: string; label: string }
+
+/** Navigation entries, in the order the owner arranged them. */
+export function sitePages(settings: PanelSettings): SitePage[] {
+  return settings.website.pages.filter(page => page.visible).map(page => ({ id: page.id, href: sitePageHrefs[page.id], label: sitePageLabels[page.id] }))
+}
+
+export function pageVisible(settings: PanelSettings, id: WebsitePageId): boolean {
+  return settings.website.pages.find(page => page.id === id)?.visible === true
+}
+
+/** The navigation entry a path belongs to; category and item pages keep their section highlighted. */
+export function activePage(pathname: string): WebsitePageId | null {
+  if (pathname === "/") return "home"
+  return (Object.keys(sitePageHrefs) as WebsitePageId[]).find(id => id !== "home" && (pathname === sitePageHrefs[id] || pathname.startsWith(sitePageHrefs[id] + "/"))) ?? null
+}
+
+/** Only published items are public; drafts, ready and archived items never leave the panel. */
+export function publishedItems(state: PreviewState, kind: CatalogKind): CatalogItem[] {
+  return state[kind].items.filter(item => item.status === "published")
+}
+
+export type CategoryView = { category: Category; items: CatalogItem[] }
+
+/** Categories that have at least one published item, in the owner's order. Empty categories are not offered. */
+export function categoryViews(settings: PanelSettings, state: PreviewState, kind: CatalogKind): CategoryView[] {
+  const items = publishedItems(state, kind)
+  return settings.categories[kind]
+    .map(category => ({ category, items: items.filter(item => item.type_id === category.id) }))
+    .filter(view => view.items.length > 0)
+}
+
+export function findCategoryView(settings: PanelSettings, state: PreviewState, kind: CatalogKind, id: string): CategoryView | undefined {
+  return categoryViews(settings, state, kind).find(view => view.category.id === id)
+}
+
+export function itemMedia(state: PreviewState, kind: CatalogKind, id: string): CatalogMedia[] {
+  return [...(state[kind].media[id] ?? [])].sort((a, b) => a.sort_order - b.sort_order)
+}
+
+export type ItemView = { kind: CatalogKind; item: CatalogItem; category: Category | undefined; media: CatalogMedia[] }
+
+/** Every published item of one kind with its category and media, in catalog order. */
+export function itemViews(settings: PanelSettings, state: PreviewState, kind: CatalogKind): ItemView[] {
+  return publishedItems(state, kind).map(item => ({ kind, item, category: settings.categories[kind].find(category => category.id === item.type_id), media: itemMedia(state, kind, item.id) }))
+}
+
+export function findItem(settings: PanelSettings, state: PreviewState, id: string): ItemView | undefined {
+  for (const kind of KINDS) {
+    const view = itemViews(settings, state, kind).find(entry => entry.item.id === id)
+    if (view) return view
+  }
+  return undefined
+}
+
+export function coverImage(media: CatalogMedia[]): CatalogMedia | undefined {
+  return media.find(entry => entry.media_kind === "image")
+}
+
+const amountPattern = /^(0|[1-9][0-9]{0,11})(\.[0-9]{1,2})?$/
+
+// Same rule as the catalog: thousands separators, trailing zeros after the decimal dropped.
+export function formatAmount(amount: string | null): string {
+  if (amount === null || !amountPattern.test(amount)) return amount ?? "—"
+  const [whole, fraction] = amount.split(".")
+  return new Intl.NumberFormat("en-US").format(Number(whole)) + (fraction && Number(fraction) > 0 ? "." + fraction : "")
+}
+
+export function hasFixedPrice(item: CatalogItem): boolean {
+  return item.price_mode === "fixed" && item.amount !== null && amountPattern.test(item.amount)
+}
+
+/** What the visitor sees for the price: the amount, "السعر عند الطلب" when the owner hides prices, or "حسب الطلب". */
+export function priceLabel(item: CatalogItem, currency: string, showPrices: boolean): string {
+  if (!hasFixedPrice(item)) return "حسب الطلب"
+  return showPrices ? formatAmount(item.amount) + " " + currency : "السعر عند الطلب"
+}
+
+function valueText(field: CatalogField, value: AttributeValue | undefined): string {
+  if (value === null || value === undefined || value === "") return "—"
+  if (typeof value === "boolean") return value ? "نعم" : "لا"
+  if (field.kind === "select") return field.options?.find(option => option.value === value)?.label ?? String(value)
+  return String(value)
+}
+
+/** The category's properties that this item has filled in, in the order the owner defined them. */
+export function propertyRows(category: Category | undefined, item: CatalogItem): { label: string; value: string }[] {
+  if (!category) return []
+  return category.fields
+    .map(field => ({ label: field.label, value: valueText(field, item.attributes[field.key]) }))
+    .filter(row => row.value !== "—")
+}
+
+export function excerpt(text: string | null | undefined, max = 140): string {
+  const value = (text ?? "").trim().replace(/\s+/g, " ")
+  return value.length <= max ? value : value.slice(0, max - 1).trimEnd() + "…"
+}
+
+export type SiteIcon = "bug" | "rat" | "bird" | "spray" | "droplets" | "wrench" | "sparkles" | "trees" | "home" | "building" | "package" | "layers" | "shield"
+
+// A picture for a category from the words in its name, so the owner never has to choose an icon.
+const iconRules: [RegExp, SiteIcon][] = [
+  [/فئران|قوارض|جرذان|فأر/, "rat"],
+  [/حمام|طيور|عصافير|غربان/, "bird"],
+  [/خزان|خزانات|مياه|فلتر|فلاتر|تحلية|مسابح|صرف/, "droplets"],
+  [/تعقيم|تطهير|رش|مبيد|مبيدات|معقم/, "spray"],
+  [/تنظيف|نظافة|غسيل/, "sparkles"],
+  [/صيانة|تركيب|إصلاح|اصلاح/, "wrench"],
+  [/حديقة|حدائق|أشجار|اشجار|نخيل|مزارع|مسطحات/, "trees"],
+  [/صراصير|حشرات|حشرة|نمل|بق|براغيث|قراد|سوس|وزغ|أرضة|ارضة|عقارب|ثعابين|زواحف|بعوض|ناموس|نامس|ذباب/, "bug"],
+  [/منزل|منازل|شقة|شقق|سكن|فيلا/, "home"],
+  [/مطعم|مطاعم|محل|محلات|شركة|شركات|منشأة|منشآت|مكتب|مكاتب|مصنع|فنادق|فندق/, "building"],
+]
+
+export function iconFor(name: string, kind: CatalogKind): SiteIcon {
+  if (kind === "bundle" && /باقة|باقات|عقد|عقود|سنوي/.test(name)) return "layers"
+  for (const [pattern, icon] of iconRules) if (pattern.test(name)) return icon
+  return kind === "product" ? "package" : kind === "bundle" ? "layers" : "shield"
+}
+
+export function telHref(phone: string): string | null {
+  const cleaned = phone.replace(/[^\d+]/g, "")
+  return /^\+?\d{6,18}$/.test(cleaned) ? "tel:" + cleaned : null
+}
+
+export function mailHref(email: string): string | null {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? "mailto:" + email : null
+}
+
+export function contactLinks(company: Company): { tel: string | null; mail: string | null } {
+  return { tel: telHref(company.phone), mail: mailHref(company.email) }
+}
+
+export type SiteRequestDraft = { name: string; phone: string; area: string; notes: string; lines: { name: string; qty: number }[] }
+
+/** A website request as the panel stores it: source "website", status "new", no customer record yet. */
+export function buildSiteRequest(draft: SiteRequestDraft): Omit<SaleRequest, "id" | "reference" | "created_at"> {
+  return {
+    customer_id: null,
+    customer_name: draft.name.trim(),
+    phone: draft.phone.trim(),
+    channel: "website",
+    area: draft.area.trim(),
+    lines: draft.lines.map(line => ({ name: line.name.trim(), qty: line.qty })),
+    notes: draft.notes.trim(),
+    status: "new",
+  }
+}
+
+/** The message the visitor can send to the company on WhatsApp after submitting; the site never sends by itself. */
+export function requestText(request: Pick<SaleRequest, "reference" | "lines">, companyName: string): string {
+  const items = request.lines.map(line => line.name + (line.qty > 1 ? " × " + line.qty : "")).join("، ")
+  return "مرحباً " + companyName + "، أرسلت طلباً رقم " + request.reference + " عبر الموقع الإلكتروني: " + items + "."
+}
+
+/** What is missing before the visitor may move to the next step of the request form. */
+export function stepIssue(step: number, draft: SiteRequestDraft): string | null {
+  if (step === 1 && draft.lines.length === 0) return "اختر عنصراً واحداً على الأقل، أو اكتب ما تحتاجه."
+  if (step === 2) {
+    if (!draft.name.trim()) return "أدخل اسمك."
+    if (draft.phone.replace(/\D/g, "").length < 6) return "أدخل رقم هاتف صحيحاً مع رمز الدولة."
+  }
+  return null
+}

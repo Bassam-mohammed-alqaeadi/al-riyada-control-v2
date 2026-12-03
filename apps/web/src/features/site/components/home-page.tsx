@@ -1,0 +1,134 @@
+"use client"
+
+// The home page: the promise, the services a visitor can pick, products, plans, how ordering works, and the
+// owner's own statements (safety, guarantee, figures, reviews) when he has entered them.
+import Link from "next/link"
+import { ArrowLeft, CheckCircle2, ClipboardList, MapPin, MessageCircle, Phone, Tag } from "lucide-react"
+import { useSettings } from "@/features/settings/store"
+import { usePreviewState } from "@/features/catalog/use-preview"
+import { whatsappUrl } from "@/features/business/model"
+import { areaCount, categoryViews, contactLinks, coverImage, itemViews } from "../model"
+import { CategoryCard, ContactBand, CoverageList, FaqList, ItemCard, PlanCard, ReviewsGrid, SectionHead, SiteEmptyCatalog, SiteGuard, StatsStrip, StepsList, TrustCards } from "./site-ui"
+
+export function SiteHome() {
+  const settings = useSettings()
+  const state = usePreviewState()
+  const { company, website } = settings
+  const services = categoryViews(settings, state, "service")
+  const products = itemViews(settings, state, "product")
+  const bundles = itemViews(settings, state, "bundle")
+  const title = website.heroTitle.trim() || company.name + (company.tagline ? " " + company.tagline : "")
+  const { tel } = contactLinks(company)
+  const whatsapp = company.whatsapp ? whatsappUrl(company.whatsapp, "مرحباً " + company.name + "، أرغب في الاستفسار عن خدماتكم.") : null
+
+  return (
+    <SiteGuard page="home">
+      <section className="st-hero">
+        <div className="st-wrap st-hero-grid">
+          <div className="st-hero-copy">
+            <span className="st-eyebrow st-eyebrow--on-dark">{company.name}{company.tagline && " · " + company.tagline}</span>
+            <h1>{title}</h1>
+            {website.heroSubtitle && <p className="st-lead">{website.heroSubtitle}</p>}
+            {website.promise && <p className="st-promise"><CheckCircle2 size={20} aria-hidden="true" />{website.promise}</p>}
+            <div className="st-hero-actions">
+              <Link href="/request" className="st-btn st-btn-primary st-btn-lg">اطلب خدمة الآن<ArrowLeft size={18} aria-hidden="true" /></Link>
+              {services.length > 0 && <Link href="/services" className="st-btn st-btn-on-dark st-btn-lg">تصفح الخدمات</Link>}
+            </div>
+            {(tel || whatsapp) && (
+              <div className="st-hero-contact">
+                {tel && <a href={tel}><Phone size={17} aria-hidden="true" /><span className="st-num">{company.phone}</span></a>}
+                {whatsapp && <a href={whatsapp} target="_blank" rel="noreferrer noopener"><MessageCircle size={17} aria-hidden="true" />واتساب</a>}
+              </div>
+            )}
+            <ul className="st-hero-points">
+              <li><ClipboardList size={17} aria-hidden="true" />طلب مباشر برقم مرجعي</li>
+              <li><Tag size={17} aria-hidden="true" />أسعار واضحة أو عرض سعر بعد المعاينة</li>
+              {settings.coverage.length > 0 && <li><MapPin size={17} aria-hidden="true" />نخدم {areaCount(settings.coverage.length)}</li>}
+            </ul>
+          </div>
+          {website.steps.length > 0 && (
+            <aside className="st-hero-card" aria-label="خطوات الطلب">
+              <h2>كيف تطلب الخدمة؟</h2>
+              <StepsList steps={website.steps} compact />
+              <Link href="/request" className="st-btn st-btn-primary st-btn-block">ابدأ الطلب</Link>
+            </aside>
+          )}
+        </div>
+      </section>
+
+      {website.stats.length > 0 && <section className="st-stats-band"><div className="st-wrap"><StatsStrip stats={website.stats} /></div></section>}
+
+      <section className="st-section" id="services">
+        <div className="st-wrap">
+          <SectionHead eyebrow="خدماتنا" title="اختر الخدمة التي تحتاجها" text="كل خدمة تظهر بسعرها إن كان ثابتاً، أو بعرض سعر بعد المعاينة." action={services.length > 0 ? <Link href="/services" className="st-link">كل الخدمات <ArrowLeft size={16} aria-hidden="true" /></Link> : undefined} />
+          {services.length === 0 ? <SiteEmptyCatalog kind="service" /> : <div className="st-grid st-grid--3">{services.map(view => <CategoryCard key={view.category.id} view={view} kind="service" />)}</div>}
+        </div>
+      </section>
+
+      {products.length > 0 && (
+        <section className="st-section st-section--white" id="products">
+          <div className="st-wrap">
+            <SectionHead eyebrow="المنتجات" title="منتجات نوفرها لك" action={<Link href="/products" className="st-link">كل المنتجات <ArrowLeft size={16} aria-hidden="true" /></Link>} />
+            <div className="st-grid st-grid--4">{products.slice(0, 4).map(view => <ItemCard key={view.item.id} kind="product" item={view.item} cover={coverImage(view.media)} />)}</div>
+          </div>
+        </section>
+      )}
+
+      {bundles.length > 0 && (
+        <section className="st-section" id="bundles">
+          <div className="st-wrap">
+            <SectionHead eyebrow="الباقات والعقود" title="باقات جاهزة بسعر واضح" action={<Link href="/bundles" className="st-link">كل الباقات <ArrowLeft size={16} aria-hidden="true" /></Link>} />
+            <div className="st-grid st-grid--3">{bundles.slice(0, 3).map(view => <PlanCard key={view.item.id} view={view} />)}</div>
+          </div>
+        </section>
+      )}
+
+      {website.steps.length > 0 && (
+        <section className="st-section st-section--white">
+          <div className="st-wrap">
+            <SectionHead eyebrow="طريقة العمل" title="من الطلب إلى التنفيذ" />
+            <StepsList steps={website.steps} />
+          </div>
+        </section>
+      )}
+
+      {(website.safety || website.guarantee) && (
+        <section className="st-section">
+          <div className="st-wrap">
+            <SectionHead eyebrow="ما يهمك" title="السلامة والضمان" />
+            <TrustCards safety={website.safety} guarantee={website.guarantee} />
+          </div>
+        </section>
+      )}
+
+      {website.reviews.length > 0 && (
+        <section className="st-section st-section--white">
+          <div className="st-wrap">
+            <SectionHead eyebrow="آراء العملاء" title="ماذا يقول عملاؤنا" />
+            <ReviewsGrid reviews={website.reviews} />
+          </div>
+        </section>
+      )}
+
+      {settings.coverage.length > 0 && (
+        <section className="st-section">
+          <div className="st-wrap">
+            <SectionHead eyebrow="مناطق التغطية" title="نصل إليك أينما كنت" />
+            <CoverageList areas={settings.coverage} />
+          </div>
+        </section>
+      )}
+
+      {website.faq.length > 0 && (
+        <section className="st-section st-section--white">
+          <div className="st-wrap st-narrow">
+            <SectionHead eyebrow="الأسئلة الشائعة" title="إجابات سريعة" action={<Link href="/faq" className="st-link">كل الأسئلة <ArrowLeft size={16} aria-hidden="true" /></Link>} />
+            <FaqList items={website.faq.slice(0, 5)} />
+          </div>
+        </section>
+      )}
+
+      <ContactBand />
+    </SiteGuard>
+  )
+}

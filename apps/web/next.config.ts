@@ -22,11 +22,11 @@ const nextConfig: NextConfig = {
   // Keep it empty by default and set DEV_ALLOWED_ORIGINS locally; it has no effect on a production build.
   allowedDevOrigins: (process.env.DEV_ALLOWED_ORIGINS ?? "").split(",").map(origin => origin.trim()).filter(Boolean),
   async redirects() {
-    // Development and design-preview builds open the control panel at the root (real 307, no client delay).
-    // A normal production build keeps the diagnostics page at /, which the smoke checks read.
+    // Development and design-preview builds keep the old section addresses working (real 307, no client delay);
+    // the root serves the public website there. A normal production build has no redirects and keeps the
+    // diagnostics page at /, which the smoke checks read.
     if (process.env.NODE_ENV !== "development" && process.env.PANEL_DESIGN_PREVIEW !== "true") return [];
     return [
-      { source: "/", destination: "/admin", permanent: false },
       // Section addresses used before the 2026-12-03 restructure keep working.
       { source: "/admin/products", destination: "/admin/catalog?tab=products", permanent: false },
       { source: "/admin/services", destination: "/admin/catalog?tab=services", permanent: false },
