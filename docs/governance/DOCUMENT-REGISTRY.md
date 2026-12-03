@@ -1,5 +1,5 @@
 # سجل الوثائق المرجعية
-- المعرف: GOV-02 | الإصدار: 0.5.0 | الحالة: draft | التاريخ: 2026-12-02
+- المعرف: GOV-02 | الإصدار: 0.6.0 | الحالة: draft | التاريخ: 2026-12-03
 - حالات الوثائق: [GOV-01](DOCUMENT-CONTROL.md). السجل هو مرجع مسارات وحالات الوثائق؛ النسخ الحالية في M00 مسودات للمراجعة.
 
 | ID | الاسم المرجعي (كما في الخطة) | المسار | الحالة | مالك الدور |
@@ -7,7 +7,7 @@
 | ARC-BLUEPRINT-001 | Project Blueprint | [PROJECT-BLUEPRINT](../PROJECT-BLUEPRINT.md) | draft | مالك المشروع |
 | DOC-001 | Vision | [DOC-001](../foundation/DOC-001-VISION.md) | draft | المنتج |
 | DOC-002 | Business Requirements | [DOC-002](../foundation/DOC-002-BUSINESS-REQUIREMENTS.md) | draft | المنتج |
-| DOC-003 | Scope | [DOC-003](../foundation/DOC-003-SCOPE.md) | approved (1.0.0; نطاق R1) | مالك المشروع |
+| DOC-003 | Scope | [DOC-003](../foundation/DOC-003-SCOPE.md) | draft (1.1.0)؛ 1.0.0 معتمدة مرجعاً حتى اعتماد البديل | مالك المشروع |
 | DOC-004 | System Registry | [DOC-004](../foundation/DOC-004-SYSTEM-REGISTRY.md) | draft | المعماري |
 | DOC-005 | Domain Model | [DOC-005](../foundation/DOC-005-DOMAIN-MODEL.md) | draft | المعماري |
 | DOC-006 | Technical Architecture | [DOC-006](../foundation/DOC-006-TECHNICAL-ARCHITECTURE.md) | draft | المعماري |
@@ -37,7 +37,15 @@
 | M00-REVIEW | Foundation Review | [تقرير المراجعة](../foundation/M00-REVIEW.md) | draft | الجودة |
 | M01-BOOTSTRAP | Bootstrap Evidence | [تقرير M01](../implementation/M01-BOOTSTRAP.md) | draft | التشغيل والجودة |
 | M01-DESIGN-IMPORT | Design system import evidence | [دليل الدمج](../implementation/M01-DESIGN-IMPORT.md) | draft | التصميم والجودة |
+| M01-FOUNDATION-ACCEPTANCE | Foundation acceptance | [قبول التأسيس](../implementation/M01-FOUNDATION-ACCEPTANCE.md) | draft | الجودة |
+| M02-IDENTITY-FOUNDATION | Identity foundation pilot | [أساس الهوية](../implementation/M02-IDENTITY-FOUNDATION.md) | draft | الأمان والتشغيل |
+| M02-IDENTITY-UI-PILOT | Identity UI pilot | [واجهة الهوية](../implementation/M02-IDENTITY-UI-PILOT.md) | draft | التصميم والجودة |
+| M03-M08-CATALOG-PILOT | Catalog vertical pilot | [تجربة الكتالوج](../implementation/M03-M08-CATALOG-PILOT.md) | draft | المنتج والجودة |
+| DISC-001 | Owner interview | [مقابلة المالك](../discovery/DISC-001-OWNER-INTERVIEW-2026-12-03.md) | draft | مالك المشروع |
+| BRIEF-001 | Owner decision brief | [شرح القرارات](BRIEF-001-OWNER-DECISION-BRIEF.md) | draft (توضيحية غير مرجعية) | مالك المشروع |
 
-DOC-003 معتمدة كنطاق تخطيطي R1 وفق توجيه المتابعة ودمج PR #2؛ باقي الوثائق مسودات هندسية تُراجع عند التنفيذ. DOC-015 يحتاج استكمال مصفوفة اختبارات فعلية بعد تهيئة البيئة. DOC-017 يحدد نطاقاً مقترحاً وتبعيات دون إعادة ترقيم M00..M14؛ ملكية الحالة باقية في GOV-04.
+DOC-003 1.0.0 معتمدة كنطاق تخطيطي R1 وفق توجيه المتابعة ودمج PR #2، و1.1.0 مسودة بتفاصيل مقابلة المالك (CR-002)؛ باقي الوثائق مسودات هندسية تُراجع عند التنفيذ. DOC-015 يحتاج استكمال مصفوفة اختبارات فعلية بعد تهيئة البيئة. DOC-017 يحدد نطاقاً مقترحاً وتبعيات دون إعادة ترقيم M00..M14؛ ملكية الحالة باقية في GOV-04.
 
 راجعت حزمة M00 لتناسب اليمن والحجم الواقعي بناء على CR-001؛ تبقى الوثائق الأخرى draft إلى اعتمادها، والقرارات المعمارية في DOC-018. لا اعتماد لسياسات تجارية غير مؤكدة.
+
+تحديث 2026-12-03: أُضيفت DISC-001 وBRIEF-001 وتقارير M01/M02/M03-M08 إلى السجل. ADR-0012 وADR-0013 مقبولة بقرار المالك، وADR-0014 مقترح، وADR-0002..0010 مقترحة بانتظار قرار المالك بعد قراءة BRIEF-001. لم تُعتمد أي وثيقة جديدة.

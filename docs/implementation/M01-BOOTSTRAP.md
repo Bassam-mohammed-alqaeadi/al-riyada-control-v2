@@ -1,6 +1,7 @@
 # M01 — التأسيس البرمجي | Bootstrap
 - الحالة: in-progress؛ هذا التقرير دليل عمل وليس إغلاقاً.
 - الفرع: feature/m01-bootstrap، مصدر النطاق [DOC-003](../foundation/DOC-003-SCOPE.md).
+- ملاحظة 2026-12-03: نُقل المحتوى إلى المستودع al-riyada-control-v2؛ أسماء الفروع في هذا التقرير تاريخية. CI أخضر على commit 2410176 (التشغيل 47181894388).
 - المعمارية المرشحة: تطبيق Laravel 12 واحد، Next.js 16.4.6/React 19، PostgreSQL. لا Redis أو Docker أو microservices. لا حزم UI قبل الحاجة.
 - المصدر الرسمي: https://laravel.com/docs/12.x/installation و https://nextjs.org/docs/app/getting-started/installation ؛ تم تثبيت Next 16.4.6 وReact 19.3.1 على Windows وفق تقرير 7285b03.
 

@@ -4,7 +4,7 @@
 
 | العنصر | النمط | مثال |
 |---|---|---|
-| المستودع | kebab-case | al-riyada-control |
+| المستودع | kebab-case | al-riyada-control-v2 |
 | المجال | DOM-NN ثابت | DOM-03 |
 | متطلب ديناميكي | DYN-NNN | DYN-001 |
 | متطلب أعمال | BR-NNN | BR-001 |

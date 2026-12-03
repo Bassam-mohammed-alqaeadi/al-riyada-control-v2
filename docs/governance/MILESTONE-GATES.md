@@ -1,5 +1,5 @@
 # GOV-04 — دورة المعالم وبوابات الإغلاق
-- الإصدار: 0.4.0 | الحالة: draft | التاريخ: 2026-12-02
+- الإصدار: 0.5.0 | الحالة: draft | التاريخ: 2026-12-03
 - المعرفات والنطاق من [الخطة](../PROJECT-BLUEPRINT.md) §12؛ [DOC-017](../foundation/DOC-017-ROADMAP.md) يملك خطة التبعيات والأولويات المقترحة.
 - حالات المعلم: planned / ready / in-progress / blocked / in-review / closed / reopened. هذا السجل يملك حالة المعالم، وDOC-017 لا ينقل ملكية الحالة.
 
@@ -47,3 +47,5 @@ CR-001 يقر توجه الشركة اليمنية والبساطة؛ DOC-003 ي
 2026-12-03: owner reported lint/typecheck/build successful at 20f4a84; earlier npm ci and 7 foundation tests passed on 4283f00/lockfile lineage. M01 remains in-progress pending browser/CI evidence and acceptance. M02 begins a disabled-by-default backend pilot; no production authorization or closure.
 
 2026-12-03: local owner report at adb561a confirms 15 Laravel tests/91 assertions, 14 frontend tests, lint/typecheck/build and live cookie/CSRF identity pilot on al_riyada_control_pilot; browser visual acceptance unavailable. M02 remains in-progress. Owner requested visible commercial screens; M03/M08 begin a bounded vertical catalog slice under existing local identity gates, not a declaration of closure or complete metadata engine. See [M03/M08 catalog pilot](../implementation/M03-M08-CATALOG-PILOT.md).
+
+2026-12-03 (تحديث المستودع): نُقل المحتوى إلى al-riyada-control-v2 (صيغة sha1). CI أخضر على commit 2410176 (التشغيل 47181894388: تحقق الخلفية واختباراتها، تحقق الواجهة، التكامل، ثبات ملفات القفل). مقابلة المالك [DISC-001](../discovery/DISC-001-OWNER-INTERVIEW-2026-12-03.md) و[CR-002](CONTROL-REGISTER.md) حدثت تفاصيل R1. M01 وM02 وM03 وM08 تبقى in-progress؛ لا إغلاق قبل أدلة المتصفح واعتماد المالك.
