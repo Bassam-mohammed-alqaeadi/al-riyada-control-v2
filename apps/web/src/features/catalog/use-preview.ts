@@ -1,9 +1,10 @@
 "use client"
 
 import { useSyncExternalStore } from "react"
-import { previewServerSnapshot, previewSnapshot, subscribePreview, type PreviewKind, type PreviewSlice, type PreviewState } from "./preview-store"
+import type { CatalogKind } from "./model"
+import { previewServerSnapshot, previewSnapshot, subscribePreview, type PreviewSlice, type PreviewState } from "./preview-store"
 
-export function usePreviewSlice(kind: PreviewKind): PreviewSlice {
+export function usePreviewSlice(kind: CatalogKind): PreviewSlice {
   return useSyncExternalStore(subscribePreview, () => previewSnapshot()[kind], () => previewServerSnapshot()[kind])
 }
 

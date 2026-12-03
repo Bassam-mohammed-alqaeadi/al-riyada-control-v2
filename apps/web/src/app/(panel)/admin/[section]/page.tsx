@@ -1,10 +1,10 @@
 import { notFound } from "next/navigation"
-import { adminSections } from "@/features/admin/sections"
+import { adminSection } from "@/features/admin/sections"
 import { AdminSectionView } from "@/features/admin/components/admin-section-view"
 
-export default async function SectionPage({ params }: { params: Promise<{ section: string }> }) {
+export default async function SectionPage({ params, searchParams }: { params: Promise<{ section: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { section } = await params
-  const definition = adminSections.find(item => item.slug === section)
+  const definition = adminSection(section)
   if (!definition) notFound()
-  return <AdminSectionView section={definition} />
+  return <AdminSectionView section={definition} query={await searchParams} />
 }

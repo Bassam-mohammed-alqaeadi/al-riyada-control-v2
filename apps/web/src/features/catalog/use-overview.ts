@@ -1,25 +1,26 @@
 "use client"
 
-// Dashboard figures for the catalog. In preview mode they come from the in-memory store; in the pilot they come from the first page of each catalog.
+// Figures for the home page. In preview mode they come from the in-memory store; in the pilot they come from the
+// first page of each catalog, and the result says whether every item is included.
 import { useEffect, useState } from "react"
 import { getIdentity, IdentityError, messageFor } from "@/features/identity/api"
-import type { CatalogItem, CatalogType } from "./model"
+import type { CatalogItem, CatalogKind } from "./model"
 import { usePreviewState } from "./use-preview"
 
-export type KindSummary = { total: number; types: number; items: CatalogItem[]; media: number; cover: (item: CatalogItem) => string | undefined }
-export type CatalogOverview = { product: KindSummary; service: KindSummary; complete: boolean }
+export type KindSummary = { total: number; items: CatalogItem[]; media: number; cover: (item: CatalogItem) => string | undefined }
+export type CatalogOverview = { product: KindSummary; service: KindSummary; bundle: KindSummary; complete: boolean }
 export type OverviewState = { state: "idle" | "loading" | "ready" | "error"; data?: CatalogOverview; error?: string; reload: () => void }
+const KINDS: CatalogKind[] = ["product", "service", "bundle"]
 
 function usePreviewOverview(): CatalogOverview {
   const state = usePreviewState()
-  const summary = (kind: "product" | "service"): KindSummary => ({
+  const summary = (kind: CatalogKind): KindSummary => ({
     total: state[kind].items.length,
-    types: state[kind].types.length,
     items: state[kind].items,
     media: Object.values(state[kind].media).reduce((sum, list) => sum + list.length, 0),
     cover: item => state[kind].media[item.id]?.find(entry => entry.media_kind === "image")?.url,
   })
-  return { product: summary("product"), service: summary("service"), complete: true }
+  return { product: summary("product"), service: summary("service"), bundle: summary("bundle"), complete: true }
 }
 
 function useRemoteOverview(enabled: boolean) {
@@ -28,20 +29,16 @@ function useRemoteOverview(enabled: boolean) {
   useEffect(() => {
     if (!enabled) return
     const controller = new AbortController()
-    const kinds = ["product", "service"] as const
-    Promise.all(kinds.map(async kind => {
-      const [types, items] = await Promise.all([
-        getIdentity<CatalogType[]>("catalog/" + kind + "/types", undefined, controller.signal),
-        getIdentity<CatalogItem[]>("catalog/" + kind + "/items", 1, controller.signal, { sort: "newest" }),
-      ])
-      if (!Array.isArray(types.data) || !Array.isArray(items.data) || !items.meta || typeof items.meta.total !== "number" || typeof items.meta.currency_code !== "string") throw new IdentityError(502)
+    Promise.all(KINDS.map(async kind => {
+      const items = await getIdentity<CatalogItem[]>("catalog/" + kind + "/items", 1, controller.signal, { sort: "newest" })
+      if (!Array.isArray(items.data) || !items.meta || typeof items.meta.total !== "number" || typeof items.meta.currency_code !== "string") throw new IdentityError(502)
       const rows = items.data
-      const summary: KindSummary = { total: items.meta.total, types: types.data.length, items: rows, media: rows.reduce((sum, row) => sum + (typeof row.media_count === "number" ? row.media_count : 0), 0), cover: () => undefined }
+      const summary: KindSummary = { total: items.meta.total, items: rows, media: rows.reduce((sum, row) => sum + (typeof row.media_count === "number" ? row.media_count : 0), 0), cover: () => undefined }
       return [kind, summary] as const
     })).then(entries => {
       if (controller.signal.aborted) return
-      const data = Object.fromEntries(entries) as Record<"product" | "service", KindSummary>
-      setResult({ key: attempt, data: { ...data, complete: data.product.items.length === data.product.total && data.service.items.length === data.service.total } })
+      const data = Object.fromEntries(entries) as Record<CatalogKind, KindSummary>
+      setResult({ key: attempt, data: { ...data, complete: KINDS.every(kind => data[kind].items.length === data[kind].total) } })
     }).catch(error => { if (!controller.signal.aborted) setResult({ key: attempt, error: messageFor(error) }) })
     return () => controller.abort()
   }, [enabled, attempt])

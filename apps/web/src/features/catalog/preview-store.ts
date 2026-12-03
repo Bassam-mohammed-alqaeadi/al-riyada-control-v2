@@ -1,12 +1,13 @@
-// In-memory catalog used only while the backend pilot is off. It never leaves the browser tab and is never sent to the server.
+// In-memory catalog used only while the backend is not connected. It never leaves the browser tab and is never sent
+// to the server. Categories live in the panel settings; this store holds the items and their media.
 // This module has no runtime imports so it can be loaded by the Node test suite.
-import type { CatalogItem, CatalogMedia, CatalogStatus, CatalogType } from "./model"
+import type { CatalogItem, CatalogMedia, CatalogStatus, CatalogKind } from "./model"
+import type { Category } from "@/features/settings/model"
 
-export type PreviewKind = "product" | "service" | "bundle"
-export type PreviewSlice = { types: CatalogType[]; items: CatalogItem[]; media: Record<string, CatalogMedia[]> }
-export type PreviewState = Record<PreviewKind, PreviewSlice>
+export type PreviewSlice = { items: CatalogItem[]; media: Record<string, CatalogMedia[]> }
+export type PreviewState = Record<CatalogKind, PreviewSlice>
 
-const emptySlice = (): PreviewSlice => ({ types: [], items: [], media: {} })
+const emptySlice = (): PreviewSlice => ({ items: [], media: {} })
 const EMPTY: PreviewState = Object.freeze({ product: emptySlice(), service: emptySlice(), bundle: emptySlice() }) as PreviewState
 let state: PreviewState = EMPTY
 const listeners = new Set<() => void>()
@@ -19,13 +20,13 @@ export function subscribePreview(listener: () => void) {
 }
 export function previewSnapshot(): PreviewState { return state }
 export function previewServerSnapshot(): PreviewState { return EMPTY }
-export function updatePreview(kind: PreviewKind, update: (slice: PreviewSlice) => PreviewSlice) {
+export function updatePreview(kind: CatalogKind, update: (slice: PreviewSlice) => PreviewSlice) {
   state = { ...state, [kind]: update(state[kind]) }
   emit()
 }
 export function clearPreview() { state = EMPTY; emit() }
 export function previewIsEmpty(value: PreviewState = state) {
-  return (Object.keys(value) as PreviewKind[]).every(kind => value[kind].types.length === 0 && value[kind].items.length === 0)
+  return (Object.keys(value) as CatalogKind[]).every(kind => value[kind].items.length === 0)
 }
 
 function cover(from: string, to: string, shape: "circles" | "bars" | "ring") {
@@ -38,67 +39,74 @@ function cover(from: string, to: string, shape: "circles" | "bars" | "ring") {
   return "data:image/svg+xml," + encodeURIComponent(svg)
 }
 
-type DemoSeed = {
-  kind: PreviewKind
-  type: CatalogType
-  rows: { code: string; name: string; name_en: string; category: string; status: CatalogStatus; price_mode: "fixed" | "quote"; amount: string | null; attributes: CatalogItem["attributes"]; published_at: string | null; covers: string[] }[]
+// Demo categories show how a category and its properties look. They are flagged as demo and removed with the demo data.
+export function demoCategories(): Record<CatalogKind, Category[]> {
+  return {
+    product: [
+      { id: "demo-product-cat-1", key: "product_cat_1", name: "خزانات مياه", description: "تصنيف تجريبي للمعاينة فقط.", demo: true, fields: [
+        { key: "p_1", label: "السعة", kind: "text", required: true, showInList: true },
+        { key: "p_2", label: "عدد الطبقات", kind: "integer", required: false, showInList: true },
+        { key: "p_3", label: "شامل الضمان", kind: "boolean", required: false },
+      ] },
+      { id: "demo-product-cat-2", key: "product_cat_2", name: "فلاتر ومعالجات مياه", description: "تصنيف تجريبي للمعاينة فقط.", demo: true, fields: [
+        { key: "p_1", label: "نوع الفلتر", kind: "select", required: true, showInList: true, options: [{ value: "option_1", label: "تحلية" }, { value: "option_2", label: "رواسب" }, { value: "option_3", label: "كربون" }] },
+        { key: "p_2", label: "عدد المراحل", kind: "integer", required: false, showInList: true },
+      ] },
+    ],
+    service: [
+      { id: "demo-service-cat-1", key: "service_cat_1", name: "تنظيف وتعقيم الخزانات", description: "تصنيف تجريبي للمعاينة فقط.", demo: true, fields: [
+        { key: "p_1", label: "مدة التنفيذ (أيام)", kind: "integer", required: false, showInList: true },
+        { key: "p_2", label: "في موقع العميل", kind: "boolean", required: false },
+      ] },
+      { id: "demo-service-cat-2", key: "service_cat_2", name: "صيانة الفلاتر", description: "تصنيف تجريبي للمعاينة فقط.", demo: true, fields: [
+        { key: "p_1", label: "عدد الزيارات", kind: "integer", required: false, showInList: true },
+      ] },
+    ],
+    bundle: [
+      { id: "demo-bundle-cat-1", key: "bundle_cat_1", name: "باقات صيانة سنوية", description: "تصنيف تجريبي للمعاينة فقط.", demo: true, fields: [
+        { key: "p_1", label: "عدد الزيارات السنوية", kind: "integer", required: false, showInList: true },
+        { key: "p_2", label: "نسبة الخصم %", kind: "integer", required: false },
+      ] },
+    ],
+  }
 }
 
-const seeds: DemoSeed[] = [
-  {
-    kind: "product",
-    type: { id: "demo-product-type", key: "demo_product", name: "نوع منتج تجريبي", version: 1, fields: [
-      { key: "pack_size", label: "حجم العبوة", kind: "text", required: false },
-      { key: "warranty_months", label: "أشهر الضمان", kind: "integer", required: false },
-    ] },
-    rows: [
-      { code: "DEMO-P-001", name: "منتج تجريبي 01", name_en: "Demo product 01", category: "تصنيف تجريبي أ", status: "published", price_mode: "fixed", amount: "12500.00", attributes: { pack_size: "عبوة 1 لتر", warranty_months: 12 }, published_at: "2026-12-01T09:00:00.000Z", covers: [cover("#141848", "#ee952b", "circles"), cover("#1d6f5f", "#0f1136", "bars")] },
-      { code: "DEMO-P-002", name: "منتج تجريبي 02", name_en: "Demo product 02", category: "تصنيف تجريبي ب", status: "ready", price_mode: "quote", amount: null, attributes: { pack_size: "عبوة 5 كجم", warranty_months: null }, published_at: null, covers: [cover("#2b6cb0", "#0f1136", "ring")] },
-      { code: "DEMO-P-003", name: "منتج تجريبي 03", name_en: "Demo product 03", category: "تصنيف تجريبي أ", status: "draft", price_mode: "fixed", amount: "3200.50", attributes: { pack_size: null, warranty_months: 6 }, published_at: null, covers: [] },
-      { code: "DEMO-P-004", name: "منتج تجريبي 04", name_en: "Demo product 04", category: "تصنيف تجريبي ج", status: "published", price_mode: "fixed", amount: "7800.00", attributes: { pack_size: "عبوة 500 مل", warranty_months: null }, published_at: "2026-12-02T13:30:00.000Z", covers: [cover("#7155a5", "#0f1136", "bars")] },
-    ],
-  },
-  {
-    kind: "service",
-    type: { id: "demo-service-type", key: "demo_service", name: "نوع خدمة تجريبي", version: 1, fields: [
-      { key: "on_site", label: "تقديم في الموقع", kind: "boolean", required: false },
-      { key: "duration_days", label: "مدة التنفيذ (أيام)", kind: "integer", required: false },
-    ] },
-    rows: [
-      { code: "DEMO-S-001", name: "خدمة تجريبية 01", name_en: "Demo service 01", category: "تصنيف تجريبي أ", status: "published", price_mode: "quote", amount: null, attributes: { on_site: true, duration_days: 3 }, published_at: "2026-12-01T10:15:00.000Z", covers: [cover("#0f1136", "#2b6cb0", "ring")] },
-      { code: "DEMO-S-002", name: "خدمة تجريبية 02", name_en: "Demo service 02", category: "تصنيف تجريبي ب", status: "ready", price_mode: "fixed", amount: "45000.00", attributes: { on_site: false, duration_days: 7 }, published_at: null, covers: [cover("#ee952b", "#0f1136", "circles"), cover("#1d6f5f", "#141848", "bars")] },
-      { code: "DEMO-S-003", name: "خدمة تجريبية 03", name_en: "Demo service 03", category: "تصنيف تجريبي أ", status: "draft", price_mode: "quote", amount: null, attributes: { on_site: true, duration_days: null }, published_at: null, covers: [] },
-    ],
-  },
-  {
-    kind: "bundle",
-    type: { id: "demo-bundle-type", key: "demo_bundle", name: "نوع باقة تجريبي", version: 1, fields: [
-      { key: "sessions", label: "عدد الزيارات", kind: "integer", required: false },
-    ] },
-    rows: [
-      { code: "DEMO-B-001", name: "باقة تجريبية 01", name_en: "Demo bundle 01", category: "تصنيف تجريبي أ", status: "draft", price_mode: "fixed", amount: "90000.00", attributes: { sessions: 4 }, published_at: null, covers: [cover("#141848", "#7155a5", "circles")] },
-    ],
-  },
-]
+type DemoRow = { category: string; name: string; name_en: string; status: CatalogStatus; price_mode: "fixed" | "quote"; amount: string | null; attributes: CatalogItem["attributes"]; published_at: string | null; covers: string[] }
+const rows: Record<CatalogKind, DemoRow[]> = {
+  product: [
+    { category: "demo-product-cat-1", name: "خزان مياه تجريبي 1000 لتر", name_en: "Demo water tank 1000 L", status: "published", price_mode: "fixed", amount: "125000.00", attributes: { p_1: "1000 لتر", p_2: 3, p_3: true }, published_at: "2026-12-01T09:00:00.000Z", covers: [cover("#141848", "#ee952b", "circles"), cover("#1d6f5f", "#0f1136", "bars")] },
+    { category: "demo-product-cat-1", name: "خزان مياه تجريبي 5000 لتر", name_en: "Demo water tank 5000 L", status: "ready", price_mode: "quote", amount: null, attributes: { p_1: "5000 لتر", p_2: 4, p_3: true }, published_at: null, covers: [cover("#2b6cb0", "#0f1136", "ring")] },
+    { category: "demo-product-cat-2", name: "فلتر مياه تجريبي 3 مراحل", name_en: "Demo 3-stage water filter", status: "draft", price_mode: "fixed", amount: "32000.50", attributes: { p_1: "option_2", p_2: 3 }, published_at: null, covers: [] },
+    { category: "demo-product-cat-2", name: "فلتر مياه تجريبي 5 مراحل", name_en: "Demo 5-stage water filter", status: "published", price_mode: "fixed", amount: "78000.00", attributes: { p_1: "option_1", p_2: 5 }, published_at: "2026-12-02T13:30:00.000Z", covers: [cover("#7155a5", "#0f1136", "bars")] },
+  ],
+  service: [
+    { category: "demo-service-cat-1", name: "خدمة تنظيف خزان تجريبية", name_en: "Demo tank cleaning service", status: "published", price_mode: "quote", amount: null, attributes: { p_1: 1, p_2: true }, published_at: "2026-12-01T10:15:00.000Z", covers: [cover("#0f1136", "#2b6cb0", "ring")] },
+    { category: "demo-service-cat-1", name: "خدمة تعقيم خزان تجريبية", name_en: "Demo tank sanitizing service", status: "ready", price_mode: "fixed", amount: "45000.00", attributes: { p_1: 2, p_2: true }, published_at: null, covers: [cover("#ee952b", "#0f1136", "circles"), cover("#1d6f5f", "#141848", "bars")] },
+    { category: "demo-service-cat-2", name: "خدمة صيانة فلاتر تجريبية", name_en: "Demo filter maintenance service", status: "draft", price_mode: "quote", amount: null, attributes: { p_1: 2 }, published_at: null, covers: [] },
+  ],
+  bundle: [
+    { category: "demo-bundle-cat-1", name: "باقة صيانة سنوية تجريبية", name_en: "Demo annual maintenance bundle", status: "draft", price_mode: "fixed", amount: "90000.00", attributes: { p_1: 4, p_2: 15 }, published_at: null, covers: [cover("#141848", "#7155a5", "circles")] },
+  ],
+}
+const prefixes: Record<CatalogKind, string> = { product: "PRD", service: "SRV", bundle: "BND" }
 
-// Every demo row is labelled as demo content; the owner replaces it with real products and services.
+// Every demo item is labelled as demo content; the owner replaces it with real products and services.
 export function buildDemoState(): PreviewState {
   const next: PreviewState = { product: emptySlice(), service: emptySlice(), bundle: emptySlice() }
-  for (const seed of seeds) {
+  for (const kind of Object.keys(rows) as CatalogKind[]) {
     const media: Record<string, CatalogMedia[]> = {}
-    const items = seed.rows.map(row => {
-      const id = "demo-" + row.code.toLowerCase()
-      media[id] = row.covers.map((url, index) => ({ id: `${id}-media-${index + 1}`, item_id: id, media_kind: "image", source: "upload", url, mime_type: "image/svg+xml", size_bytes: null, title: "صورة تجريبية " + (index + 1), title_en: null, sort_order: index + 1 }))
+    const items = rows[kind].map((row, index) => {
+      const id = "demo-" + kind + "-" + (index + 1)
+      const code = prefixes[kind] + "-" + String(index + 1).padStart(4, "0")
+      media[id] = row.covers.map((url, position) => ({ id: `${id}-media-${position + 1}`, item_id: id, media_kind: "image", source: "upload", url, mime_type: "image/svg+xml", size_bytes: null, title: "صورة تجريبية " + (position + 1), title_en: null, sort_order: position + 1 }))
       return {
-        id, type_id: seed.type.id, code: row.code, name: row.name, name_en: row.name_en, category: row.category,
-        description: "سجل تجريبي للمعاينة فقط؛ لا يُحفظ ولا يُنشر.", description_en: "Demo record for preview only.",
+        id, type_id: row.category, code, name: row.name, name_en: row.name_en, category: null,
+        description: "عنصر تجريبي للمعاينة فقط؛ لا يُحفظ ولا يُنشر.", description_en: "Demo item for preview only.",
         price_mode: row.price_mode, amount: row.amount, currency_code: "YER", status: row.status,
         published_at: row.published_at, published_by: null, attributes: row.attributes, revision: 1, media_count: row.covers.length,
       } satisfies CatalogItem
     })
-    next[seed.kind] = { types: [seed.type], items, media }
+    next[kind] = { items, media }
   }
   return next
 }
-
-export function loadPreviewDemo() { state = buildDemoState(); emit() }

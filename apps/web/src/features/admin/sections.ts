@@ -1,23 +1,22 @@
-// Navigation registry for the administration workspace. It is not an authorization or business capability registry.
-import { BriefcaseBusiness, ClipboardList, Globe, LayoutDashboard, Package, Receipt, Settings, SlidersHorizontal, Users } from "lucide-react"
+// Navigation registry for the control panel, organised by business function (owner direction 2026-12-03).
+// It is not an authorization registry: what a staff member may do is decided in the team section.
+import type { LucideIcon } from "lucide-react"
+import { ClipboardList, Globe, LayoutDashboard, Package, Settings, UserCog, Users } from "lucide-react"
+import type { SectionId } from "@/features/settings/model"
 
-export const adminHome = { label: "الرئيسية", href: "/admin", icon: LayoutDashboard } as const
-export const adminGroups = [
-  { id: "catalog", label: "الكتالوج" },
-  { id: "operations", label: "العمليات" },
-  { id: "business", label: "الأعمال" },
-  { id: "platform", label: "المنصة" },
-] as const
-export const adminSections = [
-  { slug: "products", label: "المنتجات", icon: Package, group: "catalog", state: "ready", description: "إدارة المنتجات وتصنيفاتها وخصائصها وأسعارها." },
-  { slug: "services", label: "الخدمات والباقات", icon: BriefcaseBusiness, group: "catalog", state: "ready", description: "إدارة الخدمات والباقات وأنواعها وتفاصيل تقديمها." },
-  { slug: "requests", label: "مركز الطلبات", icon: ClipboardList, group: "operations", state: "planned", description: "متابعة طلبات المنتجات والخدمات والاستفسارات." },
-  { slug: "customers", label: "العملاء", icon: Users, group: "business", state: "planned", description: "إدارة سجلات العملاء والأفراد والمؤسسات." },
-  { slug: "sales", label: "عروض الأسعار والمبيعات", icon: Receipt, group: "business", state: "planned", description: "إدارة عروض الأسعار ومتابعة المبيعات وفق نطاق الإصدار." },
-  { slug: "website", label: "الموقع الإلكتروني", icon: Globe, group: "platform", state: "planned", description: "إدارة صفحات الموقع والمحتوى والوسائط والقوائم." },
-  { slug: "customization", label: "التخصيص", icon: SlidersHorizontal, group: "platform", state: "planned", description: "إدارة أنواع السجلات والحقول والنماذج القابلة للتكوين." },
-  { slug: "settings", label: "الإعدادات", icon: Settings, group: "platform", state: "planned", description: "إدارة إعدادات الشركة والمنصة والمستخدمين عند تنفيذها." },
-] as const
+export type AdminSection = { id: SectionId; slug: string | null; href: string; label: string; description: string; icon: LucideIcon }
 
-export type AdminSection = (typeof adminSections)[number]
-export function adminHref(section: AdminSection) { return "/admin/" + section.slug }
+export const adminHome: AdminSection = { id: "home", slug: null, href: "/admin", label: "الرئيسية", description: "ملخص الأعمال وما يحتاج انتباهك.", icon: LayoutDashboard }
+
+export const adminSections: AdminSection[] = [
+  { id: "sales", slug: "sales", href: "/admin/sales", label: "المبيعات", description: "طلبات العملاء وعروض الأسعار ومتابعة حالتها.", icon: ClipboardList },
+  { id: "customers", slug: "customers", href: "/admin/customers", label: "العملاء", description: "سجلات العملاء وبيانات الاتصال بهم.", icon: Users },
+  { id: "catalog", slug: "catalog", href: "/admin/catalog", label: "الكتالوج", description: "المنتجات والخدمات والباقات: التصنيفات، الأسعار، الصور، والنشر.", icon: Package },
+  { id: "website", slug: "website", href: "/admin/website", label: "الموقع الإلكتروني", description: "صفحات الموقع ومحتواه وبيانات التواصل.", icon: Globe },
+  { id: "team", slug: "team", href: "/admin/team", label: "الفريق", description: "أعضاء الفريق وصلاحيات كل عضو.", icon: UserCog },
+  { id: "settings", slug: "settings", href: "/admin/settings", label: "الإعدادات", description: "بيانات الشركة، تصنيفات الكتالوج، أقسام اللوحة، وتفضيلات العرض.", icon: Settings },
+]
+
+export function adminSection(slug: string): AdminSection | undefined {
+  return adminSections.find(section => section.slug === slug)
+}

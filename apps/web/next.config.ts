@@ -25,7 +25,14 @@ const nextConfig: NextConfig = {
     // Development and design-preview builds open the control panel at the root (real 307, no client delay).
     // A normal production build keeps the diagnostics page at /, which the smoke checks read.
     if (process.env.NODE_ENV !== "development" && process.env.PANEL_DESIGN_PREVIEW !== "true") return [];
-    return [{ source: "/", destination: "/admin", permanent: false }];
+    return [
+      { source: "/", destination: "/admin", permanent: false },
+      // Section addresses used before the 2026-12-03 restructure keep working.
+      { source: "/admin/products", destination: "/admin/catalog?tab=products", permanent: false },
+      { source: "/admin/services", destination: "/admin/catalog?tab=services", permanent: false },
+      { source: "/admin/requests", destination: "/admin/sales?tab=requests", permanent: false },
+      { source: "/admin/customization", destination: "/admin/settings?tab=categories", permanent: false },
+    ];
   },
   async rewrites() {
     // Local pilot only, fixed loopback upstream; no arbitrary destination or public production proxy.

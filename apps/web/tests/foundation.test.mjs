@@ -21,15 +21,9 @@ test("view rejects unregistered and duplicate columns",()=>{const column={field:
 test("view search, sorting and pagination are deterministic",()=>{const view={version:1,key:"v",kind:"table",columns:[{field:"count",label:{ar:"عدد"}}]};const rows=[{id:"1",values:{count:10}},{id:"2",values:{count:2}},{id:"3",values:{count:null}}];const q={search:"",sortField:"count",direction:"asc",page:1,pageSize:2};assert.deepEqual(queryRows(rows,view,q).rows.map(r=>r.id),["2","1"]);assert.equal(queryRows(rows,view,{...q,page:99}).page,2);assert.equal(queryRows(rows,view,{...q,search:"10"}).total,1);assert.equal(queryRows(rows,view,{...q,pageSize:NaN}).lastPage,1)})
 test("unknown hostile value keys are reported safely",()=>{const errors=validateValues(schema,JSON.parse('{"name":"abc","__proto__":1}'));assert.equal(Object.hasOwn(errors,"__proto__"),true)})
 
-const {validateType,validateDraft,validAmount,filterItems,validExternalUrl,videoEmbedUrl,mediaSrc,mediaKindFor,formatBytes}=await load("../src/features/catalog/model.ts")
+const {validateDraft,validAmount,filterItems,attributeMatches,validExternalUrl,videoEmbedUrl,mediaSrc,mediaKindFor,formatBytes}=await load("../src/features/catalog/model.ts")
 const catalogType={id:"1",key:"synthetic",name:"Synthetic",version:1,fields:[{key:"count",label:"Count",kind:"integer",required:true},{key:"enabled",label:"Enabled",kind:"boolean",required:true}]}
-const catalogDraft={type_id:"1",code:"A-1",name:"Synthetic",name_en:null,category:"Example",description:null,description_en:null,price_mode:"fixed",amount:"0.00",status:"draft",attributes:{count:0,enabled:false}}
-test("catalog definitions reject duplicate or reserved keys and invalid choices",()=>{
- assert.equal(validateType("synthetic","Synthetic",catalogType.fields),null)
- assert.ok(validateType("constructor","Bad",[]))
- assert.ok(validateType("synthetic","Bad",[catalogType.fields[0],catalogType.fields[0]]))
- assert.ok(validateType("synthetic","Bad",[{key:"choice",label:"Choice",kind:"select",required:true,options:[]}]))
-})
+const catalogDraft={type_id:"1",code:"A-1",name:"Synthetic",name_en:null,category:null,description:null,description_en:null,price_mode:"fixed",amount:"0.00",status:"draft",attributes:{count:0,enabled:false}}
 test("catalog values and decimal amounts reject invalid input without losing zero or false",()=>{
  assert.equal(validateDraft(catalogDraft,catalogType),null)
  for(const amount of ["-1","1e2","1.001","1000000000000","01"])assert.equal(validAmount(amount),false)
@@ -37,17 +31,29 @@ test("catalog values and decimal amounts reject invalid input without losing zer
  assert.ok(validateDraft({...catalogDraft,attributes:{count:0,enabled:false,unknown:true}},catalogType))
  assert.ok(validateDraft({...catalogDraft,price_mode:"quote"},catalogType))
 })
-test("catalog preview filters status and searches code and category",()=>{
- const a={...catalogDraft,id:"1",currency_code:"YER",revision:1}
- const b={...a,id:"2",code:"B-2",status:"ready"}
- assert.deepEqual(filterItems([b,a],{q:"example",status:"draft",sort:"name"}).map(r=>r.id),["1"])
- assert.deepEqual(filterItems([b,a],{q:"",status:"",sort:"code"}).map(r=>r.id),["1","2"])
-})
-
-test("catalog accepts the published status and a bounded English description",()=>{
+test("catalog items are validated against their category and its properties",()=>{
+ assert.ok(validateDraft({...catalogDraft,type_id:"other"},catalogType))
+ assert.ok(validateDraft({...catalogDraft,code:"bad code"},catalogType))
+ assert.ok(validateDraft({...catalogDraft,attributes:{count:null,enabled:false}},catalogType))
  assert.equal(validateDraft({...catalogDraft,status:"published",description_en:"Description"},catalogType),null)
  assert.ok(validateDraft({...catalogDraft,status:"live"},catalogType))
  assert.ok(validateDraft({...catalogDraft,description_en:"x".repeat(5001)},catalogType))
+ const select={key:"choice",label:"Choice",kind:"select",required:false,options:[{value:"option_1",label:"One"}]}
+ assert.equal(attributeMatches(select,"option_1"),true)
+ for(const value of ["option_2",1,true])assert.equal(attributeMatches(select,value),false)
+ assert.equal(attributeMatches({...select,kind:"integer"},1.5),false)
+ assert.equal(attributeMatches({...select,kind:"text"},null),true)
+})
+test("catalog list filters by status, category and category name",()=>{
+ const a={...catalogDraft,id:"1",currency_code:"YER",revision:1}
+ const b={...a,id:"2",code:"B-2",name:"آخر",status:"ready",type_id:"2"}
+ const names={"1":"خزانات مياه","2":"فلاتر"}
+ const base={status:"",category:"",sort:"newest"}
+ assert.deepEqual(filterItems([b,a],{...base,q:"synthetic"},names).map(r=>r.id),["1"])
+ assert.deepEqual(filterItems([b,a],{...base,q:"فلاتر"},names).map(r=>r.id),["2"])
+ assert.deepEqual(filterItems([b,a],{...base,status:"draft"},names).map(r=>r.id),["1"])
+ assert.deepEqual(filterItems([b,a],{...base,category:"2"},names).map(r=>r.id),["2"])
+ assert.deepEqual(filterItems([b,a],{...base,sort:"name"},names).map(r=>r.id),["2","1"])
 })
 test("external media links require HTTPS without credentials and known embeds are derived",()=>{
  assert.equal(validExternalUrl("https://example.test/a.jpg"),true)
@@ -73,37 +79,177 @@ test("uploaded media is proxied same-origin while external and preview sources p
  assert.equal(formatBytes(1572864),"1.5 م.ب")
 })
 
-const {buildDemoState,previewIsEmpty,updatePreview,previewSnapshot,clearPreview,subscribePreview}=await load("../src/features/catalog/preview-store.ts")
-test("preview demo records are labelled, valid for their type and carry their media count",()=>{
+const settings=await load("../src/features/settings/model.ts")
+const {defaultSettings,normalizeSettings,decodeSettings,nextCategoryKey,nextPropertyKey,nextItemCode,validateCategory,validateCompany,validateWebsite,categoryType,statusSetting,visibleSections,visibleShortcuts,moveSetting}=settings
+test("panel settings fall back safely and keep only valid data",()=>{
+ const d=defaultSettings()
+ assert.deepEqual(normalizeSettings(null),d)
+ assert.deepEqual(normalizeSettings({version:2}),d)
+ assert.equal(decodeSettings("{"),null)
+ assert.equal(decodeSettings('{"version":2}'),null)
+ const s=normalizeSettings({version:1,company:{name:"شركة",currency:"usd",phone:123},sections:[{id:"sales",visible:false},{id:"bogus",visible:true},{id:"sales",visible:true}],shortcuts:[{id:"coverage",visible:false}],coverage:["صنعاء",42,""],categories:{product:[{id:"c1",key:"product_cat_1",name:"خزانات",fields:[{key:"p_1",label:"السعة",kind:"text",required:true,showInList:true},{key:"Bad Key",label:"x",kind:"text",required:false}]}]},statuses:[{key:"ready",label:"جاهز",tone:"gold",available:false}],defaultStatus:"ready",website:{social:{facebook:"http://evil.test"},pages:[{id:"faq",visible:false}]}})
+ assert.equal(s.company.name,"شركة")
+ assert.equal(s.company.currency,"YER")
+ assert.equal(s.company.phone,"")
+ assert.equal(s.sections.length,7)
+ assert.equal(s.sections.find(x=>x.id==="sales").visible,false)
+ assert.equal(s.sections.find(x=>x.id==="home").visible,true)
+ assert.deepEqual(visibleShortcuts(s),["add-product","add-service","add-bundle","categories","company"])
+ assert.deepEqual(s.coverage,["صنعاء"])
+ assert.equal(s.categories.product.length,0)
+ assert.equal(s.statuses.find(x=>x.key==="ready").label,"جاهز")
+ assert.equal(s.statuses.find(x=>x.key==="ready").tone,"gold")
+ assert.equal(s.statuses.find(x=>x.key==="ready").available,false)
+ assert.equal(s.statuses.find(x=>x.key==="published").available,true)
+ assert.equal(s.defaultStatus,"draft")
+ assert.equal(s.website.social.facebook,"")
+ assert.equal(s.website.pages.find(page=>page.id==="faq").visible,false)
+ assert.equal(s.website.pages.find(page=>page.id==="home").visible,true)
+ assert.equal(visibleSections(d).length,7)
+ assert.equal(statusSetting(s,"ready").label,"جاهز")
+})
+test("generated identifiers are unique, readable and satisfy the backend key rule",()=>{
+ assert.match(nextCategoryKey("product",[]),/^[a-z][a-z0-9_]{0,63}$/)
+ const categories=[{id:"1",key:"product_cat_1",name:"أ",description:"",demo:false,fields:[]},{id:"2",key:"product_cat_2",name:"ب",description:"",demo:false,fields:[]}]
+ assert.equal(nextCategoryKey("product",categories),"product_cat_3")
+ assert.equal(nextPropertyKey([{key:"p_1",label:"أ",kind:"text",required:false}]),"p_2")
+ assert.equal(nextItemCode("product",[]),"PRD-0001")
+ assert.equal(nextItemCode("product",[{code:"PRD-0001"},{code:"PRD-0007"},{code:"SRV-0009"}]),"PRD-0008")
+ assert.equal(nextItemCode("service",[{code:"PRD-0001"}]),"SRV-0001")
+ assert.equal(nextItemCode("bundle",[{code:"BND-0002"},{code:"bnd-0003"}]),"BND-0004")
+})
+test("category, company and website validation block duplicates and malformed values",()=>{
+ const existing=[{id:"1",key:"product_cat_1",name:"خزانات مياه",description:"",demo:false,fields:[]}]
+ assert.equal(validateCategory({name:"فلاتر",description:"",fields:[]},existing),null)
+ assert.ok(validateCategory({name:"خزانات مياه",description:"",fields:[]},existing))
+ assert.ok(validateCategory({name:"",description:"",fields:[]},existing))
+ assert.ok(validateCategory({name:"جديد",description:"",fields:[{key:"p_1",label:"",kind:"text",required:false}]},existing))
+ assert.ok(validateCategory({name:"جديد",description:"",fields:[{key:"p_1",label:"نوع",kind:"select",required:false,options:[]}]},existing))
+ assert.ok(validateCategory({name:"جديد",description:"",fields:[{key:"p_1",label:"أ",kind:"text",required:false},{key:"p_1",label:"ب",kind:"text",required:false}]},existing))
+ const company=defaultSettings().company
+ assert.equal(validateCompany({...company,phone:"+967 700 000 000"}),null)
+ assert.ok(validateCompany({...company,email:"bad"}))
+ assert.ok(validateCompany({...company,currency:"usd"}))
+ assert.ok(validateCompany({...company,name:""}))
+ assert.equal(validateWebsite(defaultSettings().website),null)
+ assert.ok(validateWebsite({...defaultSettings().website,social:{facebook:"http://evil.test",instagram:"",x:""}}))
+ const list=[{id:"a"},{id:"b"},{id:"c"}]
+ assert.deepEqual(moveSetting(list,"b",-1).map(x=>x.id),["b","a","c"])
+ assert.equal(moveSetting(list,"a",-1),list)
+ assert.equal(moveSetting(list,"c",1),list)
+})
+
+const {defaultTeam,normalizeTeam,decodeTeam,validateMember,accessFor,viewerName}=await load("../src/features/team/model.ts")
+test("team permissions normalize and decide access per section",()=>{
+ const team=normalizeTeam({version:1,members:[{id:"m1",name:"سارة",access:{sales:"edit",catalog:"view",bogus:"edit"}},{id:"m1",name:"dup"},{name:"no id"},{id:"m2",name:"",access:{}}],viewer:"m1"})
+ assert.equal(team.members.length,1)
+ assert.equal(team.members[0].access.sales,"edit")
+ assert.equal(team.members[0].access.catalog,"view")
+ assert.equal(team.members[0].access.customers,"none")
+ assert.equal(team.members[0].active,true)
+ assert.equal(accessFor(team,"sales"),"edit")
+ assert.equal(accessFor(team,"catalog"),"view")
+ assert.equal(accessFor(team,"home"),"view")
+ assert.equal(accessFor(team,"customers"),"none")
+ assert.equal(viewerName(team),"سارة")
+ assert.equal(accessFor(defaultTeam(),"settings"),"edit")
+ assert.equal(viewerName(defaultTeam()),null)
+ const inactive=normalizeTeam({version:1,members:[{id:"m1",name:"سارة",active:false}],viewer:"m1"})
+ assert.equal(inactive.viewer,null)
+ assert.equal(accessFor(inactive,"sales"),"edit")
+ assert.deepEqual(normalizeTeam({version:9}),defaultTeam())
+ assert.equal(decodeTeam("{"),null)
+ const member={name:"سارة",title:"مبيعات",phone:"+967 700 000 001",email:""}
+ assert.equal(validateMember(member,[]),null)
+ assert.ok(validateMember(member,team.members))
+ assert.ok(validateMember({...member,name:""},[]))
+ assert.ok(validateMember({...member,email:"bad"},[]))
+})
+
+const {nextReference,quoteTotal,whatsappUrl,money,validateCustomer,validateRequest,validateQuote,businessIsEmpty}=await load("../src/features/business/model.ts")
+const {buildBusinessDemo}=await load("../src/features/business/preview-store.ts")
+test("references, quote totals and WhatsApp links are deterministic and safe",()=>{
+ assert.equal(nextReference("RQ",[]),"RQ-0001")
+ assert.equal(nextReference("QT",[{reference:"QT-0003"},{reference:"RQ-0009"}]),"QT-0004")
+ assert.equal(quoteTotal({lines:[{description:"a",qty:2,unit_price:"1500.50"},{description:"b",qty:1,unit_price:"10"}]}),3011)
+ assert.equal(quoteTotal({lines:[{description:"a",qty:1,unit_price:"x"}]}),0)
+ assert.equal(whatsappUrl("+967 700 000 001","مرحبا"),"https://wa.me/967700000001?text="+encodeURIComponent("مرحبا"))
+ assert.equal(whatsappUrl("00 967 700 000 001","x"),"https://wa.me/967700000001?text=x")
+ assert.equal(whatsappUrl("123","x"),null)
+ assert.equal(money(125000,"YER"),"125,000 YER")
+ assert.equal(money("bad","YER"),"—")
+})
+test("customer, request and quote validation rejects incomplete or invalid input",()=>{
+ const customers=[{id:"c1",name:"عميل",kind:"individual",phone:"+967 700 000 001",area:"",notes:"",created_at:""}]
+ assert.equal(validateCustomer({name:"جديد",kind:"company",phone:"+967 700 000 002",area:"",notes:""},customers),null)
+ assert.ok(validateCustomer({name:"جديد",kind:"company",phone:"+967 700 000 001",area:"",notes:""},customers))
+ assert.ok(validateCustomer({name:"جديد",kind:"company",phone:"700",area:"",notes:""},customers))
+ assert.ok(validateCustomer({name:"جديد",kind:"other",phone:"+967 700 000 002",area:"",notes:""},customers))
+ const request={customer_name:"عميل",phone:"+967 700 000 001",channel:"website",area:"",lines:[{name:"خزان",qty:1}],notes:"",status:"new"}
+ assert.equal(validateRequest(request),null)
+ assert.ok(validateRequest({...request,lines:[]}))
+ assert.ok(validateRequest({...request,lines:[{name:"خزان",qty:0}]}))
+ assert.ok(validateRequest({...request,channel:"fax"}))
+ const quote={customer_name:"عميل",phone:"+967 700 000 001",lines:[{description:"خزان",qty:1,unit_price:"1000"}],status:"draft",valid_until:"2026-12-31",notes:""}
+ assert.equal(validateQuote(quote),null)
+ assert.ok(validateQuote({...quote,lines:[{description:"خزان",qty:1,unit_price:"-1"}]}))
+ assert.ok(validateQuote({...quote,valid_until:"31-12-2026"}))
+ assert.ok(validateQuote({...quote,status:"sent "}))
+})
+test("business demo data is labelled and internally consistent",()=>{
+ const demo=buildBusinessDemo()
+ assert.equal(businessIsEmpty(demo),false)
+ for(const customer of demo.customers)assert.match(customer.name,/تجريبي/)
+ for(const request of demo.requests){
+  assert.match(request.reference,/^RQ-\d{4}$/)
+  assert.ok(demo.customers.some(customer=>customer.id===request.customer_id))
+  assert.equal(validateRequest({customer_name:request.customer_name,phone:request.phone,channel:request.channel,area:request.area,lines:request.lines,notes:request.notes,status:request.status}),null)
+ }
+ for(const quote of demo.quotes){
+  assert.match(quote.reference,/^QT-\d{4}$/)
+  assert.ok(Number.isFinite(quoteTotal(quote)))
+  assert.equal(validateQuote({customer_name:quote.customer_name,phone:quote.phone,lines:quote.lines,status:quote.status,valid_until:quote.valid_until,notes:quote.notes}),null)
+ }
+})
+
+const {buildDemoState,demoCategories,previewIsEmpty,updatePreview,previewSnapshot,clearPreview,subscribePreview}=await load("../src/features/catalog/preview-store.ts")
+test("preview demo items are labelled, valid for their category and carry their media count",()=>{
  const state=buildDemoState()
+ const categories=demoCategories()
  assert.equal(previewIsEmpty(state),false)
  for(const kind of ["product","service","bundle"]){
   const slice=state[kind]
-  assert.ok(slice.types.length>=1)
+  const codes=new Set()
   for(const item of slice.items){
+   const category=categories[kind].find(entry=>entry.id===item.type_id)
+   assert.ok(category)
    const draft={...item}
-   for(const key of ["id","currency_code","revision","published_at","published_by","media_count"]) delete draft[key]
-   assert.equal(validateDraft(draft,slice.types.find(type=>type.id===item.type_id)),null)
+   for(const key of ["id","currency_code","revision","published_at","published_by","media_count"])delete draft[key]
+   assert.equal(validateDraft(draft,categoryType(category)),null)
    assert.match(item.name,/تجريبي/)
-   assert.match(item.code,/^DEMO-/)
+   assert.match(item.code,/^(PRD|SRV|BND)-\d{4}$/)
+   assert.equal(codes.has(item.code),false)
+   codes.add(item.code)
    assert.equal(item.media_count,slice.media[item.id].length)
    assert.equal(item.status==="published",Boolean(item.published_at))
   }
+  for(const category of categories[kind])assert.equal(category.demo,true)
  }
  assert.ok(state.product.items.length>=4)
  assert.ok(state.service.items.length>=3)
+ assert.equal(state.bundle.items.length,1)
 })
 test("preview store updates replace the slice, notify subscribers and reset to empty",()=>{
  assert.equal(previewIsEmpty(),true)
  let calls=0
  const unsubscribe=subscribePreview(()=>{calls++})
  const before=previewSnapshot()
- updatePreview("product",slice=>({...slice,types:[{id:"t",key:"demo",name:"Demo",version:1,fields:[]}]}))
+ updatePreview("product",slice=>({...slice,items:[{...catalogDraft,id:"i1",currency_code:"YER",revision:1,media_count:0}]}))
  const after=previewSnapshot()
  assert.notEqual(before,after)
- assert.equal(before.product.types.length,0)
- assert.equal(after.product.types.length,1)
- assert.equal(after.service.types.length,0)
+ assert.equal(before.product.items.length,0)
+ assert.equal(after.product.items.length,1)
+ assert.equal(after.service.items.length,0)
  assert.equal(calls,1)
  clearPreview()
  assert.equal(previewIsEmpty(),true)

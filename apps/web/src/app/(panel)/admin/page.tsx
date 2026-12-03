@@ -1,3 +1,3 @@
-import { AdminOverview } from "@/features/admin/components/admin-overview"
+import { HomePage } from "@/features/admin/components/home-page"
 
-export default function AdminPage() { return <AdminOverview /> }
+export default function AdminPage() { return <HomePage /> }

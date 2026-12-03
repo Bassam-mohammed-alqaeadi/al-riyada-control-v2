@@ -1,0 +1,226 @@
+"use client"
+
+// Customers: individuals, companies and government bodies, with their contact details and their requests and quotes.
+import { useState, type CSSProperties, type FormEvent } from "react"
+import { Building2, Landmark, Plus, Search, Trash2, User } from "lucide-react"
+import { PanelBadge, PanelButton, PanelDrawer, PanelEmpty, PanelField, PanelNote, PanelSelect, PanelTextarea } from "@/features/panel/ui"
+import { usePanel } from "@/features/panel/panel-provider"
+import { useAccess } from "@/features/team/store"
+import { NoAccess } from "./sales-page"
+import { clearPreviewDemo, loadPreviewDemo } from "@/features/catalog/demo"
+import { useBusiness } from "../use-business"
+import { updateBusiness } from "../preview-store"
+import { businessIsEmpty, customerKindLabels, quoteStatusLabels, requestStatusLabels, validateCustomer, type Customer, type CustomerKind } from "../model"
+
+type Editor = { kind: "form"; customer?: Customer } | { kind: "details"; customer: Customer }
+const kinds: CustomerKind[] = ["individual", "company", "government"]
+
+export function CustomersPage() {
+  const { toast } = usePanel()
+  const access = useAccess("customers")
+  const business = useBusiness()
+  const [search, setSearch] = useState("")
+  const [kind, setKind] = useState("")
+  const [editor, setEditor] = useState<Editor | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  if (access === "none") return <NoAccess title="العملاء" />
+  const editable = access === "edit"
+  const term = search.trim().toLowerCase()
+  const customers = business.customers.filter(customer => (!kind || customer.kind === kind) && (!term || [customer.name, customer.phone, customer.area].some(value => value.toLowerCase().includes(term))))
+  const countOf = (type: CustomerKind) => business.customers.filter(customer => customer.kind === type).length
+  const requestsOf = (customer: Customer) => business.requests.filter(request => request.customer_id === customer.id)
+  const quotesOf = (customer: Customer) => business.quotes.filter(quote => quote.customer_id === customer.id)
+  function open(next: Editor) { setNotice(null); setConfirmDelete(false); setEditor(next) }
+  function save(input: Omit<Customer, "id" | "created_at">, existing?: Customer) {
+    const issue = validateCustomer(input, business.customers, existing?.id)
+    if (issue) { setNotice(issue); return }
+    updateBusiness(current => ({
+      ...current,
+      customers: existing
+        ? current.customers.map(customer => customer.id === existing.id ? { ...customer, ...input } : customer)
+        : [{ ...input, id: crypto.randomUUID(), created_at: new Date().toISOString() }, ...current.customers],
+      requests: existing ? current.requests.map(request => request.customer_id === existing.id ? { ...request, customer_name: input.name, phone: input.phone } : request) : current.requests,
+      quotes: existing ? current.quotes.map(quote => quote.customer_id === existing.id ? { ...quote, customer_name: input.name, phone: input.phone } : quote) : current.quotes,
+    }))
+    setEditor(null)
+    toast("success", existing ? "تم تحديث بيانات العميل." : "تمت إضافة العميل.")
+  }
+  function remove(customer: Customer) {
+    updateBusiness(current => ({ ...current, customers: current.customers.filter(entry => entry.id !== customer.id), requests: current.requests.map(request => request.customer_id === customer.id ? { ...request, customer_id: null } : request), quotes: current.quotes.map(quote => quote.customer_id === customer.id ? { ...quote, customer_id: null } : quote) }))
+    setEditor(null)
+    toast("info", "تم حذف العميل «" + customer.name + "». بقيت طلباته وعروضه بدون ربط بعميل.")
+  }
+  const live = editor && "customer" in editor && editor.customer ? business.customers.find(customer => customer.id === editor.customer!.id) ?? editor.customer : undefined
+
+  return (
+    <>
+      <div className="rp-page-head">
+        <div><h1>العملاء</h1><p>سجل موحد للعملاء: أفراد، شركات ومنشآت، وجهات حكومية.</p></div>
+        {editable && <div className="rp-page-actions"><PanelButton onClick={() => open({ kind: "form" })}><Plus size={16} />عميل جديد</PanelButton></div>}
+      </div>
+      <PanelNote
+        tone="gold"
+        title="معاينة تفاعلية مؤقتة"
+        action={businessIsEmpty(business)
+          ? <PanelButton size="sm" variant="soft" onClick={loadPreviewDemo}>تحميل بيانات تجريبية</PanelButton>
+          : <PanelButton size="sm" variant="ghost" onClick={clearPreviewDemo}><Trash2 size={15} />مسح بيانات المعاينة</PanelButton>}
+      >بيانات هذا القسم مؤقتة داخل المتصفح ولا تُرسل إلى الخادم.</PanelNote>
+      <div className="rp-minis">
+        <div className="rp-card rp-mini"><span><User size={20} /></span><div><small>إجمالي العملاء</small><strong className="rp-num">{business.customers.length}</strong></div></div>
+        <div className="rp-card rp-mini" style={{ "--rp-mini-soft": "var(--rp-info-soft)", "--rp-mini-ink": "var(--rp-info)" } as CSSProperties}><span><User size={20} /></span><div><small>أفراد</small><strong className="rp-num">{countOf("individual")}</strong></div></div>
+        <div className="rp-card rp-mini" style={{ "--rp-mini-soft": "var(--rp-success-soft)", "--rp-mini-ink": "var(--rp-success)" } as CSSProperties}><span><Building2 size={20} /></span><div><small>شركات ومنشآت</small><strong className="rp-num">{countOf("company")}</strong></div></div>
+        <div className="rp-card rp-mini" style={{ "--rp-mini-soft": "var(--rp-warn-soft)", "--rp-mini-ink": "var(--rp-warn)" } as CSSProperties}><span><Landmark size={20} /></span><div><small>جهات حكومية</small><strong className="rp-num">{countOf("government")}</strong></div></div>
+      </div>
+      <section className="rp-card rp-card-pad rp-section">
+        <div className="rp-toolbar">
+          <label className="rp-search">
+            <Search size={17} aria-hidden="true" />
+            <input value={search} maxLength={100} onChange={event => setSearch(event.target.value)} placeholder="ابحث بالاسم أو الهاتف أو المنطقة" aria-label="البحث في العملاء" />
+          </label>
+          <select className="rp-select" aria-label="تصفية بالنوع" value={kind} onChange={event => setKind(event.target.value)}>
+            <option value="">كل الأنواع</option>
+            {kinds.map(key => <option key={key} value={key}>{customerKindLabels[key]}</option>)}
+          </select>
+          {(search || kind) && <PanelButton variant="ghost" onClick={() => { setSearch(""); setKind("") }}>مسح</PanelButton>}
+        </div>
+        {customers.length === 0
+          ? <PanelEmpty icon={<User size={30} />} title={business.customers.length ? "لا يوجد عملاء مطابقون" : "لا يوجد عملاء بعد"} description={business.customers.length ? "جرّب تعديل البحث أو التصفية." : "أضف أول عميل لتربط به الطلبات وعروض الأسعار."} action={editable && !business.customers.length ? <PanelButton onClick={() => open({ kind: "form" })}><Plus size={16} />عميل جديد</PanelButton> : undefined} />
+          : (
+            <>
+            <div className="rp-table-wrap rp-only-wide">
+              <table className="rp-table">
+                <caption className="rp-sr">العملاء</caption>
+                <thead><tr><th>العميل</th><th>النوع</th><th>المنطقة</th><th>الطلبات</th><th>عروض الأسعار</th><th><span className="rp-sr">الإجراءات</span></th></tr></thead>
+                <tbody>
+                  {customers.map(customer => (
+                    <tr key={customer.id}>
+                      <td><div className="rp-cell-main"><div><strong>{customer.name}</strong><small className="rp-num">{customer.phone}</small></div></div></td>
+                      <td><PanelBadge tone={customer.kind === "government" ? "gold" : customer.kind === "company" ? "info" : undefined}>{customerKindLabels[customer.kind]}</PanelBadge></td>
+                      <td>{customer.area || "—"}</td>
+                      <td className="rp-num">{requestsOf(customer).length}</td>
+                      <td className="rp-num">{quotesOf(customer).length}</td>
+                      <td>
+                        <div className="rp-row-actions">
+                          <PanelButton size="sm" variant="ghost" onClick={() => open({ kind: "details", customer })}>عرض</PanelButton>
+                          {editable && <PanelButton size="sm" variant="soft" onClick={() => open({ kind: "form", customer })}>تعديل</PanelButton>}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="rp-only-narrow">
+              {customers.map(customer => (
+                <article key={customer.id} className="rp-card rp-record rp-record--plain">
+                  <div className="rp-record-body">
+                    <div className="rp-record-head"><span className="rp-num">{customer.phone}</span><PanelBadge tone={customer.kind === "government" ? "gold" : customer.kind === "company" ? "info" : undefined}>{customerKindLabels[customer.kind]}</PanelBadge></div>
+                    <h3>{customer.name}</h3>
+                    <dl className="rp-record-meta">
+                      <div><dt>المنطقة</dt><dd>{customer.area || "—"}</dd></div>
+                      <div><dt>الطلبات</dt><dd className="rp-num">{requestsOf(customer).length}</dd></div>
+                      <div><dt>عروض الأسعار</dt><dd className="rp-num">{quotesOf(customer).length}</dd></div>
+                    </dl>
+                    <div className="rp-record-foot">
+                      <div className="rp-row-actions">
+                        <PanelButton size="sm" variant="ghost" onClick={() => open({ kind: "details", customer })}>عرض</PanelButton>
+                        {editable && <PanelButton size="sm" variant="soft" onClick={() => open({ kind: "form", customer })}>تعديل</PanelButton>}
+                      </div>
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+            </>
+          )}
+      </section>
+      <PanelDrawer
+        open={!!editor}
+        title={editor?.kind === "form" ? (editor.customer ? "تعديل بيانات العميل" : "عميل جديد") : "بيانات العميل"}
+        subtitle="العملاء"
+        onClose={() => setEditor(null)}
+        footer={editor && (
+          <>
+            <span className="rp-spacer" />
+            <PanelButton variant="ghost" onClick={() => setEditor(null)}>{editor.kind === "form" ? "إلغاء" : "إغلاق"}</PanelButton>
+            {editor.kind === "form" && <PanelButton type="submit" form="customer-form">حفظ العميل</PanelButton>}
+          </>
+        )}
+      >
+        {notice && <PanelNote tone="danger" action={<PanelButton size="sm" variant="ghost" onClick={() => setNotice(null)}>إخفاء</PanelButton>}>{notice}</PanelNote>}
+        {editor?.kind === "form" && <CustomerForm key={editor.customer?.id ?? "new"} customer={editor.customer} onSave={input => save(input, editor.customer)} />}
+        {editor?.kind === "details" && live && (
+          <>
+            <section className="rp-section">
+              <div className="rp-card-head">
+                <div><h3>{live.name}</h3><p className="rp-num">{live.phone}</p></div>
+                <PanelBadge tone={live.kind === "government" ? "gold" : live.kind === "company" ? "info" : undefined}>{customerKindLabels[live.kind]}</PanelBadge>
+              </div>
+              <dl className="rp-dl">
+                <div><dt>المنطقة</dt><dd>{live.area || "—"}</dd></div>
+                <div><dt>تاريخ الإضافة</dt><dd>{Number.isNaN(Date.parse(live.created_at)) ? "—" : new Intl.DateTimeFormat("ar-YE-u-ca-gregory-nu-latn", { dateStyle: "medium", numberingSystem: "latn" }).format(new Date(live.created_at))}</dd></div>
+              </dl>
+              {live.notes && <p className="rp-muted">{live.notes}</p>}
+            </section>
+            <section className="rp-section">
+              <h3>الطلبات</h3>
+              {requestsOf(live).length === 0 ? <p className="rp-muted">لا توجد طلبات مرتبطة بهذا العميل.</p> : (
+                <ul className="rp-lines">
+                  {requestsOf(live).map(request => <li key={request.id}><span><b className="rp-num">{request.reference}</b> · {request.lines.map(line => line.name).join("، ")}</span><PanelBadge tone={request.status === "done" ? "success" : request.status === "new" ? "gold" : "info"}>{requestStatusLabels[request.status]}</PanelBadge></li>)}
+                </ul>
+              )}
+            </section>
+            <section className="rp-section">
+              <h3>عروض الأسعار</h3>
+              {quotesOf(live).length === 0 ? <p className="rp-muted">لا توجد عروض أسعار مرتبطة بهذا العميل.</p> : (
+                <ul className="rp-lines">
+                  {quotesOf(live).map(quote => <li key={quote.id}><span><b className="rp-num">{quote.reference}</b> · {quote.lines.length} بنود</span><PanelBadge tone={quote.status === "approved" ? "success" : quote.status === "rejected" ? "danger" : "info"}>{quoteStatusLabels[quote.status]}</PanelBadge></li>)}
+                </ul>
+              )}
+            </section>
+            {editable && (
+              <section className="rp-section">
+                <h3>إجراءات</h3>
+                <div className="rp-row-actions rp-row-actions--start">
+                  <PanelButton variant="ghost" onClick={() => open({ kind: "form", customer: live })}>تعديل البيانات</PanelButton>
+                </div>
+                {confirmDelete
+                  ? <div className="rp-cat-confirm"><p>هل تريد حذف العميل «{live.name}»؟ تبقى طلباته وعروضه محفوظة بدون ربط بعميل.</p><div className="rp-row-actions"><PanelButton size="sm" variant="ghost" onClick={() => setConfirmDelete(false)}>إلغاء</PanelButton><PanelButton size="sm" variant="danger" onClick={() => remove(live)}>حذف العميل</PanelButton></div></div>
+                  : <PanelButton size="sm" variant="danger" onClick={() => setConfirmDelete(true)}><Trash2 size={15} />حذف العميل</PanelButton>}
+              </section>
+            )}
+          </>
+        )}
+      </PanelDrawer>
+    </>
+  )
+}
+
+function CustomerForm({ customer, onSave }: { customer?: Customer; onSave: (input: Omit<Customer, "id" | "created_at">) => void }) {
+  const [name, setName] = useState(customer?.name ?? "")
+  const [kind, setKind] = useState<CustomerKind>(customer?.kind ?? "individual")
+  const [phone, setPhone] = useState(customer?.phone ?? "")
+  const [area, setArea] = useState(customer?.area ?? "")
+  const [notes, setNotes] = useState(customer?.notes ?? "")
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    onSave({ name: name.trim(), kind, phone: phone.trim(), area: area.trim(), notes: notes.trim() })
+  }
+  return (
+    <form id="customer-form" className="rp-form-stack" onSubmit={submit} noValidate>
+      <section className="rp-section">
+        <h3>بيانات العميل</h3>
+        <PanelField label="الاسم" value={name} required maxLength={160} onChange={event => setName(event.target.value)} />
+        <div className="rp-form-grid">
+          <PanelSelect label="النوع" value={kind} onChange={event => setKind(event.target.value as CustomerKind)}>
+            {kinds.map(key => <option key={key} value={key}>{customerKindLabels[key]}</option>)}
+          </PanelSelect>
+          <PanelField label="رقم الهاتف مع رمز الدولة" value={phone} required maxLength={30} dir="ltr" placeholder="+967 7xx xxx xxx" onChange={event => setPhone(event.target.value)} />
+        </div>
+        <PanelField label="المنطقة" value={area} maxLength={120} onChange={event => setArea(event.target.value)} />
+        <PanelTextarea label="ملاحظات (اختياري)" value={notes} maxLength={1000} onChange={event => setNotes(event.target.value)} />
+      </section>
+    </form>
+  )
+}

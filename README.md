@@ -39,15 +39,14 @@
 ## البدء المحلي — M01
 راجع [تقرير التأسيس البرمجي وتشغيل Windows](docs/implementation/M01-BOOTSTRAP.md). من جذر الفرع شغّل `./scripts/check-environment.ps1` ثم `./scripts/setup-local.ps1`. اضبط قاعدة PostgreSQL محلياً، وشغّل التطبيقين في طرفيتين ثم `./scripts/smoke-local.ps1`. لا ترفع `.env` أو `.env.local` أو كلمات المرور. تم التحقق من التشغيل المحلي على Windows وتوليد `composer.lock` و`package-lock.json`، وCI أخضر على المستودع الحالي. عقد API: [OpenAPI](contracts/openapi.yaml).
 
-### تجربة لوحة التحكم والمنتجات (M03/M08)
-1. تأكد من وجود قاعدة PostgreSQL باسم `al_riyada_control_pilot` وخذ نسخة احتياطية قبل أي ترحيل.
-2. في `apps/api/.env`: `APP_ENV=local`، `DB_DATABASE=al_riyada_control_pilot`، `IDENTITY_ENABLED=true`، ثم من `apps/api` شغّل `php artisan migrate`. إذا لم يوجد مالك بعد شغّل `php artisan identity:bootstrap --pilot` مرة واحدة.
-3. في `apps/web/.env.local` أضف `IDENTITY_PILOT=true`، ثم شغّل `php artisan serve --host=127.0.0.1 --port=8000` و`npm run dev`.
-4. سجّل الدخول من `/identity` ثم افتح `/admin/products` أو `/admin/services`. المالك يدخل المنتجات والخدمات بنفسه؛ لا توجد بيانات مسودة.
+### لوحة التحكم (M03/M08)
+لوحة التحكم مقسمة حسب وظيفة العمل بقرار المالك (ADR-0018): `/admin` الرئيسية، `/admin/sales` المبيعات، `/admin/customers` العملاء، `/admin/catalog` الكتالوج، `/admin/website` الموقع الإلكتروني، `/admin/team` الفريق، `/admin/settings` الإعدادات. المسارات القديمة `/admin/products` و`/admin/services` و`/admin/requests` و`/admin/customization` تعيد التوجيه إلى الأقسام الجديدة. المالك يدخل المنتجات والخدمات بنفسه؛ لا توجد بيانات مسودة.
+
+معاينة التصميم (الافتراضي) ببيانات مؤقتة داخل المتصفح وبلا خادم. أما التجربة المحلية على قاعدة البيانات (`al_riyada_control_pilot` مع `IDENTITY_PILOT=true` في التطوير) فلم تُختبر بعد إعادة الهيكلة، ولا تُفعَّل للمالك قبل مراجعة عقد الخادم (ADR-0019) واعتماده اللوحة. خطوات التشغيل السابقة: قاعدة PostgreSQL باسم `al_riyada_control_pilot` مع نسخة احتياطية؛ في `apps/api/.env`: `APP_ENV=local`، `DB_DATABASE=al_riyada_control_pilot`، `IDENTITY_ENABLED=true`، ثم `php artisan migrate` و`php artisan identity:bootstrap --pilot` مرة واحدة عند غياب المالك؛ في `apps/web/.env.local`: `IDENTITY_PILOT=true`، ثم `php artisan serve --host=127.0.0.1 --port=8000` و`npm run dev`.
 
 رفع الفيديوهات حتى 20 م.ب يحتاج `upload_max_filesize=25M` و`post_max_size=30M` في `php.ini`. التفاصيل والقيود: [M03/M08](docs/implementation/M03-M08-CATALOG-PILOT.md).
 
 ## نظام التصميم — M01
 تم دمج نظام التصميم الأصلي الذي قدمه المالك، مع ألوان شعار الريادة كنترول وإزالة النظام الأولي السابق. [دليل الدمج](docs/implementation/M01-DESIGN-IMPORT.md) · [دليل الواجهة](apps/web/README.md) · [الهوية](design/brand/README.md). ملف القفل متزامن مع `package.json` (يتحقق منه `npm ci` في CI). في التطوير ومعاينة التصميم تفتح `/` لوحة التحكم؛ وفي بناء الإنتاج العادي تبقى `/` شاشة فحص الاتصال التي تقرأها اختبارات التشغيل، و`/readiness` مسارها الدائم. `/design-system` معرض المكونات أثناء التطوير فقط. لا إغلاق M01 بعد.
 
-لوحة التحكم (`/admin`) لا تستخدم التصميم المستورد: لها نظام تصميم المشروع الخاص في `apps/web/src/features/panel` بقرار المالك (ADR-0016)، وتُعرض في بيئة العمل قبل ربط الخادم. [DOC-010](docs/foundation/DOC-010-DESIGN-SYSTEM.md) · [ADR](docs/governance/DOC-018-ADR.md).
+لوحة التحكم (`/admin`) لا تستخدم التصميم المستورد: لها نظام تصميم المشروع الخاص في `apps/web/src/features/panel` بقرار المالك (ADR-0016)، وتُعرض في بيئة العمل قبل ربط الخادم. أُعيدت هيكلتها لاحقاً في الجلسة نفسها بقرار المالك (ADR-0018). [DOC-010](docs/foundation/DOC-010-DESIGN-SYSTEM.md) · [ADR](docs/governance/DOC-018-ADR.md).
