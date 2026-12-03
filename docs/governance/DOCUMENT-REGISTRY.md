@@ -1,0 +1,43 @@
+# سجل الوثائق المرجعية
+- المعرف: GOV-02 | الإصدار: 0.5.0 | الحالة: draft | التاريخ: 2026-12-02
+- حالات الوثائق: [GOV-01](DOCUMENT-CONTROL.md). السجل هو مرجع مسارات وحالات الوثائق؛ النسخ الحالية في M00 مسودات للمراجعة.
+
+| ID | الاسم المرجعي (كما في الخطة) | المسار | الحالة | مالك الدور |
+|---|---|---|---|---|
+| ARC-BLUEPRINT-001 | Project Blueprint | [PROJECT-BLUEPRINT](../PROJECT-BLUEPRINT.md) | draft | مالك المشروع |
+| DOC-001 | Vision | [DOC-001](../foundation/DOC-001-VISION.md) | draft | المنتج |
+| DOC-002 | Business Requirements | [DOC-002](../foundation/DOC-002-BUSINESS-REQUIREMENTS.md) | draft | المنتج |
+| DOC-003 | Scope | [DOC-003](../foundation/DOC-003-SCOPE.md) | approved (1.0.0; نطاق R1) | مالك المشروع |
+| DOC-004 | System Registry | [DOC-004](../foundation/DOC-004-SYSTEM-REGISTRY.md) | draft | المعماري |
+| DOC-005 | Domain Model | [DOC-005](../foundation/DOC-005-DOMAIN-MODEL.md) | draft | المعماري |
+| DOC-006 | Technical Architecture | [DOC-006](../foundation/DOC-006-TECHNICAL-ARCHITECTURE.md) | draft | المعماري |
+| DOC-007 | Dynamic Architecture | [DOC-007](../foundation/DOC-007-DYNAMIC-ARCHITECTURE.md) | draft | المعماري |
+| DOC-008 | Database | [DOC-008](../foundation/DOC-008-DATABASE.md) | draft | البيانات |
+| DOC-009 | API | [DOC-009](../foundation/DOC-009-API.md) | draft | المعماري |
+| DOC-010 | Design System | [DOC-010](../foundation/DOC-010-DESIGN-SYSTEM.md) | draft | التصميم |
+| DOC-011 | Security | [DOC-011](../foundation/DOC-011-SECURITY.md) | draft | الأمان |
+| DOC-012 | Roles & Permissions | [DOC-012](../foundation/DOC-012-ROLES-PERMISSIONS.md) | draft | الأمان والأعمال |
+| DOC-013 | Naming | [DOC-013](DOC-013-NAMING.md) | draft | المعماري |
+| DOC-014 | Local Environment | [DOC-014](../foundation/DOC-014-LOCAL-ENVIRONMENT.md) | draft | التشغيل |
+| DOC-015 | Testing | [DOC-015](DOC-015-QUALITY.md) | draft (ضوابط أولية) | الجودة |
+| DOC-016 | Deployment | [DOC-016](../foundation/DOC-016-DEPLOYMENT.md) | draft | التشغيل |
+| DOC-017 | Roadmap | [DOC-017](../foundation/DOC-017-ROADMAP.md) | draft | مالك المشروع |
+| DOC-018 | ADR | [DOC-018](DOC-018-ADR.md) | draft | المعماري |
+| DOC-019 | Traceability | [DOC-019](DOC-019-TRACEABILITY.md) | draft | الجودة والمنتج |
+| DOC-020 | Governance | [DOC-020](DOC-020-PROJECT-GOVERNANCE.md) | draft | مالك المشروع |
+| GOV-01 | Document Control | [ضبط الوثائق](DOCUMENT-CONTROL.md) | draft | المعماري |
+| GOV-02 | Document Registry | هذا الملف | draft | المعماري |
+| GOV-03 | Repository Policy | [سياسة المستودع](REPOSITORY-POLICY.md) | draft | التشغيل |
+| GOV-04 | Milestone Gates | [بوابات المعالم](MILESTONE-GATES.md) | draft | الجودة |
+| GOV-05 | Control Register | [سجل الرقابة](CONTROL-REGISTER.md) | draft | مالك المشروع |
+| GOV-06 | Configuration Governance | [حوكمة التهيئة](CONFIGURATION-GOVERNANCE.md) | draft | المعماري والأمان |
+| GOV-07 | AI Engineering Governance | [حوكمة AI](AI-ENGINEERING-GOVERNANCE.md) | draft | المعماري والجودة |
+| ARC-DIAGRAM-001 | Diagram Index | [المخططات](../foundation/DIAGRAM-INDEX.md) | draft | المعماري |
+| ARC-DIAGRAM-R1 | R1 Diagram Views | [مخططات R1](../foundation/R1-DIAGRAMS.md) | draft | المعماري |
+| M00-REVIEW | Foundation Review | [تقرير المراجعة](../foundation/M00-REVIEW.md) | draft | الجودة |
+| M01-BOOTSTRAP | Bootstrap Evidence | [تقرير M01](../implementation/M01-BOOTSTRAP.md) | draft | التشغيل والجودة |
+| M01-DESIGN-IMPORT | Design system import evidence | [دليل الدمج](../implementation/M01-DESIGN-IMPORT.md) | draft | التصميم والجودة |
+
+DOC-003 معتمدة كنطاق تخطيطي R1 وفق توجيه المتابعة ودمج PR #2؛ باقي الوثائق مسودات هندسية تُراجع عند التنفيذ. DOC-015 يحتاج استكمال مصفوفة اختبارات فعلية بعد تهيئة البيئة. DOC-017 يحدد نطاقاً مقترحاً وتبعيات دون إعادة ترقيم M00..M14؛ ملكية الحالة باقية في GOV-04.
+
+راجعت حزمة M00 لتناسب اليمن والحجم الواقعي بناء على CR-001؛ تبقى الوثائق الأخرى draft إلى اعتمادها، والقرارات المعمارية في DOC-018. لا اعتماد لسياسات تجارية غير مؤكدة.
