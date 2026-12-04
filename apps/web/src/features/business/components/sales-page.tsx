@@ -5,9 +5,9 @@
 import { useState, type CSSProperties, type FormEvent } from "react"
 import Link from "next/link"
 import { ClipboardList, Download, FileText, MessageCircle, Plus, Printer, Search, Trash2 } from "lucide-react"
-import { PanelBadge, PanelButton, PanelDrawer, PanelEmpty, PanelField, PanelNote, PanelSelect, PanelTextarea } from "@/features/panel/ui"
+import { PanelBadge, PanelButton, PanelDrawer, PanelEmpty, PanelField, PanelForm, PanelNote, PanelSelect, PanelTextarea } from "@/features/panel/ui"
 import { usePanel } from "@/features/panel/panel-provider"
-import { formatDate } from "@/lib/format"
+import { formatDate, formatDateLtr } from "@/lib/format"
 import { datedName, downloadCsv } from "@/lib/download"
 import { printQuote } from "@/lib/print"
 import { usePreviewReady } from "@/features/preview/persist"
@@ -23,6 +23,8 @@ type Editor = { kind: "request"; request?: SaleRequest } | { kind: "request-deta
 const requestTone = (status: RequestStatus) => status === "new" ? "gold" : status === "reviewing" ? "info" : status === "quoted" ? "warn" : status === "done" ? "success" : "neutral"
 const quoteTone = (status: QuoteStatus) => status === "draft" ? "warn" : status === "sent" ? "info" : status === "approved" ? "success" : "danger"
 const shortDate = (value: string) => Number.isNaN(Date.parse(value)) ? "—" : formatDate(value, { dateStyle: "medium" })
+// The date column is a left-to-right numeric cell, so it uses the variant without right-to-left marks.
+const shortDateLtr = (value: string) => Number.isNaN(Date.parse(value)) ? "—" : formatDateLtr(value, { dateStyle: "medium" })
 
 export function NoAccess({ title }: { title: string }) {
   return <PanelEmpty icon={<ClipboardList size={30} />} title={"لا تملك صلاحية الوصول إلى «" + title + "»"} description="تواصل مع مالك اللوحة لمنحك صلاحية العرض." />
@@ -201,7 +203,7 @@ function SalesWorkspace({ tab, reference, newQuote }: { tab: "requests" | "quote
               <div className="rp-table-wrap rp-only-wide">
                 <table className="rp-table">
                   <caption className="rp-sr">طلبات العملاء</caption>
-                  <thead><tr><th>المرجع</th><th>العميل</th><th>المصدر</th><th>العناصر</th><th>الحالة</th><th>التاريخ</th><th><span className="rp-sr">الإجراءات</span></th></tr></thead>
+                  <thead><tr><th className="rp-num">المرجع</th><th>العميل</th><th>المصدر</th><th>العناصر</th><th>الحالة</th><th className="rp-num">التاريخ</th><th><span className="rp-sr">الإجراءات</span></th></tr></thead>
                   <tbody>
                     {requests.map(request => (
                       <tr key={request.id}>
@@ -210,7 +212,7 @@ function SalesWorkspace({ tab, reference, newQuote }: { tab: "requests" | "quote
                         <td>{channelLabels[request.channel]}</td>
                         <td>{request.lines.length === 1 ? request.lines[0].name + " × " + request.lines[0].qty : request.lines.length + " عناصر"}</td>
                         <td><PanelBadge tone={requestTone(request.status)}>{requestStatusLabels[request.status]}</PanelBadge></td>
-                        <td>{shortDate(request.created_at)}</td>
+                        <td className="rp-num">{shortDateLtr(request.created_at)}</td>
                         <td>
                           <div className="rp-row-actions">
                             <PanelButton size="sm" variant="ghost" onClick={() => open({ kind: "request-details", request })}>عرض</PanelButton>
@@ -253,16 +255,16 @@ function SalesWorkspace({ tab, reference, newQuote }: { tab: "requests" | "quote
               <div className="rp-table-wrap rp-only-wide">
                 <table className="rp-table">
                   <caption className="rp-sr">عروض الأسعار</caption>
-                  <thead><tr><th>المرجع</th><th>العميل</th><th>البنود</th><th>الإجمالي</th><th>الحالة</th><th>صالح حتى</th><th><span className="rp-sr">الإجراءات</span></th></tr></thead>
+                  <thead><tr><th className="rp-num">المرجع</th><th>العميل</th><th>البنود</th><th className="rp-num">الإجمالي</th><th>الحالة</th><th className="rp-num">صالح حتى</th><th><span className="rp-sr">الإجراءات</span></th></tr></thead>
                   <tbody>
                     {quotes.map(quote => (
                       <tr key={quote.id}>
                         <td className="rp-num">{quote.reference}</td>
                         <td><div className="rp-cell-main"><div><strong>{quote.customer_name}</strong><small className="rp-num">{quote.phone}</small></div></div></td>
                         <td>{quote.lines.length === 1 ? quote.lines[0].description : quote.lines.length + " بنود"}</td>
-                        <td><span className="rp-price rp-num">{money(quoteTotal(quote), currency)}</span></td>
+                        <td className="rp-num"><span className="rp-price rp-num">{money(quoteTotal(quote), currency)}</span></td>
                         <td><PanelBadge tone={quoteTone(quote.status)}>{quoteStatusLabels[quote.status]}</PanelBadge></td>
-                        <td>{quote.valid_until || "—"}</td>
+                        <td className="rp-num">{quote.valid_until || "—"}</td>
                         <td>
                           <div className="rp-row-actions">
                             <PanelButton size="sm" variant="ghost" onClick={() => open({ kind: "quote-details", quote })}>عرض</PanelButton>
@@ -377,7 +379,7 @@ function SalesWorkspace({ tab, reference, newQuote }: { tab: "requests" | "quote
                 <div><dt>صالح حتى</dt><dd>{liveQuote.valid_until || "—"}</dd></div>
               </dl>
               <table className="rp-table rp-table--compact">
-                <thead><tr><th>البند</th><th>الكمية</th><th>سعر الوحدة</th><th>الإجمالي</th></tr></thead>
+                <thead><tr><th>البند</th><th className="rp-num">الكمية</th><th className="rp-num">سعر الوحدة</th><th className="rp-num">الإجمالي</th></tr></thead>
                 <tbody>
                   {liveQuote.lines.map((line, index) => (
                     <tr key={index}><td>{line.description}</td><td className="rp-num">{line.qty}</td><td className="rp-num">{money(line.unit_price, currency)}</td><td className="rp-num">{money(Number(line.unit_price) * line.qty, currency)}</td></tr>
@@ -431,7 +433,7 @@ function RequestForm({ request, customers, onSave }: { request?: SaleRequest; cu
     onSave({ customer_id: customerId || null, customer_name: name.trim(), phone: phone.trim(), channel, area: area.trim(), lines: lines.map(line => ({ name: line.name.trim(), qty: line.qty })), notes: notes.trim(), status })
   }
   return (
-    <form id="request-form" className="rp-form-stack" onSubmit={submit} noValidate>
+    <PanelForm id="request-form" className="rp-form-stack" onSubmit={submit}>
       <section className="rp-section">
         <h3>العميل</h3>
         <PanelSelect label="عميل مسجل (اختياري)" value={customerId} onChange={event => pickCustomer(event.target.value)}>
@@ -465,7 +467,7 @@ function RequestForm({ request, customers, onSave }: { request?: SaleRequest; cu
         </PanelSelect>
         <PanelTextarea label="ملاحظات (اختياري)" value={notes} maxLength={1000} onChange={event => setNotes(event.target.value)} />
       </section>
-    </form>
+    </PanelForm>
   )
 }
 
@@ -482,7 +484,7 @@ function QuoteForm({ quote, from, currency, onSave }: { quote?: Quote; from?: Sa
     onSave({ request_id: quote?.request_id ?? from?.id ?? null, customer_id: quote?.customer_id ?? from?.customer_id ?? null, customer_name: name.trim(), phone: phone.trim(), lines: lines.map(line => ({ description: line.description.trim(), qty: line.qty, unit_price: line.unit_price.trim() })), status, valid_until: validUntil, notes: notes.trim() })
   }
   return (
-    <form id="quote-form" className="rp-form-stack" onSubmit={submit} noValidate>
+    <PanelForm id="quote-form" className="rp-form-stack" onSubmit={submit}>
       <section className="rp-section">
         <h3>العميل</h3>
         <div className="rp-form-grid">
@@ -514,6 +516,6 @@ function QuoteForm({ quote, from, currency, onSave }: { quote?: Quote; from?: Sa
         </div>
         <PanelTextarea label="ملاحظات (اختياري)" value={notes} maxLength={1000} onChange={event => setNotes(event.target.value)} />
       </section>
-    </form>
+    </PanelForm>
   )
 }

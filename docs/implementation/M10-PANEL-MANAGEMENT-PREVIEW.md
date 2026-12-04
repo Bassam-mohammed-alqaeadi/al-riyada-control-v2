@@ -47,3 +47,5 @@ Status: design preview, pending owner acceptance. On 2026-12-04 the owner asked 
 ## Next
 
 The owner's order for management is covered in the preview. What remains is the owner's content, and the server work he deferred: authentication, the authoritative activity log, and moving the data from the browser to the server (ADR-0019).
+
+The motion and interaction rules applied to the panel and the site afterwards are described in [M11](M11-DESIGN-RULES-APPLICATION.md).

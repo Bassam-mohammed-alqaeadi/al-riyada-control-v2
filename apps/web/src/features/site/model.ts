@@ -215,11 +215,20 @@ export function requestText(request: Pick<SaleRequest, "reference" | "lines">, c
 }
 
 /** What is missing before the visitor may move to the next step of the request form. */
-export function stepIssue(step: number, draft: SiteRequestDraft): string | null {
-  if (step === 1 && draft.lines.length === 0) return "اختر عنصراً واحداً على الأقل، أو اكتب ما تحتاجه."
+export type SiteRequestIssue = { field: "items" | "name" | "phone"; message: string }
+
+// Every problem of one step, each tied to the field it belongs to, so the form can mark that field and say why.
+export function stepIssues(step: number, draft: SiteRequestDraft): SiteRequestIssue[] {
+  if (step === 1 && draft.lines.length === 0) return [{ field: "items", message: "اختر عنصراً واحداً على الأقل، أو اكتب ما تحتاجه." }]
   if (step === 2) {
-    if (!draft.name.trim()) return "أدخل اسمك."
-    if (draft.phone.replace(/\D/g, "").length < 6) return "أدخل رقم هاتف صحيحاً مع رمز الدولة."
+    const issues: SiteRequestIssue[] = []
+    if (!draft.name.trim()) issues.push({ field: "name", message: "أدخل اسمك." })
+    if (draft.phone.replace(/\D/g, "").length < 6) issues.push({ field: "phone", message: "أدخل رقم هاتف صحيحاً مع رمز الدولة." })
+    return issues
   }
-  return null
+  return []
+}
+
+export function stepIssue(step: number, draft: SiteRequestDraft): string | null {
+  return stepIssues(step, draft)[0]?.message ?? null
 }

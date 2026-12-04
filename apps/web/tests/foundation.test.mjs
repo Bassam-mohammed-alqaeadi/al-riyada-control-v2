@@ -11,8 +11,10 @@ const {normalizePreferences,decodePreferences,defaults}=await load("../src/lib/p
 const {sanitizeRecentRoutes,rememberRoute}=await load("../src/lib/recent-searches.ts")
 const {parseFormDefinition,validateValues,initialValues}=await load("../src/lib/dynamic-ui/validation.ts")
 const {normalizeActivity,decodeActivity,filterActivity,groupByDay,MAX_ACTIVITY}=await load("../src/features/activity/model.ts")
+const {formatDate,formatDateLtr}=await load("../src/lib/format.ts")
 const {sanitizePreviewState}=await load("../src/features/catalog/preview-store.ts")
 const {sanitizeBusinessState}=await load("../src/features/business/preview-store.ts")
+test("dates for right-to-left text keep their marks and dates for numeric cells drop them",()=>{const value="2026-12-02T12:00:00Z";const rtl=formatDate(value,{dateStyle:"medium"});const ltr=formatDateLtr(value,{dateStyle:"medium"});assert.ok(rtl.includes("2026")&&rtl.includes("12")&&rtl.includes("02"));assert.equal(ltr,rtl.replace(/\u200f/g,""));assert.equal(/\u200f/.test(ltr),false);assert.match(ltr,/^\d{2}\/\d{2}\/\d{4}$/)})
 test("preferences validate invalid values and versions",()=>{assert.deepEqual(normalizePreferences({theme:"bad",searchHistory:"false"}),defaults);assert.equal(decodePreferences("{"),null);assert.equal(decodePreferences('{"version":2}'),null);assert.equal(normalizePreferences({searchHistory:false}).searchHistory,false)})
 test("recent route whitelist, uniqueness, limit and ordering",()=>{const allowed=Array.from({length:12},(_,i)=>"/"+i);assert.equal(sanitizeRecentRoutes([...allowed,"/unknown"],allowed).length,8);assert.deepEqual(rememberRoute(["/1","/2"],"/2",allowed),["/2","/1"]);assert.deepEqual(sanitizeRecentRoutes(["/unknown",42],allowed),[])})
 const schema={version:1,key:"demo",sections:[{key:"basic",label:{ar:"أساسي"},fields:[{key:"name",kind:"text",label:{ar:"اسم"},required:true,maxLength:5},{key:"count",kind:"integer",label:{ar:"عدد"},min:0,max:10},{key:"enabled",kind:"boolean",label:{ar:"نشط"}},{key:"option",kind:"select",label:{ar:"خيار"},options:[{value:"one",label:{ar:"أول"}}]}]}]}
@@ -313,7 +315,7 @@ test("website lists keep complete entries, honour stored empties and reject malf
 })
 
 const site=await load("../src/features/site/model.ts")
-const {sitePages,pageVisible,activePage,publishedItems,categoryViews,findCategoryView,itemViews,findItem,priceLabel,formatAmount,propertyRows,excerpt,iconFor,telHref,mailHref,mapHref,buildSiteRequest,requestText,stepIssue,kindCount,areaCount,normalizeSearch,matchesQuery}=site
+const {sitePages,pageVisible,activePage,publishedItems,categoryViews,findCategoryView,itemViews,findItem,priceLabel,formatAmount,propertyRows,excerpt,iconFor,telHref,mailHref,mapHref,buildSiteRequest,requestText,stepIssue,stepIssues,kindCount,areaCount,normalizeSearch,matchesQuery}=site
 const siteItem=(id,type_id,status,extra={})=>({id,type_id,code:"X-1",name:"عنصر",name_en:null,category:null,description:null,description_en:null,price_mode:"quote",amount:null,currency_code:"YER",status,published_at:null,published_by:null,attributes:{},revision:1,media_count:0,...extra})
 const siteSettings={...defaultSettings(),categories:{
  product:[{id:"p1",key:"product_cat_1",name:"مبيدات منزلية",description:"",demo:false,fields:[{key:"p_1",label:"الشكل",kind:"select",required:true,options:[{value:"option_1",label:"بخاخ"}]},{key:"p_2",label:"مناسب للمنزل",kind:"boolean",required:false}]}],
@@ -403,6 +405,9 @@ test("category icons, contact links and website requests stay safe",()=>{
  assert.equal(stepIssue(2,{...empty,phone:"+967 700 000 001",lines:[{name:"x",qty:1}]}),"أدخل اسمك.")
  assert.equal(stepIssue(2,{...empty,name:"س",phone:"12",lines:[{name:"x",qty:1}]}),"أدخل رقم هاتف صحيحاً مع رمز الدولة.")
  assert.equal(stepIssue(3,empty),null)
+ assert.deepEqual(stepIssues(2,{...empty,lines:[{name:"x",qty:1}]}),[{field:"name",message:"أدخل اسمك."},{field:"phone",message:"أدخل رقم هاتف صحيحاً مع رمز الدولة."}])
+ assert.deepEqual(stepIssues(1,{...empty,name:"س",phone:"+967 700 000 001"}),[{field:"items",message:"اختر عنصراً واحداً على الأقل، أو اكتب ما تحتاجه."}])
+ assert.deepEqual(stepIssues(2,{...empty,name:"س",phone:"+967 700 000 001",lines:[{name:"x",qty:1}]}),[])
 })
 test("activity log keeps only well-formed entries, filters and groups them",()=>{
  const entry={id:"a1",at:"2026-12-04T08:00:00.000Z",actor:"مالك اللوحة",section:"sales",action:"تغيير حالة طلب",summary:"RQ-0001"}

@@ -117,7 +117,7 @@ export function HomePage() {
         </div>
       )}
       {data && !data.complete && <PanelNote tone="info">الإحصاءات التفصيلية محسوبة من أحدث {entries.length} عنصر. افتح الكتالوج لعرض الباقي.</PanelNote>}
-      <div className="rp-dash-grid" data-stagger="1">
+      <div className="rp-dash-grid">
         <div className="rp-page">
           <section className="rp-card rp-card-pad rp-section">
             <div className="rp-card-head"><div><h2>يحتاج انتباهك</h2><p>ما ينتظر إجراءً منك الآن.</p></div></div>

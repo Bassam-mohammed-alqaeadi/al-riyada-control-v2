@@ -11,7 +11,7 @@ import { usePreviewState } from "@/features/catalog/use-preview"
 import { businessSnapshot, updateBusiness } from "@/features/business/preview-store"
 import { recordActivity } from "@/features/activity/store"
 import { money, nextReference, validateRequest, whatsappUrl, type SaleRequest } from "@/features/business/model"
-import { KINDS, buildSiteRequest, findItem, itemViews, kindPlural, requestText, stepIssue, type SiteRequestDraft } from "../model"
+import { KINDS, buildSiteRequest, findItem, itemViews, kindPlural, requestText, stepIssues, type SiteRequestDraft, type SiteRequestIssue } from "../model"
 import { PriceTag, SitePageHead } from "./site-ui"
 
 const stepTitles = ["ما الذي تحتاجه؟", "بياناتك", "مراجعة وإرسال"]
@@ -32,7 +32,11 @@ export function SiteRequest({ initialItem }: { initialItem?: string }) {
   const [area, setArea] = useState("")
   const [notes, setNotes] = useState("")
   const [issue, setIssue] = useState<string | null>(null)
+  const [errors, setErrors] = useState<Partial<Record<SiteRequestIssue["field"], string>>>({})
+  const [attempt, setAttempt] = useState(0)
   const [result, setResult] = useState<SaleRequest | null>(null)
+  // Two identical keyframes, alternating, so a second failed attempt shakes again.
+  const shake = attempt % 2 === 0 ? "a" : "b"
 
   // An item opened from its page is selected from the start; the store fills in after hydration, so it is merged
   // into the selection until the visitor changes it.
@@ -53,13 +57,22 @@ export function SiteRequest({ initialItem }: { initialItem?: string }) {
 
   function toggle(id: string) {
     setIssue(null)
+    setErrors(current => ({ ...current, items: undefined }))
     if (!chosen(id)) { setPicked(current => ({ ...current, [id]: 1 })); return }
     if (id in picked) setPicked(current => { const next = { ...current }; delete next[id]; return next })
     else setDismissed(true)
   }
   function go(next: number) {
-    const problem = next > step ? stepIssue(step, draft) : null
-    if (problem) { setIssue(problem); return }
+    if (next > step) {
+      const problems = stepIssues(step, draft)
+      if (problems.length > 0) {
+        setErrors(Object.fromEntries(problems.map(problem => [problem.field, problem.message])))
+        setAttempt(current => current + 1)
+        setIssue(null)
+        return
+      }
+    }
+    setErrors({})
     setIssue(null)
     setStep(next)
   }
@@ -73,6 +86,7 @@ export function SiteRequest({ initialItem }: { initialItem?: string }) {
     updateBusiness(latest => ({ ...latest, requests: [request, ...latest.requests] }))
     recordActivity("site", "طلب جديد من الموقع", request.reference + " — " + request.customer_name)
     setIssue(null)
+    setErrors({})
     setResult(request)
     setStep(4)
   }
@@ -125,7 +139,7 @@ export function SiteRequest({ initialItem }: { initialItem?: string }) {
                 {options.length === 0
                   ? <p className="st-muted">لا توجد {kindPlural[tab]} منشورة حالياً. اكتب ما تحتاجه في الحقل أدناه.</p>
                   : (
-                    <ul className="st-options">
+                    <ul className="st-options" data-shake={errors.items ? shake : undefined}>
                       {options.map(view => {
                         const on = chosen(view.item.id)
                         return (
@@ -147,9 +161,10 @@ export function SiteRequest({ initialItem }: { initialItem?: string }) {
                       })}
                     </ul>
                   )}
+                {errors.items && <span className="st-field-error" role="alert">{errors.items}</span>}
                 <label className="st-field">
                   <span>لم تجد ما تبحث عنه؟ اكتبه هنا (اختياري)</span>
-                  <input value={custom} maxLength={160} onChange={event => setCustom(event.target.value)} placeholder="مثال: مكافحة حشرات في مطعم" />
+                  <input value={custom} maxLength={160} onChange={event => { setCustom(event.target.value); setErrors(current => ({ ...current, items: undefined })) }} placeholder="مثال: مكافحة حشرات في مطعم" />
                 </label>
                 <div className="st-form-actions">
                   <button type="button" className="st-btn st-btn-primary st-btn-lg" onClick={() => go(2)}>التالي<ArrowLeft size={18} aria-hidden="true" /></button>
@@ -161,12 +176,14 @@ export function SiteRequest({ initialItem }: { initialItem?: string }) {
               <div className="st-form-panel">
                 <h2>بياناتك</h2>
                 <label className="st-field">
-                  <span>الاسم</span>
-                  <input value={name} required maxLength={160} autoComplete="name" onChange={event => setName(event.target.value)} />
+                  <span>الاسم<b className="st-req" aria-hidden="true">*</b><i className="st-req-text">(مطلوب)</i></span>
+                  <input value={name} required maxLength={160} autoComplete="name" aria-invalid={errors.name ? true : undefined} data-shake={errors.name ? shake : undefined} onChange={event => { setName(event.target.value); setErrors(current => ({ ...current, name: undefined })) }} />
+                  {errors.name && <span className="st-field-error" role="alert">{errors.name}</span>}
                 </label>
                 <label className="st-field">
-                  <span>رقم الهاتف مع رمز الدولة</span>
-                  <input value={phone} required maxLength={30} dir="ltr" inputMode="tel" autoComplete="tel" placeholder="+967 7xx xxx xxx" onChange={event => setPhone(event.target.value)} />
+                  <span>رقم الهاتف مع رمز الدولة<b className="st-req" aria-hidden="true">*</b><i className="st-req-text">(مطلوب)</i></span>
+                  <input value={phone} required maxLength={30} dir="ltr" inputMode="tel" autoComplete="tel" placeholder="+967 7xx xxx xxx" aria-invalid={errors.phone ? true : undefined} data-shake={errors.phone ? shake : undefined} onChange={event => { setPhone(event.target.value); setErrors(current => ({ ...current, phone: undefined })) }} />
+                  {errors.phone && <span className="st-field-error" role="alert">{errors.phone}</span>}
                 </label>
                 <label className="st-field">
                   <span>المنطقة (اختياري)</span>
@@ -196,6 +213,7 @@ export function SiteRequest({ initialItem }: { initialItem?: string }) {
                   <button type="button" className="st-btn st-btn-ghost st-btn-lg" onClick={() => go(2)}><ArrowRight size={18} aria-hidden="true" />السابق</button>
                   <button type="submit" className="st-btn st-btn-primary st-btn-lg">إرسال الطلب</button>
                 </div>
+                <p className="st-form-note">نستخدم رقم هاتفك للرد على طلبك فقط.</p>
               </div>
             )}
           </form>

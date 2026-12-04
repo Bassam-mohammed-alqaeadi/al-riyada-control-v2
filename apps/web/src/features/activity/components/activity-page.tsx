@@ -7,7 +7,7 @@ import { PanelBadge, PanelButton, PanelEmpty, PanelNote } from "@/features/panel
 import { usePanel } from "@/features/panel/panel-provider"
 import { useAccess } from "@/features/team/store"
 import { downloadCsv, datedName } from "@/lib/download"
-import { formatDate } from "@/lib/format"
+import { formatDate, formatDateLtr } from "@/lib/format"
 import { ACTIVITY_SECTIONS, activitySectionLabels, filterActivity, groupByDay, type ActivitySection } from "../model"
 import { clearActivity, useActivity } from "../store"
 
@@ -95,11 +95,11 @@ export function ActivityPage() {
                 <div className="rp-table-wrap">
                   <table className="rp-table rp-table--compact">
                     <caption className="rp-sr">{"عمليات " + group.label}</caption>
-                    <thead><tr><th>الوقت</th><th>المنفّذ</th><th>القسم</th><th>العملية</th><th>التفاصيل</th></tr></thead>
+                    <thead><tr><th className="rp-num">الوقت</th><th>المنفّذ</th><th>القسم</th><th>العملية</th><th>التفاصيل</th></tr></thead>
                     <tbody>
                       {group.entries.map(entry => (
                         <tr key={entry.id}>
-                          <td className="rp-num rp-nowrap">{formatDate(entry.at, { timeStyle: "short" })}</td>
+                          <td className="rp-num rp-nowrap">{formatDateLtr(entry.at, { timeStyle: "short" })}</td>
                           <td>{entry.actor}</td>
                           <td><PanelBadge tone={sectionTone[entry.section]}>{activitySectionLabels[entry.section]}</PanelBadge></td>
                           <td><strong>{entry.action}</strong></td>

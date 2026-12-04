@@ -1,7 +1,7 @@
 "use client"
 
 // Small presentational primitives for the control panel. They are plain elements styled by panel.css; no component library is added.
-import { useEffect, useId, useRef, type ComponentPropsWithoutRef, type ReactNode } from "react"
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ComponentPropsWithoutRef, type FormEvent, type ReactNode } from "react"
 import { AlertCircle, CheckCircle2, Info, Sparkles, X } from "lucide-react"
 
 type ButtonProps = ComponentPropsWithoutRef<"button"> & { variant?: "primary" | "ghost" | "soft" | "danger"; size?: "md" | "sm"; block?: boolean; icon?: boolean }
@@ -11,15 +11,73 @@ export function PanelButton({ variant = "primary", size = "md", block, icon, cla
   return <button type={type} className={classes} {...props} />
 }
 
+type FormControl = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
+type FormErrors = Record<string, { message: string; shake: "a" | "b" }>
+type FormState = { errors: FormErrors; clear: (id: string) => void }
+const FormContext = createContext<FormState>({ errors: {}, clear: () => {} })
+
+// Plain-language reasons: the browser's own validation messages follow the system language, not Arabic.
+function invalidReason(control: FormControl): string {
+  const validity = control.validity
+  if (validity.valueMissing) return control instanceof HTMLSelectElement ? "اختر قيمة من القائمة." : "هذا الحقل مطلوب."
+  if (validity.typeMismatch) return control.type === "email" ? "أدخل بريداً إلكترونياً صحيحاً." : "أدخل قيمة صحيحة."
+  if (validity.patternMismatch) return "أدخل القيمة بالصيغة المطلوبة."
+  if (validity.tooLong) return "القيمة أطول من الحد المسموح."
+  if (validity.tooShort) return "القيمة أقصر من الحد المسموح."
+  if (validity.rangeUnderflow || validity.rangeOverflow || validity.stepMismatch) return "أدخل رقماً ضمن الحدود المسموحة."
+  return "راجع هذه القيمة."
+}
+
+type FormProps = Omit<ComponentPropsWithoutRef<"form">, "onSubmit"> & { onSubmit: (event: FormEvent<HTMLFormElement>) => void }
+
+// A form that checks its own constraints when it is submitted. Each invalid field gets a red border, one short message
+// under it and a single shake; nothing the user typed is cleared, and the message goes away as soon as the field changes.
+// The fields read the result from context, so a form only has to use this element instead of <form noValidate>.
+export function PanelForm({ onSubmit, children, ...props }: FormProps) {
+  const [errors, setErrors] = useState<FormErrors>({})
+  const [attempt, setAttempt] = useState(0)
+  const clear = useCallback((id: string) => setErrors(current => {
+    if (!(id in current)) return current
+    const next = { ...current }
+    delete next[id]
+    return next
+  }), [])
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const next: FormErrors = {}
+    // Two identical keyframes, alternating, so a second failed submit shakes again.
+    const shake = attempt % 2 === 0 ? "a" : "b"
+    let index = 0
+    for (const element of Array.from(event.currentTarget.elements)) {
+      index += 1
+      if (!(element instanceof HTMLInputElement || element instanceof HTMLSelectElement || element instanceof HTMLTextAreaElement)) continue
+      if (element.disabled || !element.willValidate || element.checkValidity()) continue
+      next[element.id || element.name || "control-" + index] = { message: invalidReason(element), shake }
+    }
+    setAttempt(current => current + 1)
+    setErrors(next)
+    if (Object.keys(next).length === 0) onSubmit(event)
+  }
+  // noValidate stops the browser's own validation (and its system-language bubble); the checks below replace it.
+  return <FormContext.Provider value={{ errors, clear }}><form {...props} noValidate onSubmit={submit}>{children}</form></FormContext.Provider>
+}
+
+function RequiredMark() {
+  return <><b className="rp-req" aria-hidden="true">*</b><i className="rp-req-text">مطلوب</i></>
+}
+
 type FieldProps = ComponentPropsWithoutRef<"input"> & { label: string; hint?: string }
 
-export function PanelField({ label, hint, id, className = "", ...props }: FieldProps) {
+export function PanelField({ label, hint, id, className = "", onChange, ...props }: FieldProps) {
   const generated = useId()
   const fieldId = id ?? generated
+  const { errors, clear } = useContext(FormContext)
+  const error = errors[fieldId]
   return (
     <label className={`rp-field${className ? " " + className : ""}`} htmlFor={fieldId}>
-      <span>{label}</span>
-      <input id={fieldId} className="rp-input" {...props} />
+      <span>{label}{props.required && <RequiredMark />}</span>
+      <input id={fieldId} className="rp-input" aria-invalid={error ? true : undefined} data-shake={error?.shake} onChange={event => { onChange?.(event); if (error) clear(fieldId) }} {...props} />
+      {error && <small className="rp-field-error" role="alert">{error.message}</small>}
       {hint && <small>{hint}</small>}
     </label>
   )
@@ -27,13 +85,16 @@ export function PanelField({ label, hint, id, className = "", ...props }: FieldP
 
 type SelectProps = ComponentPropsWithoutRef<"select"> & { label: string; hint?: string }
 
-export function PanelSelect({ label, hint, id, className = "", children, ...props }: SelectProps) {
+export function PanelSelect({ label, hint, id, className = "", children, onChange, ...props }: SelectProps) {
   const generated = useId()
   const fieldId = id ?? generated
+  const { errors, clear } = useContext(FormContext)
+  const error = errors[fieldId]
   return (
     <label className={`rp-field${className ? " " + className : ""}`} htmlFor={fieldId}>
-      <span>{label}</span>
-      <select id={fieldId} className="rp-select" {...props}>{children}</select>
+      <span>{label}{props.required && <RequiredMark />}</span>
+      <select id={fieldId} className="rp-select" aria-invalid={error ? true : undefined} data-shake={error?.shake} onChange={event => { onChange?.(event); if (error) clear(fieldId) }} {...props}>{children}</select>
+      {error && <small className="rp-field-error" role="alert">{error.message}</small>}
       {hint && <small>{hint}</small>}
     </label>
   )
@@ -41,13 +102,16 @@ export function PanelSelect({ label, hint, id, className = "", children, ...prop
 
 type TextareaProps = ComponentPropsWithoutRef<"textarea"> & { label: string; hint?: string }
 
-export function PanelTextarea({ label, hint, id, className = "", ...props }: TextareaProps) {
+export function PanelTextarea({ label, hint, id, className = "", onChange, ...props }: TextareaProps) {
   const generated = useId()
   const fieldId = id ?? generated
+  const { errors, clear } = useContext(FormContext)
+  const error = errors[fieldId]
   return (
     <label className={`rp-field${className ? " " + className : ""}`} htmlFor={fieldId}>
-      <span>{label}</span>
-      <textarea id={fieldId} className="rp-textarea" {...props} />
+      <span>{label}{props.required && <RequiredMark />}</span>
+      <textarea id={fieldId} className="rp-textarea" aria-invalid={error ? true : undefined} data-shake={error?.shake} onChange={event => { onChange?.(event); if (error) clear(fieldId) }} {...props} />
+      {error && <small className="rp-field-error" role="alert">{error.message}</small>}
       {hint && <small>{hint}</small>}
     </label>
   )

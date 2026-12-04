@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useState, useSyncExternalStore, type CSSProperties, type FormEvent } from "react"
 import Link from "next/link"
 import { CheckCircle2, Download, FolderTree, Image as ImageIcon, Layers, LayoutGrid, List, Lock, Package, Plus, RefreshCw, Search, Trash2, UploadCloud } from "lucide-react"
-import { PanelBadge, PanelButton, PanelDrawer, PanelEmpty, PanelField, PanelNote, PanelSelect, PanelTextarea } from "@/features/panel/ui"
+import { PanelBadge, PanelButton, PanelDrawer, PanelEmpty, PanelField, PanelForm, PanelNote, PanelSelect, PanelTextarea } from "@/features/panel/ui"
 import { usePanel } from "@/features/panel/panel-provider"
 import { formatDate } from "@/lib/format"
 import { fileToDataUrl } from "@/lib/file"
@@ -445,7 +445,7 @@ function CatalogPanel({ kind, newItem, remote, canEdit, requiresPassword }: { ki
                       <div className="rp-table-wrap">
                         <table className="rp-table">
                           <caption className="rp-sr">{kindLabels[kind]}</caption>
-                          <thead><tr>{!remote && <th className="rp-pick"><input type="checkbox" aria-label="تحديد كل عناصر الصفحة" checked={loaded.items.length > 0 && loaded.items.every(item => selected.includes(item.id))} onChange={event => setSelected(event.target.checked ? loaded.items.map(item => item.id) : [])} /></th>}<th>العنصر</th><th>التصنيف</th><th>السعر</th><th>الصور</th><th>الحالة</th><th><span className="rp-sr">الإجراءات</span></th></tr></thead>
+                          <thead><tr>{!remote && <th className="rp-pick"><input type="checkbox" aria-label="تحديد كل عناصر الصفحة" checked={loaded.items.length > 0 && loaded.items.every(item => selected.includes(item.id))} onChange={event => setSelected(event.target.checked ? loaded.items.map(item => item.id) : [])} /></th>}<th>العنصر</th><th>التصنيف</th><th className="rp-num">السعر</th><th className="rp-num">الصور</th><th>الحالة</th><th><span className="rp-sr">الإجراءات</span></th></tr></thead>
                           <tbody>
                             {loaded.items.map(item => {
                               const cover = coverOf(item)
@@ -469,7 +469,7 @@ function CatalogPanel({ kind, newItem, remote, canEdit, requiresPassword }: { ki
                                     </div>
                                   </td>
                                   <td>{category?.name ?? "—"}</td>
-                                  <td><Price item={item} /></td>
+                                  <td className="rp-num"><Price item={item} /></td>
                                   <td className="rp-num">{mediaCount(item)}</td>
                                   <td><PanelBadge tone={statusSetting(settings, item.status).tone}>{statusSetting(settings, item.status).label}</PanelBadge></td>
                                   <td>
@@ -612,7 +612,7 @@ function CatalogEditor({ editor, kind, categories, settings, currency, statusOpt
 }
 
 function PropertyInput({ field, value, onChange }: { field: CatalogField; value: AttributeValue | undefined; onChange: (value: AttributeValue) => void }) {
-  const label = field.label + (field.required ? " *" : "")
+  const label = field.label
   if (field.kind === "boolean") {
     return (
       <PanelSelect label={label} required={field.required} value={value == null ? "" : String(value)} onChange={event => onChange(event.target.value === "" ? null : event.target.value === "true")}>
@@ -673,7 +673,7 @@ function ItemEditor({ formId, kind, item, categories, settings, busy, currency, 
   const statuses = statusOptions.some(option => option.key === status) ? statusOptions : [...statusOptions, statusSetting(settings, status)]
   return (
     <>
-    <form id={formId} className="rp-form-stack" onSubmit={submit} noValidate>
+    <PanelForm id={formId} className="rp-form-stack" onSubmit={submit}>
       <fieldset disabled={busy} className="rp-fieldset">
         <section className="rp-section">
           <h3>التصنيف</h3>
@@ -747,7 +747,7 @@ function ItemEditor({ formId, kind, item, categories, settings, busy, currency, 
           </section>
         )}
       </fieldset>
-    </form>
+    </PanelForm>
     {/* The new-category sheet is portalled next to the item form, so its form is not nested inside the item form. */}
     {!item && portal && createPortal(
         <PanelDrawer

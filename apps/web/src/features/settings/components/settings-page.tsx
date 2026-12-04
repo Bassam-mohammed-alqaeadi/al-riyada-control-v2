@@ -5,7 +5,7 @@
 import { useRef, useState, type FormEvent } from "react"
 import Link from "next/link"
 import { ArrowDown, ArrowUp, Download, MapPin, Monitor, Moon, Plus, RotateCcw, Settings2, Sun, Trash2, Upload } from "lucide-react"
-import { PanelBadge, PanelButton, PanelEmpty, PanelField, PanelNote, PanelSelect, PanelTextarea } from "@/features/panel/ui"
+import { PanelBadge, PanelButton, PanelEmpty, PanelField, PanelForm, PanelNote, PanelSelect, PanelTextarea } from "@/features/panel/ui"
 import { usePanel } from "@/features/panel/panel-provider"
 import { usePreferences, updatePreferences } from "@/lib/preferences/store"
 import type { Preferences } from "@/lib/preferences/definition"
@@ -156,7 +156,7 @@ export function SettingsPage({ tab, pilot }: { tab: SettingsTab; pilot: boolean 
         </section>
       )}
       {tab === "company" && (
-        <form className="rp-card rp-card-pad rp-section" onSubmit={saveCompany} noValidate>
+        <PanelForm className="rp-card rp-card-pad rp-section" onSubmit={saveCompany}>
           <div className="rp-card-head"><div><h2>بيانات الشركة</h2><p>تظهر في لوحة التحكم وفي الموقع الإلكتروني ورسائل واتساب.</p></div></div>
           {companyError && <PanelNote tone="danger" action={<PanelButton size="sm" variant="ghost" onClick={() => setCompanyError(null)}>إخفاء</PanelButton>}>{companyError}</PanelNote>}
           <div className="rp-form-grid">
@@ -172,7 +172,7 @@ export function SettingsPage({ tab, pilot }: { tab: SettingsTab; pilot: boolean 
           </div>
           <PanelTextarea label="شروط البيع والتسليم (اختياري)" value={company.terms} maxLength={2000} disabled={!editable} onChange={event => setCompany({ ...company, terms: event.target.value })} />
           {editable && <div className="rp-page-actions"><PanelButton type="submit">حفظ بيانات الشركة</PanelButton></div>}
-        </form>
+        </PanelForm>
       )}
       {tab === "coverage" && (
         <section className="rp-card rp-card-pad rp-section">

@@ -5,7 +5,7 @@
 import { useState, type FormEvent } from "react"
 import Link from "next/link"
 import { ArrowDown, ArrowUp, ExternalLink, Globe, Plus, Trash2 } from "lucide-react"
-import { PanelBadge, PanelButton, PanelEmpty, PanelField, PanelNote, PanelSelect, PanelTextarea } from "@/features/panel/ui"
+import { PanelBadge, PanelButton, PanelEmpty, PanelField, PanelForm, PanelNote, PanelSelect, PanelTextarea } from "@/features/panel/ui"
 import { usePanel } from "@/features/panel/panel-provider"
 import { usePreviewState } from "@/features/catalog/use-preview"
 import { useAccess } from "@/features/team/store"
@@ -93,7 +93,7 @@ export function WebsitePage({ tab }: { tab: WebsiteTab }) {
       <nav className="rp-tabs" aria-label="أقسام الموقع الإلكتروني">
         {WEBSITE_TABS.map(item => <Link key={item.id} href={"/admin/website?tab=" + item.id} aria-current={tab === item.id ? "page" : undefined}>{item.label}</Link>)}
       </nav>
-      <form className="rp-page" onSubmit={submit} noValidate>
+      <PanelForm className="rp-page" onSubmit={submit}>
         {error && <PanelNote tone="danger" action={<PanelButton size="sm" variant="ghost" onClick={() => setError(null)}>إخفاء</PanelButton>}>{error}</PanelNote>}
 
         {tab === "pages" && (
@@ -271,7 +271,7 @@ export function WebsitePage({ tab }: { tab: WebsiteTab }) {
         )}
 
         {editable && <div className="rp-page-actions"><PanelButton type="submit">حفظ إعدادات الموقع</PanelButton></div>}
-      </form>
+      </PanelForm>
     </>
   )
 }

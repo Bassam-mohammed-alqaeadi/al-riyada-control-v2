@@ -4,7 +4,7 @@
 // Identifiers are generated here; the owner only writes names.
 import { useState, type FormEvent } from "react"
 import { ArrowDown, ArrowUp, FolderPlus, Plus, Trash2 } from "lucide-react"
-import { PanelButton, PanelDrawer, PanelEmpty, PanelField, PanelNote, PanelSelect, PanelTextarea } from "@/features/panel/ui"
+import { PanelButton, PanelDrawer, PanelEmpty, PanelField, PanelForm, PanelNote, PanelSelect, PanelTextarea } from "@/features/panel/ui"
 import { fieldKindLabels, kindLabels, kindSingular, type CatalogField, type CatalogKind } from "@/features/catalog/model"
 import { MAX_OPTIONS, MAX_PROPERTIES, nextPropertyKey, type Category } from "../model"
 import { saveCategory, deleteCategory } from "../actions"
@@ -63,7 +63,7 @@ export function CategoryEditorForm({ formId, kind, category, onSaved }: { formId
     onSaved(result.category, result.saved)
   }
   return (
-    <form id={formId} className="rp-form-stack" onSubmit={submit} noValidate>
+    <PanelForm id={formId} className="rp-form-stack" onSubmit={submit}>
       <section className="rp-section">
         <h3>بيانات التصنيف</h3>
         <PanelField label="اسم التصنيف" value={name} required maxLength={160} data-autofocus placeholder={kind === "product" ? "مثال: مبيدات منزلية" : kind === "service" ? "مثال: مكافحة الصراصير" : "مثال: عقود سنوية"} onChange={event => setName(event.target.value)} />
@@ -102,7 +102,7 @@ export function CategoryEditorForm({ formId, kind, category, onSaved }: { formId
       </section>
       {error && <PanelNote tone="danger" action={<PanelButton size="sm" variant="ghost" onClick={() => setError(null)}>إخفاء</PanelButton>}>{error}</PanelNote>}
       <PanelNote tone="info">الحد الأقصى للقوائم {MAX_OPTIONS} خياراً. تغيير خصائص تصنيف يحتوي على عناصر يحتفظ بالقيم المتوافقة فقط.</PanelNote>
-    </form>
+    </PanelForm>
   )
 }
 

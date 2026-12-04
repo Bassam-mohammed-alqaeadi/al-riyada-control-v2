@@ -3,7 +3,7 @@
 // Team: the owner plus staff, and what each staff member may do in each section.
 import { useState, type FormEvent } from "react"
 import { Eye, Plus, ShieldCheck, Trash2, UserCog, UserPlus } from "lucide-react"
-import { PanelBadge, PanelButton, PanelDrawer, PanelEmpty, PanelField, PanelNote } from "@/features/panel/ui"
+import { PanelBadge, PanelButton, PanelDrawer, PanelEmpty, PanelField, PanelForm, PanelNote } from "@/features/panel/ui"
 import { usePanel } from "@/features/panel/panel-provider"
 import { recordActivity } from "@/features/activity/store"
 import { useAccess, useTeam, mutateTeam } from "../store"
@@ -148,7 +148,7 @@ function MemberForm({ member, onSave }: { member?: TeamMember; onSave: (input: O
     onSave({ name: name.trim(), title: title.trim(), phone: phone.trim(), email: email.trim(), active, access })
   }
   return (
-    <form id="member-form" className="rp-form-stack" onSubmit={submit} noValidate>
+    <PanelForm id="member-form" className="rp-form-stack" onSubmit={submit}>
       <section className="rp-section">
         <h3>بيانات العضو</h3>
         <div className="rp-form-grid">
@@ -173,6 +173,6 @@ function MemberForm({ member, onSave }: { member?: TeamMember; onSave: (input: O
           ))}
         </div>
       </section>
-    </form>
+    </PanelForm>
   )
 }

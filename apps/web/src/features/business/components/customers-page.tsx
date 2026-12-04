@@ -3,7 +3,7 @@
 // Customers: individuals, companies and government bodies, with their contact details and their requests and quotes.
 import { useState, type CSSProperties, type FormEvent } from "react"
 import { Building2, Download, Landmark, Plus, Search, Trash2, User } from "lucide-react"
-import { PanelBadge, PanelButton, PanelDrawer, PanelEmpty, PanelField, PanelNote, PanelSelect, PanelTextarea } from "@/features/panel/ui"
+import { PanelBadge, PanelButton, PanelDrawer, PanelEmpty, PanelField, PanelForm, PanelNote, PanelSelect, PanelTextarea } from "@/features/panel/ui"
 import { usePanel } from "@/features/panel/panel-provider"
 import { useAccess } from "@/features/team/store"
 import { NoAccess } from "./sales-page"
@@ -105,7 +105,7 @@ export function CustomersPage() {
             <div className="rp-table-wrap rp-only-wide">
               <table className="rp-table">
                 <caption className="rp-sr">العملاء</caption>
-                <thead><tr><th>العميل</th><th>النوع</th><th>المنطقة</th><th>الطلبات</th><th>عروض الأسعار</th><th><span className="rp-sr">الإجراءات</span></th></tr></thead>
+                <thead><tr><th>العميل</th><th>النوع</th><th>المنطقة</th><th className="rp-num">الطلبات</th><th className="rp-num">عروض الأسعار</th><th><span className="rp-sr">الإجراءات</span></th></tr></thead>
                 <tbody>
                   {customers.map(customer => (
                     <tr key={customer.id}>
@@ -222,7 +222,7 @@ function CustomerForm({ customer, onSave }: { customer?: Customer; onSave: (inpu
     onSave({ name: name.trim(), kind, phone: phone.trim(), area: area.trim(), notes: notes.trim() })
   }
   return (
-    <form id="customer-form" className="rp-form-stack" onSubmit={submit} noValidate>
+    <PanelForm id="customer-form" className="rp-form-stack" onSubmit={submit}>
       <section className="rp-section">
         <h3>بيانات العميل</h3>
         <PanelField label="الاسم" value={name} required maxLength={160} onChange={event => setName(event.target.value)} />
@@ -235,6 +235,6 @@ function CustomerForm({ customer, onSave }: { customer?: Customer; onSave: (inpu
         <PanelField label="المنطقة" value={area} maxLength={120} onChange={event => setArea(event.target.value)} />
         <PanelTextarea label="ملاحظات (اختياري)" value={notes} maxLength={1000} onChange={event => setNotes(event.target.value)} />
       </section>
-    </form>
+    </PanelForm>
   )
 }
