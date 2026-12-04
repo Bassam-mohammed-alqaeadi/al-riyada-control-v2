@@ -17,6 +17,7 @@
 | `ab8dab1` | Landing page route (`apps/web/src/app/landing/`) |
 | `da7de2b` | Motion added to the landing page (CSS) + motion doc updated |
 | *(this push)* | Animation spec + static preview + this report |
+| *(this push)* | Animated insects (butterfly, bee, ant) + spec/report updates |
 
 ## Files to read (in this order)
 
@@ -48,6 +49,8 @@
 
 Header (text brand + nav + CTA) → Hero → Problem → Why Al-Riyada (4 value cards) → Catalog (3 cards: services / products incl. Zarafan / quotes) → How it works (3 numbered steps) → Quote form (name, phone, request-type radios, details, submit «أرسل طلبي») → FAQ (5 items, native `<details>`) → Final CTA → Footer (about, links, contact placeholders, © 2026).
 
+Decorative animated insects: a butterfly and a bee drift across the hero, an ant walks the footer edge — pure CSS + inline SVG in `page.tsx` / `landing.css`, hidden under `prefers-reduced-motion`. See `animation-spec.md` §10.
+
 ## Motion — what is implemented
 
 | Motion | Where | Trigger | Duration |
@@ -58,6 +61,7 @@ Header (text brand + nav + CTA) → Hero → Problem → Why Al-Riyada (4 value 
 | FAQ panel reveal | FAQ answers | Opening an item | 200 ms |
 | Field error shake | Quote form fields | Invalid field after user interaction (`:user-invalid`) | 300 ms |
 | Button & link transitions | Buttons, nav/footer links | Hover/focus | 150 ms |
+| Animated insects (butterfly, bee, ant) | Hero + footer | Continuous loops | 16–48 s paths, 140–320 ms wing motion |
 
 Rules: transform/opacity only, 150–300 ms, all stopped under `prefers-reduced-motion`. Verified in headless Chrome 158: 8 sections, 1 h1, all form fields, 5 FAQ items, toggle works, zero console errors, zero external references; hover lift verified by computed style (`matrix(1, 0, 0, 1, 0, -2)` + shadow).
 

@@ -56,6 +56,42 @@ export default function LandingPage() {
       <main id="main">
         {/* البطل — Hero */}
         <section className="hero" id="top" aria-labelledby="hero-title">
+          {/* حشرات زخرفية تتحرك — للزينة فقط، بلا أي وظيفة */}
+          <div className="insects" aria-hidden="true">
+            <svg className="insect insect-butterfly" viewBox="0 0 48 36">
+              <g className="wing wing-left">
+                <ellipse cx="14" cy="12" rx="12" ry="10" fill="#7a541a" />
+                <ellipse cx="15" cy="26" rx="8" ry="7" fill="#7a541a" opacity="0.55" />
+                <circle cx="12" cy="10" r="2" fill="#ffffff" opacity="0.8" />
+              </g>
+              <g className="wing wing-right">
+                <ellipse cx="34" cy="12" rx="12" ry="10" fill="#7a541a" />
+                <ellipse cx="33" cy="26" rx="8" ry="7" fill="#7a541a" opacity="0.55" />
+                <circle cx="36" cy="10" r="2" fill="#ffffff" opacity="0.8" />
+              </g>
+              <ellipse cx="24" cy="18" rx="2.5" ry="9" fill="#17203e" />
+              <path d="M24 9 Q20 2 16 2 M24 9 Q28 2 32 2" stroke="#17203e" strokeWidth="1.2" fill="none" />
+            </svg>
+            <svg className="insect insect-bee" viewBox="0 0 44 30">
+              <defs>
+                <clipPath id="beeClip">
+                  <ellipse cx="22" cy="18" rx="13" ry="9" />
+                </clipPath>
+              </defs>
+              <g className="bee-wings">
+                <ellipse cx="20" cy="7" rx="8" ry="4.5" fill="#ffffff" opacity="0.75" />
+                <ellipse cx="28" cy="6" rx="7" ry="4" fill="#ffffff" opacity="0.6" />
+              </g>
+              <ellipse cx="22" cy="18" rx="13" ry="9" fill="#7a541a" />
+              <g clipPath="url(#beeClip)">
+                <rect x="19" y="8" width="3.5" height="20" fill="#17203e" />
+                <rect x="27" y="8" width="3.5" height="20" fill="#17203e" />
+              </g>
+              <circle cx="10" cy="18" r="4.5" fill="#17203e" />
+              <circle cx="8.5" cy="16.5" r="1.2" fill="#ffffff" />
+              <path d="M35 18 L39 16.5 L39 19.5 Z" fill="#17203e" />
+            </svg>
+          </div>
           <div className="landing-shell">
             <h1 id="hero-title" className="hero-title">
               اعرض خدماتك ومنتجاتك، واستقبل طلبات عملائك من مكان واحد
@@ -370,6 +406,15 @@ export default function LandingPage() {
             © 2026 الريادة كنترول. جميع الحقوق محفوظة.
           </p>
         </div>
+        {/* نملة تمشي على حافة التذييل — للزينة فقط */}
+        <svg className="insect insect-ant" viewBox="0 0 56 22" aria-hidden="true">
+          <path d="M15 7 Q12 2 8 2 M18 6 Q18 1 15 0" stroke="#17203e" strokeWidth="1.2" fill="none" />
+          <ellipse cx="44" cy="13" rx="10" ry="7" fill="#17203e" />
+          <circle cx="29" cy="12" r="5" fill="#17203e" />
+          <circle cx="18" cy="11" r="5.5" fill="#17203e" />
+          <circle cx="16" cy="9.5" r="1.2" fill="#ffffff" />
+          <path d="M26 15 L22 21 M30 16 L30 22 M34 15 L38 21" stroke="#17203e" strokeWidth="1.5" fill="none" />
+        </svg>
       </footer>
     </div>
   );

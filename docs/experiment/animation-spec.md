@@ -80,6 +80,71 @@
 - **المدة:** 150 مللي ثانية.
 - **الهدف:** لا ظهور مفاجئ للوحة فوق الصفحة.
 
+## ١٠. حشرات متحركة للزينة (مطبّقة)
+
+- **أين:** فراشة ونحلة تعبران قسم البطل، ونملة تمشي على حافة التذييل.
+- **كيف:** رسم SVG مضمّن في الصفحة نفسها + حركات CSS فقط — بلا صور خارجية وبلا جافاسكربت وبلا مكتبات.
+- **الفراشة:** تعبر البطل في 30 ثانية مع تمايل (3 ثوانٍ)، وجناحاها يرفرفان كل 320ms.
+- **النحلة:** تحوم حول أعلى البطل ذهاباً وإياباً في 16 ثانية مع تمايل سريع (1.2 ثانية)، وجناحاها يرفرفان كل 140ms.
+- **النملة:** تمشي على حافة التذييل في 48 ثانية مع اهتزاز خفيف (0.6 ثانية).
+- **الضوابط:** صغيرة (34–46 بكسل)، خلف النص، لا تستجيب للفأرة (`pointer-events: none`)، وتختفي تماماً لمن فعّل «تقليل الحركة».
+- **ألوانها:** من رموز التصميم نفسها (الذهبي `#7a541a` والكحلي `#17203e`) حتى لا تخرج عن هوية الموقع.
+
+### الكود الإضافي للحشرات (يُضاف إلى `landing.css`)
+
+```css
+/* الحشرات: فراشة ونحلة في البطل، ونملة في التذييل */
+.landing-shell { position: relative; z-index: 1; }
+.landing .hero { position: relative; overflow: hidden; }
+.landing-footer { position: relative; overflow: hidden; }
+.landing .insects { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+.landing .insect { position: absolute; pointer-events: none; }
+
+.landing .insect-butterfly {
+  width: 36px; height: 27px; top: 55%; left: -48px;
+  animation: butterfly-fly 30s linear infinite,
+    butterfly-bob 3s ease-in-out infinite alternate;
+}
+@keyframes butterfly-fly { from { left: -48px; } to { left: 105%; } }
+@keyframes butterfly-bob {
+  from { transform: translateY(-6px) rotate(-4deg); }
+  to { transform: translateY(8px) rotate(5deg); }
+}
+.landing .wing {
+  transform-box: fill-box;
+  animation: wing-flap 320ms ease-in-out infinite alternate;
+}
+.landing .wing-left { transform-origin: right center; }
+.landing .wing-right { transform-origin: left center; }
+@keyframes wing-flap { from { transform: scaleX(1); } to { transform: scaleX(0.35); } }
+
+.landing .insect-bee {
+  width: 34px; height: 23px; top: 14%; left: 62%;
+  animation: bee-hover 16s ease-in-out infinite alternate,
+    bee-bob 1.2s ease-in-out infinite alternate;
+}
+@keyframes bee-hover { from { left: 58%; top: 12%; } to { left: 86%; top: 22%; } }
+@keyframes bee-bob { from { transform: translateY(-3px); } to { transform: translateY(3px); } }
+.landing .bee-wings {
+  transform-box: fill-box; transform-origin: bottom center;
+  animation: bee-flutter 140ms ease-in-out infinite alternate;
+}
+@keyframes bee-flutter { from { transform: scaleY(1); } to { transform: scaleY(0.45); } }
+
+.landing .insect-ant {
+  width: 46px; height: 18px; bottom: 6px; left: -60px;
+  animation: ant-walk 48s linear infinite,
+    ant-bob 0.6s ease-in-out infinite alternate;
+}
+@keyframes ant-walk { from { left: -60px; } to { left: 105%; } }
+@keyframes ant-bob { from { transform: translateY(0); } to { transform: translateY(-1px); } }
+
+/* تقليل الحركة: تُخفى الحشرات تماماً */
+@media (prefers-reduced-motion: reduce) {
+  .landing .insects, .landing .insect-ant { display: none; }
+}
+```
+
 ---
 
 ## الكود الجاهز (يُنسخ كما هو في `landing.css`)
