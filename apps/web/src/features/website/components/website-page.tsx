@@ -28,8 +28,11 @@ export function WebsitePage({ tab }: { tab: WebsiteTab }) {
   const access = useAccess("website")
   const settings = useSettings()
   const catalog = usePreviewState()
+  const [base, setBase] = useState(settings.website)
   const [draft, setDraft] = useState<Website>(settings.website)
   const [error, setError] = useState<string | null>(null)
+  // Settings replaced from outside the form (demo data, backup restore, clearing) replace the form's content too.
+  if (base !== settings.website) { setBase(settings.website); setDraft(settings.website) }
   if (access === "none") return <PanelEmpty icon={<Globe size={30} />} title="لا تملك صلاحية الوصول إلى «الموقع الإلكتروني»" description="تواصل مع مالك اللوحة لمنحك صلاحية العرض." />
   const editable = access === "edit"
   const company = settings.company

@@ -71,3 +71,5 @@ The cases are written for the report's own platform and hosting. They were run h
 ## Next
 
 The owner's acceptance of the look and the motion in the preview. Nothing here changes the server contract or the hosting decision.
+
+Since this milestone the preview opens with labelled demo content in every part, so the look can be judged with data in it; see [M12](M12-DEMO-CONTENT.md).

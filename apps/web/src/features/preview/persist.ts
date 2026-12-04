@@ -59,34 +59,44 @@ function schedule(key: string, value: unknown) {
 }
 
 let started = false
+// True while the stored copy is put into the store; that is not a new entry, so it is not stored again.
+let applying = false
 
 async function start() {
   // A screen that waits for the stored data is released after four seconds even if the browser never answers.
   setTimeout(setReady, 4000)
-  const [catalog, business] = await Promise.all([readLocal<unknown>(CATALOG_KEY), readLocal<unknown>(BUSINESS_KEY)])
-  // An empty tab takes what was stored; a tab that already has data keeps it and overwrites the store.
-  if (catalog !== null && previewIsEmpty()) {
-    const clean = sanitizePreviewState(catalog)
-    if (clean) replacePreview(clean)
-  }
-  if (business !== null && businessIsEmpty(businessSnapshot())) {
-    const clean = sanitizeBusinessState(business)
-    if (clean) replaceBusiness(clean)
-  }
+  // Changes are watched from the first moment, so what is entered before the stored copy was read is stored too.
   let lastCatalog = previewSnapshot()
   let lastBusiness = businessSnapshot()
   subscribePreview(() => {
     const next = previewSnapshot()
-    if (next === lastCatalog) return
+    if (applying || next === lastCatalog) return
     lastCatalog = next
     schedule(CATALOG_KEY, next)
   })
   subscribeBusiness(() => {
     const next = businessSnapshot()
-    if (next === lastBusiness) return
+    if (applying || next === lastBusiness) return
     lastBusiness = next
     schedule(BUSINESS_KEY, next)
   })
+  const [catalog, business] = await Promise.all([readLocal<unknown>(CATALOG_KEY), readLocal<unknown>(BUSINESS_KEY)])
+  // An empty tab takes what was stored; a tab that already has data keeps it and overwrites the store.
+  applying = true
+  try {
+    if (catalog !== null && previewIsEmpty()) {
+      const clean = sanitizePreviewState(catalog)
+      if (clean) replacePreview(clean)
+    }
+    if (business !== null && businessIsEmpty(businessSnapshot())) {
+      const clean = sanitizeBusinessState(business)
+      if (clean) replaceBusiness(clean)
+    }
+  } finally {
+    applying = false
+    lastCatalog = previewSnapshot()
+    lastBusiness = businessSnapshot()
+  }
   // A browser that refuses storage (private mode, blocked storage) is reported before anything is entered.
   const available = await writeLocal(PROBE_KEY, Date.now())
   if (available) await removeLocal(PROBE_KEY)

@@ -317,6 +317,69 @@ test("website lists keep complete entries, honour stored empties and reject malf
 const site=await load("../src/features/site/model.ts")
 const {sitePages,pageVisible,activePage,publishedItems,categoryViews,findCategoryView,itemViews,findItem,priceLabel,formatAmount,propertyRows,excerpt,iconFor,telHref,mailHref,mapHref,buildSiteRequest,requestText,stepIssue,stepIssues,kindCount,areaCount,normalizeSearch,matchesQuery}=site
 const siteItem=(id,type_id,status,extra={})=>({id,type_id,code:"X-1",name:"عنصر",name_en:null,category:null,description:null,description_en:null,price_mode:"quote",amount:null,currency_code:"YER",status,published_at:null,published_by:null,attributes:{},revision:1,media_count:0,...extra})
+const demo=await load("../src/features/demo/content.ts")
+const {DEMO_WORD,DEMO_TEAM_PREFIX,DEMO_ACTIVITY_PREFIX,applyDemoSettings,stripDemoSettings,demoActivity,demoTeam,isDemoMember,isDemoActivity,settingsArePristine}=demo
+test("demo content is labelled, fills only what is empty and is removed only when unchanged",()=>{
+ const base=defaultSettings()
+ assert.equal(settingsArePristine(base),true)
+ const filled=applyDemoSettings(base)
+ assert.equal(settingsArePristine(filled),false)
+ assert.equal(validateCompany(filled.company),null)
+ assert.equal(validateWebsite(filled.website),null)
+ assert.deepEqual(normalizeSettings(filled),filled)
+ for(const key of ["phone","whatsapp","email","address","name","tagline","currency"])assert.equal(filled.company[key],base.company[key])
+ for(const value of [filled.website.heroTitle,filled.website.announcement,filled.website.about,filled.website.safety,filled.website.guarantee,filled.website.seoTitle,filled.website.seoDescription,filled.company.hours,filled.company.taxNote,filled.company.terms,...filled.coverage,...filled.website.why.flatMap(entry=>[entry.title,entry.description]),...filled.website.stats.flatMap(entry=>[entry.value,entry.label]),...filled.website.reviews.flatMap(entry=>[entry.name,entry.text])])assert.ok(value.includes(DEMO_WORD),value)
+ for(const url of Object.values(filled.website.social))assert.match(url,/^https:\/\/example\.com\/demo-/)
+ assert.deepEqual(stripDemoSettings(filled),base)
+ // What the owner entered is neither overwritten nor removed.
+ const own={...base,company:{...base.company,hours:"السبت إلى الخميس"},coverage:["منطقة المالك"],website:{...base.website,safety:"نص المالك",why:[{id:"own-1",title:"سبب المالك",description:"وصف المالك"}]}}
+ const ownFilled=applyDemoSettings(own)
+ assert.equal(ownFilled.company.hours,"السبت إلى الخميس")
+ assert.deepEqual(ownFilled.coverage,["منطقة المالك"])
+ assert.equal(ownFilled.website.safety,"نص المالك")
+ assert.equal(ownFilled.website.why.length,1)
+ assert.deepEqual(stripDemoSettings(ownFilled).website.why,own.website.why)
+ // A demo text the owner edited stays when the demo is cleared.
+ const edited=applyDemoSettings(base)
+ edited.website.guarantee="نص الضمان كما عدّله المالك"
+ edited.website.stats[0].value="3,000+"
+ assert.equal(stripDemoSettings(edited).website.guarantee,"نص الضمان كما عدّله المالك")
+ assert.equal(stripDemoSettings(edited).website.stats.length,1)
+ assert.equal(stripDemoSettings(edited).website.stats[0].value,"3,000+")
+})
+test("demo team and activity are labelled and well formed",()=>{
+ for(const member of demoTeam){assert.ok(member.id.startsWith(DEMO_TEAM_PREFIX));assert.ok(member.name.includes(DEMO_WORD));assert.equal(isDemoMember(member),true);assert.equal(validateMember(member,demoTeam.filter(entry=>entry.id!==member.id)),null)}
+ assert.equal(isDemoMember({...demoTeam[0],name:"اسم آخر"}),false)
+ assert.equal(normalizeTeam({version:1,members:demoTeam,viewer:null}).members.length,demoTeam.length)
+ const now=new Date("2026-12-04T12:00:00.000Z")
+ const entries=demoActivity(now)
+ assert.equal(entries.length,12)
+ for(const entry of entries){assert.ok(entry.id.startsWith(DEMO_ACTIVITY_PREFIX));assert.equal(isDemoActivity(entry),true);assert.ok(entry.summary.includes(DEMO_WORD))}
+ assert.deepEqual(entries.map(entry=>entry.at),[...entries.map(entry=>entry.at)].sort().reverse())
+ assert.equal(normalizeActivity({version:1,entries}).entries.length,12)
+ assert.equal(groupByDay(entries,now).length,3)
+ assert.equal(isDemoActivity({id:"x",at:now.toISOString(),actor:"مالك اللوحة",section:"data",action:"a",summary:""}),false)
+})
+test("the demo fills every part of the preview",()=>{
+ const state=buildDemoState()
+ assert.equal(state.product.items.length,4)
+ assert.equal(state.service.items.length,10)
+ assert.equal(state.bundle.items.length,5)
+ for(const kind of ["product","service","bundle"])for(const item of state[kind].items)assert.ok(state[kind].media[item.id].length>=1,item.name)
+ const business=buildBusinessDemo()
+ assert.equal(business.customers.length,8)
+ assert.equal(business.requests.length,10)
+ assert.equal(business.quotes.length,6)
+ for(const status of ["new","reviewing","quoted","done","cancelled"])assert.ok(business.requests.some(request=>request.status===status),status)
+ for(const status of ["draft","sent","approved","rejected"])assert.ok(business.quotes.some(quote=>quote.status===status),status)
+ const filled=applyDemoSettings(defaultSettings())
+ assert.equal(filled.website.why.length,4)
+ assert.equal(filled.website.stats.length,4)
+ assert.equal(filled.website.reviews.length,3)
+ assert.equal(filled.coverage.length,3)
+ assert.equal(demoTeam.length,4)
+})
+
 const siteSettings={...defaultSettings(),categories:{
  product:[{id:"p1",key:"product_cat_1",name:"مبيدات منزلية",description:"",demo:false,fields:[{key:"p_1",label:"الشكل",kind:"select",required:true,options:[{value:"option_1",label:"بخاخ"}]},{key:"p_2",label:"مناسب للمنزل",kind:"boolean",required:false}]}],
  service:[{id:"s1",key:"service_cat_1",name:"مكافحة الصراصير",description:"",demo:false,fields:[]},{id:"s2",key:"service_cat_2",name:"صيانة الفلاتر",description:"",demo:false,fields:[]}],

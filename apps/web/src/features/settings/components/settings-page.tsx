@@ -48,9 +48,12 @@ export function SettingsPage({ tab, pilot }: { tab: SettingsTab; pilot: boolean 
   const preview = usePreviewState()
   const preferences = usePreferences()
   const [kind, setKind] = useState<CatalogKind>("product")
+  const [base, setBase] = useState(settings)
   const [company, setCompany] = useState<Company>(settings.company)
   const [companyError, setCompanyError] = useState<string | null>(null)
   const [statuses, setStatuses] = useState<StatusSetting[]>(settings.statuses)
+  // Settings replaced from outside the form (demo data, backup restore, clearing) replace the form's content too.
+  if (base !== settings) { setBase(settings); setCompany(settings.company); setStatuses(settings.statuses) }
   const [statusError, setStatusError] = useState<string | null>(null)
   const [area, setArea] = useState("")
   const [areaError, setAreaError] = useState<string | null>(null)

@@ -439,6 +439,14 @@
 .rp[data-density="comfortable"] .rp-btn-sm, .rp[data-density="comfortable"] .rp-btn-icon.rp-btn-sm { min-height: 40px; }
 .rp[data-density="comfortable"] .rp-textarea { min-height: 132px; }
 
+/* ---------- banners ---------- */
+.rp-banner { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; width: calc(100% - 64px); max-width: 1416px; margin: 16px auto 0; padding: 12px 16px; border: 1px solid var(--rp-border); border-radius: 14px; background: var(--rp-surface); color: var(--rp-ink-2); font-size: 13.5px; font-weight: 600; }
+.rp-banner svg { flex: none; color: var(--rp-gold); }
+.rp-banner b { color: var(--rp-ink); }
+.rp-banner[data-tone="gold"] { border-color: color-mix(in srgb, var(--rp-gold) 38%, transparent); background: var(--rp-gold-soft); }
+.rp-banner[data-tone="alert"] { border-color: color-mix(in srgb, var(--rp-danger) 38%, transparent); background: var(--rp-danger-soft); color: var(--rp-danger); }
+.rp-banner[data-tone="alert"] svg { color: var(--rp-danger); }
+
 /* ---------- toasts ---------- */
 .rp-toasts { position: fixed; inset-block-start: calc(var(--rp-topbar-h) + 12px); inset-inline: 0; margin-inline: auto; z-index: 90; display: grid; gap: 10px; width: min(380px, calc(100vw - 32px)); pointer-events: none; }
 .rp-toast { pointer-events: auto; display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; border-radius: 16px; background: var(--rp-surface); border: 1px solid var(--rp-border); box-shadow: var(--rp-shadow-lg); font-size: 13.5px; font-weight: 700; animation: rp-rise .3s var(--rp-ease) both; }
@@ -625,7 +633,7 @@ html:has(dialog.rp-drawer[open], dialog.rp-palette[open]) { overflow: hidden; }
   .rp-recent .rp-recent-side .rp-price { min-width: 0; }
   .rp-tabs { width: 100%; }
   .rp-tabs a { flex: 1; justify-content: center; padding-inline: 10px; }
-  .rp-banner { padding-inline: 14px; }
+  .rp-banner { width: calc(100% - 28px); padding-inline: 14px; }
   .rp-line-row, .rp-line-row--quote { grid-template-columns: minmax(0, 1fr); }
   .rp-line-row .rp-btn-icon { justify-self: start; }
   .rp-matrix-row .rp-seg { width: 100%; }
