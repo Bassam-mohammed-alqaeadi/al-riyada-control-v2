@@ -1,0 +1,13 @@
+* { box-sizing: border-box; }
+:root { color-scheme: light; font-family: system-ui, Arial, sans-serif; background: #f6f7fa; color: #17203e; }
+body { margin: 0; }
+.shell { max-width: 720px; margin: 0 auto; padding: clamp(28px, 7vw, 80px) 24px; }
+.eyebrow { color: #7a541a; font-size: 0.875rem; font-weight: 700; }
+h1 { font-size: clamp(2rem, 6vw, 3.5rem); margin: 12px 0; }
+.intro { line-height: 1.8; color: #4b5568; }
+.panel { margin-top: 32px; border: 1px solid #dce1eb; border-radius: 14px; padding: 24px; background: white; }
+.panel h2 { font-size: 1.15rem; margin-top: 0; }
+.panel p { line-height: 1.7; }
+.status { display: flex; gap: 10px; align-items: center; font-weight: 700; }
+.status span { width: 10px; height: 10px; border-radius: 50%; background: #a34c22; }
+.status[data-connected="true"] span { background: #16734c; }
