@@ -2,13 +2,15 @@
 
 // Customers: individuals, companies and government bodies, with their contact details and their requests and quotes.
 import { useState, type CSSProperties, type FormEvent } from "react"
-import { Building2, Landmark, Plus, Search, Trash2, User } from "lucide-react"
+import { Building2, Download, Landmark, Plus, Search, Trash2, User } from "lucide-react"
 import { PanelBadge, PanelButton, PanelDrawer, PanelEmpty, PanelField, PanelNote, PanelSelect, PanelTextarea } from "@/features/panel/ui"
 import { usePanel } from "@/features/panel/panel-provider"
 import { useAccess } from "@/features/team/store"
 import { NoAccess } from "./sales-page"
 import { clearPreviewDemo, loadPreviewDemo } from "@/features/catalog/demo"
 import { recordActivity } from "@/features/activity/store"
+import { datedName, downloadCsv } from "@/lib/download"
+import { formatDate } from "@/lib/format"
 import { useBusiness } from "../use-business"
 import { updateBusiness } from "../preview-store"
 import { businessIsEmpty, customerKindLabels, quoteStatusLabels, requestStatusLabels, validateCustomer, type Customer, type CustomerKind } from "../model"
@@ -54,6 +56,14 @@ export function CustomersPage() {
     recordActivity("customers", "حذف عميل", "«" + customer.name + "»")
     toast("info", "تم حذف العميل «" + customer.name + "». بقيت طلباته وعروضه بدون ربط بعميل.")
   }
+  function exportCsv() {
+    downloadCsv(datedName("customers", "csv"), ["الاسم", "النوع", "الهاتف", "المنطقة", "الطلبات", "عروض الأسعار", "تاريخ الإضافة", "ملاحظات"], customers.map(customer => [
+      customer.name, customerKindLabels[customer.kind], customer.phone, customer.area, requestsOf(customer).length, quotesOf(customer).length,
+      Number.isNaN(Date.parse(customer.created_at)) ? "" : formatDate(customer.created_at, { dateStyle: "medium" }), customer.notes,
+    ]))
+    recordActivity("customers", "تصدير CSV", "العملاء — " + customers.length + " سجل")
+    toast("success", "تم تجهيز ملف CSV لعدد " + customers.length + " عميل.")
+  }
   const live = editor && "customer" in editor && editor.customer ? business.customers.find(customer => customer.id === editor.customer!.id) ?? editor.customer : undefined
 
   return (
@@ -64,11 +74,11 @@ export function CustomersPage() {
       </div>
       <PanelNote
         tone="gold"
-        title="معاينة تفاعلية مؤقتة"
+        title="معاينة تفاعلية"
         action={businessIsEmpty(business)
           ? <PanelButton size="sm" variant="soft" onClick={loadPreviewDemo}>تحميل بيانات تجريبية</PanelButton>
           : <PanelButton size="sm" variant="ghost" onClick={clearPreviewDemo}><Trash2 size={15} />مسح بيانات المعاينة</PanelButton>}
-      >بيانات هذا القسم مؤقتة داخل المتصفح ولا تُرسل إلى الخادم.</PanelNote>
+      >بيانات هذا القسم محفوظة في هذا المتصفح ولا تُرسل إلى أي خادم.</PanelNote>
       <div className="rp-minis">
         <div className="rp-card rp-mini"><span><User size={20} /></span><div><small>إجمالي العملاء</small><strong className="rp-num">{business.customers.length}</strong></div></div>
         <div className="rp-card rp-mini" style={{ "--rp-mini-soft": "var(--rp-info-soft)", "--rp-mini-ink": "var(--rp-info)" } as CSSProperties}><span><User size={20} /></span><div><small>أفراد</small><strong className="rp-num">{countOf("individual")}</strong></div></div>
@@ -86,6 +96,7 @@ export function CustomersPage() {
             {kinds.map(key => <option key={key} value={key}>{customerKindLabels[key]}</option>)}
           </select>
           {(search || kind) && <PanelButton variant="ghost" onClick={() => { setSearch(""); setKind("") }}>مسح</PanelButton>}
+          {customers.length > 0 && <PanelButton variant="ghost" onClick={exportCsv}><Download size={16} />تصدير CSV</PanelButton>}
         </div>
         {customers.length === 0
           ? <PanelEmpty icon={<User size={30} />} title={business.customers.length ? "لا يوجد عملاء مطابقون" : "لا يوجد عملاء بعد"} description={business.customers.length ? "جرّب تعديل البحث أو التصفية." : "أضف أول عميل لتربط به الطلبات وعروض الأسعار."} action={editable && !business.customers.length ? <PanelButton onClick={() => open({ kind: "form" })}><Plus size={16} />عميل جديد</PanelButton> : undefined} />

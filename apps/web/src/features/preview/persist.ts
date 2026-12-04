@@ -33,6 +33,19 @@ export function usePreviewSaveState(): SaveState {
   return useSyncExternalStore(subscribeSave, () => saveState, () => "loading" as SaveState)
 }
 
+let ready = false
+
+function setReady() {
+  if (ready) return
+  ready = true
+  for (const listener of listeners) listener()
+}
+
+/** True once what was stored in this browser has been loaded, so a screen can start from it. */
+export function usePreviewReady(): boolean {
+  return useSyncExternalStore(subscribeSave, () => ready, () => false)
+}
+
 const timers = new Map<string, ReturnType<typeof setTimeout>>()
 
 function schedule(key: string, value: unknown) {
@@ -48,6 +61,8 @@ function schedule(key: string, value: unknown) {
 let started = false
 
 async function start() {
+  // A screen that waits for the stored data is released after four seconds even if the browser never answers.
+  setTimeout(setReady, 4000)
   const [catalog, business] = await Promise.all([readLocal<unknown>(CATALOG_KEY), readLocal<unknown>(BUSINESS_KEY)])
   // An empty tab takes what was stored; a tab that already has data keeps it and overwrites the store.
   if (catalog !== null && previewIsEmpty()) {
@@ -76,6 +91,7 @@ async function start() {
   const available = await writeLocal(PROBE_KEY, Date.now())
   if (available) await removeLocal(PROBE_KEY)
   setSaveState(available ? "saved" : "failed")
+  setReady()
 }
 
 /** Loads what was stored in this browser once and stores every later change. Mounted once per page. */

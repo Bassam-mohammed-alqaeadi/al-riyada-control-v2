@@ -6,13 +6,13 @@ export const TEAM_VERSION = 1
 export const TEAM_KEY = "riyada-panel-team-v1"
 
 export type AccessLevel = "none" | "view" | "edit"
-export type PermissionSection = "sales" | "customers" | "catalog" | "website" | "team" | "settings"
+export type PermissionSection = "sales" | "customers" | "catalog" | "website" | "team" | "operations" | "settings"
 export type TeamMember = { id: string; name: string; title: string; phone: string; email: string; active: boolean; access: Record<PermissionSection, AccessLevel> }
 export type TeamState = { version: typeof TEAM_VERSION; members: TeamMember[]; viewer: string | null }
 
-export const PERMISSION_SECTIONS: PermissionSection[] = ["sales", "customers", "catalog", "website", "team", "settings"]
+export const PERMISSION_SECTIONS: PermissionSection[] = ["sales", "customers", "catalog", "website", "team", "operations", "settings"]
 export const ACCESS_LEVELS: AccessLevel[] = ["none", "view", "edit"]
-export const permissionLabels: Record<PermissionSection, string> = { sales: "المبيعات", customers: "العملاء", catalog: "الكتالوج", website: "الموقع الإلكتروني", team: "الفريق", settings: "الإعدادات" }
+export const permissionLabels: Record<PermissionSection, string> = { sales: "المبيعات", customers: "العملاء", catalog: "الكتالوج", website: "الموقع الإلكتروني", team: "الفريق", operations: "العمليات", settings: "الإعدادات" }
 export const accessLabels: Record<AccessLevel, string> = { none: "بدون صلاحية", view: "عرض فقط", edit: "عرض وتعديل" }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value)

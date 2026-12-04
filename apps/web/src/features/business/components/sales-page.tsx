@@ -4,10 +4,13 @@
 // the backend connection for this section comes after the owner approves the structure.
 import { useState, type CSSProperties, type FormEvent } from "react"
 import Link from "next/link"
-import { ClipboardList, FileText, MessageCircle, Plus, Search, Trash2 } from "lucide-react"
+import { ClipboardList, Download, FileText, MessageCircle, Plus, Printer, Search, Trash2 } from "lucide-react"
 import { PanelBadge, PanelButton, PanelDrawer, PanelEmpty, PanelField, PanelNote, PanelSelect, PanelTextarea } from "@/features/panel/ui"
 import { usePanel } from "@/features/panel/panel-provider"
 import { formatDate } from "@/lib/format"
+import { datedName, downloadCsv } from "@/lib/download"
+import { printQuote } from "@/lib/print"
+import { usePreviewReady } from "@/features/preview/persist"
 import { useSettings } from "@/features/settings/store"
 import { useAccess } from "@/features/team/store"
 import { clearPreviewDemo, loadPreviewDemo } from "@/features/catalog/demo"
@@ -25,7 +28,14 @@ export function NoAccess({ title }: { title: string }) {
   return <PanelEmpty icon={<ClipboardList size={30} />} title={"لا تملك صلاحية الوصول إلى «" + title + "»"} description="تواصل مع مالك اللوحة لمنحك صلاحية العرض." />
 }
 
-export function SalesPage({ tab }: { tab: "requests" | "quotes" }) {
+export function SalesPage({ tab, open, quote }: { tab: "requests" | "quotes"; open?: string; quote?: boolean }) {
+  // A link from the operations board names the record to open; the screen starts once the stored data is loaded.
+  const ready = usePreviewReady()
+  if (!ready) return <p role="status" className="rp-muted">جاري تحميل البيانات…</p>
+  return <SalesWorkspace key={tab + ":" + (open ?? "") + ":" + (quote ? "1" : "0")} tab={tab} reference={open} newQuote={quote} />
+}
+
+function SalesWorkspace({ tab, reference, newQuote }: { tab: "requests" | "quotes"; reference?: string; newQuote?: boolean }) {
   const { toast } = usePanel()
   const access = useAccess("sales")
   const settings = useSettings()
@@ -33,7 +43,13 @@ export function SalesPage({ tab }: { tab: "requests" | "quotes" }) {
   const currency = settings.company.currency
   const [search, setSearch] = useState("")
   const [status, setStatus] = useState("")
-  const [editor, setEditor] = useState<Editor | null>(null)
+  const [editor, setEditor] = useState<Editor | null>(() => {
+    if (!reference) return null
+    const request = business.requests.find(entry => entry.reference === reference)
+    if (request) return newQuote ? { kind: "quote", from: request } : { kind: "request-details", request }
+    const found = business.quotes.find(entry => entry.reference === reference)
+    return found ? { kind: "quote-details", quote: found } : null
+  })
   const [notice, setNotice] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
   if (access === "none") return <NoAccess title="المبيعات" />
@@ -100,6 +116,37 @@ export function SalesPage({ tab }: { tab: "requests" | "quotes" }) {
     recordActivity("sales", "حذف عرض سعر", quote.reference + " — " + quote.customer_name)
     toast("info", "تم حذف عرض السعر " + quote.reference + ".")
   }
+  function exportCsv() {
+    if (tab === "requests") {
+      downloadCsv(datedName("requests", "csv"), ["المرجع", "العميل", "الهاتف", "المصدر", "المنطقة", "العناصر", "الحالة", "التاريخ", "ملاحظات"], requests.map(request => [
+        request.reference, request.customer_name, request.phone, channelLabels[request.channel], request.area,
+        request.lines.map(line => line.name + " × " + line.qty).join(" | "), requestStatusLabels[request.status], shortDate(request.created_at), request.notes,
+      ]))
+      recordActivity("sales", "تصدير CSV", "الطلبات — " + requests.length + " سجل")
+    } else {
+      downloadCsv(datedName("quotes", "csv"), ["المرجع", "العميل", "الهاتف", "البنود", "الإجمالي", "العملة", "الحالة", "صالح حتى", "التاريخ", "ملاحظات"], quotes.map(quote => [
+        quote.reference, quote.customer_name, quote.phone,
+        quote.lines.map(line => line.description + " × " + line.qty + " @ " + line.unit_price).join(" | "), quoteTotal(quote), currency, quoteStatusLabels[quote.status], quote.valid_until, shortDate(quote.created_at), quote.notes,
+      ]))
+      recordActivity("sales", "تصدير CSV", "عروض الأسعار — " + quotes.length + " سجل")
+    }
+    toast("success", "تم تجهيز ملف CSV لعدد " + (tab === "requests" ? requests.length : quotes.length) + " سجل.")
+  }
+  function print(quote: Quote) {
+    const opened = printQuote({
+      company: settings.company,
+      reference: quote.reference,
+      customer: quote.customer_name,
+      phone: quote.phone,
+      issuedOn: shortDate(new Date().toISOString()),
+      validUntil: quote.valid_until,
+      notes: quote.notes,
+      lines: quote.lines.map(line => ({ description: line.description, qty: line.qty, unitPrice: money(line.unit_price, currency), total: money(Number(line.unit_price) * line.qty, currency) })),
+      total: money(quoteTotal(quote), currency),
+    })
+    if (!opened) { toast("danger", "تعذر فتح نافذة الطباعة. اسمح بالنوافذ المنبثقة لهذا الموقع ثم أعد المحاولة."); return }
+    recordActivity("sales", "طباعة عرض سعر", quote.reference + " — " + quote.customer_name)
+  }
   const requestMessage = (request: SaleRequest) => "مرحباً " + request.customer_name + "، بخصوص طلبكم رقم " + request.reference + " لدى " + company + "، نود متابعة التفاصيل."
   const quoteMessage = (quote: Quote) => "مرحباً " + quote.customer_name + "، نرسل لكم عرض السعر رقم " + quote.reference + " من " + company + ". الإجمالي: " + money(quoteTotal(quote), currency) + (quote.valid_until ? ". صالح حتى " + quote.valid_until : "") + "."
   const liveRequest = editor && "request" in editor && editor.request ? business.requests.find(request => request.id === editor.request!.id) ?? editor.request : undefined
@@ -118,11 +165,11 @@ export function SalesPage({ tab }: { tab: "requests" | "quotes" }) {
       </div>
       <PanelNote
         tone="gold"
-        title="معاينة تفاعلية مؤقتة"
+        title="معاينة تفاعلية"
         action={businessIsEmpty(business)
           ? <PanelButton size="sm" variant="soft" onClick={loadPreviewDemo}>تحميل بيانات تجريبية</PanelButton>
           : <PanelButton size="sm" variant="ghost" onClick={clearPreviewDemo}><Trash2 size={15} />مسح بيانات المعاينة</PanelButton>}
-      >بيانات هذا القسم مؤقتة داخل المتصفح ولا تُرسل إلى الخادم. جرّب تسجيل طلب وإنشاء عرض سعر وتغيير الحالات.</PanelNote>
+      >بيانات هذا القسم محفوظة في هذا المتصفح ولا تُرسل إلى أي خادم. جرّب تسجيل طلب وإنشاء عرض سعر وتغيير الحالات.</PanelNote>
       <div className="rp-minis">
         <div className="rp-card rp-mini"><span><ClipboardList size={20} /></span><div><small>طلبات جديدة</small><strong className="rp-num">{counts.newRequests}</strong></div></div>
         <div className="rp-card rp-mini" style={{ "--rp-mini-soft": "var(--rp-info-soft)", "--rp-mini-ink": "var(--rp-info)" } as CSSProperties}><span><Search size={20} /></span><div><small>قيد المراجعة</small><strong className="rp-num">{counts.reviewing}</strong></div></div>
@@ -144,6 +191,7 @@ export function SalesPage({ tab }: { tab: "requests" | "quotes" }) {
             {tab === "requests" ? REQUEST_STATUSES.map(key => <option key={key} value={key}>{requestStatusLabels[key]}</option>) : QUOTE_STATUSES.map(key => <option key={key} value={key}>{quoteStatusLabels[key]}</option>)}
           </select>
           {(search || status) && <PanelButton variant="ghost" onClick={() => { setSearch(""); setStatus("") }}>مسح</PanelButton>}
+          {(tab === "requests" ? requests.length : quotes.length) > 0 && <PanelButton variant="ghost" onClick={exportCsv}><Download size={16} />تصدير CSV</PanelButton>}
         </div>
         {tab === "requests"
           ? requests.length === 0
@@ -338,6 +386,9 @@ export function SalesPage({ tab }: { tab: "requests" | "quotes" }) {
               </table>
               <p className="rp-total"><span>الإجمالي</span><strong className="rp-num">{money(quoteTotal(liveQuote), currency)}</strong></p>
               {liveQuote.notes && <p className="rp-muted">{liveQuote.notes}</p>}
+              <div className="rp-row-actions rp-row-actions--start">
+                <PanelButton variant="ghost" onClick={() => print(liveQuote)}><Printer size={16} />طباعة</PanelButton>
+              </div>
             </section>
             {editable && (
               <section className="rp-section">

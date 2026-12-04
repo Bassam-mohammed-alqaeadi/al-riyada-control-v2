@@ -624,3 +624,24 @@ html:has(dialog.rp-drawer[open], dialog.rp-palette[open]) { overflow: hidden; }
 .rp-day-head { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; font-size: 14px; font-weight: 800; color: var(--rp-ink-2); }
 .rp-day-head span { display: inline-grid; place-items: center; min-width: 26px; height: 22px; padding-inline: 8px; border-radius: 999px; background: var(--rp-surface-3); color: var(--rp-ink-3); font-size: 12px; }
 .rp-nowrap { white-space: nowrap; }
+
+/* Bulk actions on the selected catalog rows */
+.rp-bulk { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-block: 14px; padding: 10px 14px; border-radius: 14px; background: var(--rp-gold-soft); border: 1px solid color-mix(in srgb, var(--rp-gold) 30%, transparent); }
+.rp-bulk strong { margin-inline-end: 6px; font-size: 14px; }
+.rp-pick { width: 44px; text-align: center; }
+.rp-pick input, .rp-pick-card input { width: 18px; height: 18px; accent-color: var(--rp-gold); cursor: pointer; }
+.rp-pick-card { position: absolute; top: 12px; inset-inline-end: 12px; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: color-mix(in srgb, var(--rp-surface) 88%, transparent); backdrop-filter: blur(8px); cursor: pointer; }
+
+/* Operations board: requests by where they stand */
+.rp-board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; align-items: start; }
+.rp-board-col { display: grid; gap: 12px; align-content: start; min-width: 0; padding: 12px; border-radius: 18px; background: var(--rp-surface-2); border: 1px solid var(--rp-border); }
+.rp-board-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; padding: 4px 6px 6px; }
+.rp-board-head strong { font-size: 15px; }
+.rp-board-head > span { display: inline-grid; place-items: center; min-width: 26px; height: 22px; padding-inline: 8px; border-radius: 999px; background: var(--rp-surface-3); color: var(--rp-ink-3); font-size: 12px; font-weight: 800; }
+.rp-board-head small { grid-column: 1 / -1; font-size: 12px; color: var(--rp-ink-3); }
+.rp-board-empty { margin: 0; padding: 18px 6px; text-align: center; }
+.rp-op-card { display: grid; gap: 8px; padding: 14px; min-width: 0; }
+.rp-op-card h3 { margin: 0; font-size: 15px; }
+.rp-op-card .rp-lines { margin: 0; }
+@media (max-width: 1180px) { .rp-board { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 700px) { .rp-board { grid-template-columns: minmax(0, 1fr); } }

@@ -4,11 +4,12 @@
 // properties that category defines, then the name, price and images. References and property identifiers are generated.
 import { useEffect, useMemo, useState, useSyncExternalStore, type CSSProperties, type FormEvent } from "react"
 import Link from "next/link"
-import { CheckCircle2, FolderTree, Image as ImageIcon, Layers, LayoutGrid, List, Lock, Package, Plus, RefreshCw, Search, Trash2, UploadCloud } from "lucide-react"
+import { CheckCircle2, Download, FolderTree, Image as ImageIcon, Layers, LayoutGrid, List, Lock, Package, Plus, RefreshCw, Search, Trash2, UploadCloud } from "lucide-react"
 import { PanelBadge, PanelButton, PanelDrawer, PanelEmpty, PanelField, PanelNote, PanelSelect, PanelTextarea } from "@/features/panel/ui"
 import { usePanel } from "@/features/panel/panel-provider"
 import { formatDate } from "@/lib/format"
 import { fileToDataUrl } from "@/lib/file"
+import { datedName, downloadCsv } from "@/lib/download"
 import { createPortal } from "react-dom"
 import { getIdentity, mutateIdentity, uploadIdentity, deleteIdentity, messageFor, IdentityError } from "@/features/identity/api"
 import { useIdentitySession } from "@/features/identity/use-session"
@@ -119,6 +120,8 @@ function CatalogPanel({ kind, newItem, remote, canEdit, requiresPassword }: { ki
   const [mediaState, setMediaState] = useState<MediaState | null>(null)
   const [mediaReload, setMediaReload] = useState(0)
   const [mediaReset, setMediaReset] = useState(0)
+  const [selected, setSelected] = useState<string[]>([])
+  const [confirmBulkDelete, setConfirmBulkDelete] = useState(false)
   const source = useCategories(kind, remote, refresh)
   const categories = source.categories
   const editable = canEdit && access === "edit"
@@ -287,8 +290,47 @@ function CatalogPanel({ kind, newItem, remote, canEdit, requiresPassword }: { ki
     } catch (error) { setNotice({ tone: "error", message: failure(error) }) }
     finally { setBusy(false) }
   }
-  function filter(next: CatalogFilters) { setFilters(next); setPage(1); close() }
+  function filter(next: CatalogFilters) { setFilters(next); setPage(1); setSelected([]); setConfirmBulkDelete(false); close() }
   function start() { open(categories.length ? { kind: "item" } : { kind: "categories" }) }
+  function toggleSelected(id: string) { setSelected(current => current.includes(id) ? current.filter(entry => entry !== id) : [...current, id]) }
+  function bulkStatus(status: CatalogStatus) {
+    if (remote || selected.length === 0) return
+    const ids = new Set(selected)
+    const now = new Date().toISOString()
+    patch(slice => ({ ...slice, items: slice.items.map(item => ids.has(item.id) ? { ...item, status, published_at: status === "published" ? item.published_at ?? now : null, revision: item.revision + 1 } : item) }))
+    recordActivity("catalog", status === "published" ? "نشر جماعي" : "أرشفة جماعية", selected.length + " " + kindSingular[kind])
+    toast("success", "تم تحديث حالة " + selected.length + " عنصر إلى «" + statusSetting(settings, status).label + "».")
+    setSelected([])
+  }
+  function bulkDelete() {
+    if (remote || selected.length === 0) return
+    const ids = new Set(selected)
+    patch(slice => {
+      const media = { ...slice.media }
+      for (const id of ids) delete media[id]
+      return { items: slice.items.filter(item => !ids.has(item.id)), media }
+    })
+    recordActivity("catalog", "حذف جماعي", selected.length + " " + kindSingular[kind])
+    toast("info", "تم حذف " + selected.length + " عنصر.")
+    setSelected([])
+    setConfirmBulkDelete(false)
+  }
+  function duplicate(item: CatalogItem) {
+    if (remote) return
+    const copy: CatalogItem = { ...item, id: crypto.randomUUID(), code: nextItemCode(kind, preview.items), name: (item.name + " (نسخة)").slice(0, 160), status: "draft", published_at: null, published_by: null, revision: 1, media_count: 0 }
+    patch(slice => ({ ...slice, items: [copy, ...slice.items] }))
+    recordActivity("catalog", "نسخ " + kindSingular[kind], item.name + " ← " + copy.name)
+    toast("success", "تم إنشاء «" + copy.name + "» كمسودة.")
+  }
+  function exportCsv() {
+    const rows = remote ? loaded?.items ?? [] : preview.items
+    downloadCsv(datedName("catalog-" + kind, "csv"), ["المرجع", "الاسم", "الاسم الإنجليزي", "التصنيف", "الحالة", "السعر", "العملة", "الوصف"], rows.map(item => [
+      item.code, item.name, item.name_en ?? "", categoryNames[item.type_id] ?? "", statusSetting(settings, item.status).label,
+      item.price_mode === "fixed" ? formatAmount(item.amount) : priceModeLabels.quote, item.currency_code, item.description ?? "",
+    ]))
+    recordActivity("catalog", "تصدير CSV", kindLabels[kind] + " — " + rows.length + " عنصر")
+    toast("success", "تم تجهيز ملف CSV لعدد " + rows.length + " عنصر.")
+  }
 
   const actions: EditorActions = { close, saveItem, upload: uploadMedia, link: linkMedia, move: moveMedia, remove: removeMedia, reloadMedia: () => setMediaReload(value => value + 1) }
   const hasFilters = Boolean(filters.q || filters.status || filters.category)
@@ -331,6 +373,12 @@ function CatalogPanel({ kind, newItem, remote, canEdit, requiresPassword }: { ki
             </div>
           )}
         </div>
+        {loaded && loaded.total > 0 && (
+          <div className="rp-toolbar">
+            <span className="rp-muted">{"تصدير " + kindLabels[kind] + " إلى ملف يفتح في Excel."}</span>
+            <PanelButton size="sm" variant="ghost" onClick={exportCsv}><Download size={15} />تصدير CSV</PanelButton>
+          </div>
+        )}
         <form className="rp-toolbar" onSubmit={event => { event.preventDefault(); filter({ ...filters, q: search }) }}>
           <label className="rp-search">
             <Search size={17} aria-hidden="true" />
@@ -355,6 +403,17 @@ function CatalogPanel({ kind, newItem, remote, canEdit, requiresPassword }: { ki
           {hasFilters && <PanelButton variant="ghost" disabled={busy} onClick={() => { setSearch(""); filter(defaultFilters) }}>مسح</PanelButton>}
           {remote && <PanelButton variant="ghost" icon disabled={busy} aria-label="تحديث القائمة" onClick={() => { close(); update() }}><RefreshCw size={16} /></PanelButton>}
         </form>
+        {!remote && selected.length > 0 && (
+          <div className="rp-bulk" role="group" aria-label="إجراءات على العناصر المحددة">
+            <strong>{selected.length + " محدد"}</strong>
+            <PanelButton size="sm" disabled={busy} onClick={() => bulkStatus("published")}>نشر</PanelButton>
+            <PanelButton size="sm" variant="ghost" disabled={busy} onClick={() => bulkStatus("archived")}>أرشفة</PanelButton>
+            {confirmBulkDelete
+              ? <><PanelButton size="sm" variant="ghost" onClick={() => setConfirmBulkDelete(false)}>إلغاء</PanelButton><PanelButton size="sm" variant="danger" onClick={bulkDelete}>تأكيد الحذف</PanelButton></>
+              : <PanelButton size="sm" variant="danger" disabled={busy} onClick={() => setConfirmBulkDelete(true)}>حذف</PanelButton>}
+            <PanelButton size="sm" variant="ghost" onClick={() => { setSelected([]); setConfirmBulkDelete(false) }}>إلغاء التحديد</PanelButton>
+          </div>
+        )}
         {error
           ? <PanelNote tone="danger" action={<PanelButton size="sm" variant="ghost" onClick={update}>إعادة المحاولة</PanelButton>}>{error}</PanelNote>
           : source.error
@@ -386,7 +445,7 @@ function CatalogPanel({ kind, newItem, remote, canEdit, requiresPassword }: { ki
                       <div className="rp-table-wrap">
                         <table className="rp-table">
                           <caption className="rp-sr">{kindLabels[kind]}</caption>
-                          <thead><tr><th>العنصر</th><th>التصنيف</th><th>السعر</th><th>الصور</th><th>الحالة</th><th><span className="rp-sr">الإجراءات</span></th></tr></thead>
+                          <thead><tr>{!remote && <th className="rp-pick"><input type="checkbox" aria-label="تحديد كل عناصر الصفحة" checked={loaded.items.length > 0 && loaded.items.every(item => selected.includes(item.id))} onChange={event => setSelected(event.target.checked ? loaded.items.map(item => item.id) : [])} /></th>}<th>العنصر</th><th>التصنيف</th><th>السعر</th><th>الصور</th><th>الحالة</th><th><span className="rp-sr">الإجراءات</span></th></tr></thead>
                           <tbody>
                             {loaded.items.map(item => {
                               const cover = coverOf(item)
@@ -394,6 +453,7 @@ function CatalogPanel({ kind, newItem, remote, canEdit, requiresPassword }: { ki
                               const highlights = category?.fields.filter(field => field.showInList && valueLabel(item.attributes[field.key], field) !== "—") ?? []
                               return (
                                 <tr key={item.id}>
+                                  {!remote && <td className="rp-pick"><input type="checkbox" aria-label={"تحديد " + item.name} checked={selected.includes(item.id)} onChange={() => toggleSelected(item.id)} /></td>}
                                   <td>
                                     <div className="rp-cell-main">
                                       <span className="rp-thumb">
@@ -416,6 +476,7 @@ function CatalogPanel({ kind, newItem, remote, canEdit, requiresPassword }: { ki
                                     <div className="rp-row-actions">
                                       <PanelButton size="sm" variant="ghost" disabled={busy} onClick={() => open({ kind: "details", item })}>عرض</PanelButton>
                                       {editable && <PanelButton size="sm" variant="soft" disabled={busy} onClick={() => open({ kind: "item", item })}>تعديل</PanelButton>}
+                                      {editable && !remote && <PanelButton size="sm" variant="ghost" disabled={busy} onClick={() => duplicate(item)}>نسخ</PanelButton>}
                                     </div>
                                   </td>
                                 </tr>
@@ -440,6 +501,7 @@ function CatalogPanel({ kind, newItem, remote, canEdit, requiresPassword }: { ki
                                   : <Package size={34} aria-hidden="true" />}
                                 <PanelBadge tone={statusSetting(settings, item.status).tone}>{statusSetting(settings, item.status).label}</PanelBadge>
                                 {count > 0 && <span className="rp-media-count rp-num"><ImageIcon size={13} aria-hidden="true" />{count}</span>}
+                                {!remote && <label className="rp-pick-card"><input type="checkbox" aria-label={"تحديد " + item.name} checked={selected.includes(item.id)} onChange={() => toggleSelected(item.id)} /></label>}
                               </div>
                               <div className="rp-record-body">
                                 <small className="rp-record-cat">{category?.name ?? "بدون تصنيف"}</small>
@@ -450,6 +512,7 @@ function CatalogPanel({ kind, newItem, remote, canEdit, requiresPassword }: { ki
                                   <div className="rp-row-actions">
                                     <PanelButton size="sm" variant="ghost" disabled={busy} onClick={() => open({ kind: "details", item })}>التفاصيل</PanelButton>
                                     {editable && <PanelButton size="sm" variant="soft" disabled={busy} onClick={() => open({ kind: "item", item })}>تعديل</PanelButton>}
+                                    {editable && !remote && <PanelButton size="sm" variant="ghost" disabled={busy} onClick={() => duplicate(item)}>نسخ</PanelButton>}
                                   </div>
                                 </div>
                               </div>
@@ -462,8 +525,8 @@ function CatalogPanel({ kind, newItem, remote, canEdit, requiresPassword }: { ki
           <div className="rp-pager">
             <span>الصفحة {loaded.page} من {loaded.lastPage} · {loaded.total} {kindSingular[kind]}</span>
             <div className="rp-pager-buttons">
-              <PanelButton size="sm" variant="ghost" disabled={page <= 1 || busy} onClick={() => { close(); setPage(value => value - 1) }}>السابق</PanelButton>
-              <PanelButton size="sm" variant="ghost" disabled={page >= loaded.lastPage || page >= 10000 || busy} onClick={() => { close(); setPage(value => value + 1) }}>التالي</PanelButton>
+              <PanelButton size="sm" variant="ghost" disabled={page <= 1 || busy} onClick={() => { close(); setSelected([]); setPage(value => value - 1) }}>السابق</PanelButton>
+              <PanelButton size="sm" variant="ghost" disabled={page >= loaded.lastPage || page >= 10000 || busy} onClick={() => { close(); setSelected([]); setPage(value => value + 1) }}>التالي</PanelButton>
             </div>
           </div>
         )}

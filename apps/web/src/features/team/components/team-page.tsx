@@ -10,7 +10,7 @@ import { useAccess, useTeam, mutateTeam } from "../store"
 import { ACCESS_LEVELS, PERMISSION_SECTIONS, accessLabels, permissionLabels, validateMember, viewerName, type AccessLevel, type PermissionSection, type TeamMember } from "../model"
 
 type Editor = { kind: "form"; member?: TeamMember }
-const blankAccess = (): Record<PermissionSection, AccessLevel> => ({ sales: "none", customers: "none", catalog: "none", website: "none", team: "none", settings: "none" })
+const blankAccess = (): Record<PermissionSection, AccessLevel> => ({ sales: "none", customers: "none", catalog: "none", website: "none", team: "none", operations: "none", settings: "none" })
 
 export function TeamPage() {
   const { toast } = usePanel()

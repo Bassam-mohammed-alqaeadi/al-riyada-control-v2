@@ -29,11 +29,21 @@ Status: design preview, pending owner acceptance. On 2026-12-04 the owner asked 
 - The data is stored in one browser on one device. It is not synchronised between tabs or devices; the backup file is the way to move it.
 - The backup format belongs to the preview and will not be the server's import format.
 
+### Products, requests and customers
+
+- Catalog: select rows or cards and publish, archive or delete them together (with a confirmation for delete); copy an item as a new draft; export the items of the current kind to CSV.
+- Sales: export the filtered requests or quotes to CSV; print a quote as a clean A4 page with the company details, the lines, the total, the validity and the company's own notes.
+- Customers: export the filtered customers to CSV with the number of their requests and quotes.
+
+### Operations
+
+- `/admin/operations` is a new section with its own permission. It shows the same requests and quotes as the sales section, arranged in four columns (new, under review, quoted, done), with the status change on each card, a link that opens the request or starts a quote in the sales section, the sent quotes whose validity ends within three days or has ended, and the latest activity.
+- It adds no data of its own; cancelled requests are not shown on the board.
+
 ## Verification
 
-`npx tsc --noEmit`, `npx eslint src tests`, and the three web test files pass (foundation 30 including the activity log model and the stored-data validators, identity 6, contract 3). Headless Chromium flows covered: adding a member and seeing it in the log, loading demo data and finding it after a reload, exporting a backup, clearing the preview, restoring it, filtering and exporting the log, a request sent from the public site reaching the sales section and the log after a reload, and no horizontal overflow at 390 px on the new and changed pages.
+`npx tsc --noEmit`, `npx eslint src tests`, and the three web test files pass (foundation 30 including the activity log model and the stored-data validators, identity 6, contract 3). Headless Chromium flows covered: adding a member and seeing it in the log, loading demo data and finding it after a reload, exporting a backup, clearing the preview, restoring it, filtering and exporting the log, a request sent from the public site reaching the sales section and the log after a reload, bulk archive and delete with a reload, copying an item, CSV export for catalog, requests and customers, printing a quote, changing a status from the operations board and opening a quote from it, and no horizontal overflow at 390 px on the new and changed pages.
 
-## Next in the owner's order
+## Next
 
-1. Products, requests and customers: bulk actions, CSV export and print for quotes.
-2. Operations: the daily view of requests and quotes that need action.
+The owner's order for management is covered in the preview. What remains is the owner's content, and the server work he deferred: authentication, the authoritative activity log, and moving the data from the browser to the server (ADR-0019).
