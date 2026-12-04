@@ -13,7 +13,7 @@ import { previewIsEmpty } from "@/features/catalog/preview-store"
 import { hasDemoItems, loadPreviewDemo, useDemoAutoload } from "@/features/catalog/demo"
 import { usePreviewPersistence } from "@/features/preview/persist"
 import { whatsappUrl } from "@/features/business/model"
-import { activePage, contactLinks, sitePages } from "../model"
+import { activePage, contactLinks, sitePages, trackHref } from "../model"
 
 export function SiteShell({ year, children }: { year: number; children: ReactNode }) {
   usePreviewPersistence()
@@ -85,7 +85,10 @@ export function SiteShell({ year, children }: { year: number; children: ReactNod
           </div>
           <div>
             <h3>صفحات الموقع</h3>
-            <ul>{pages.map(page => <li key={page.id}><Link href={page.href}>{page.label}</Link></li>)}</ul>
+            <ul>
+              {pages.map(page => <li key={page.id}><Link href={page.href}>{page.label}</Link></li>)}
+              {website.showTracking && <li><Link href={trackHref()}>تتبّع طلبك</Link></li>}
+            </ul>
           </div>
           <div>
             <h3>التواصل</h3>

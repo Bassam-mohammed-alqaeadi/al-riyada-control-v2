@@ -1,5 +1,5 @@
 # سجل الوثائق المرجعية
-- المعرف: GOV-02 | الإصدار: 0.15.0 | الحالة: draft | التاريخ: 2026-12-04
+- المعرف: GOV-02 | الإصدار: 0.16.0 | الحالة: draft | التاريخ: 2026-12-04
 - حالات الوثائق: [GOV-01](DOCUMENT-CONTROL.md). السجل هو مرجع مسارات وحالات الوثائق؛ النسخ الحالية في M00 مسودات للمراجعة.
 
 | ID | الاسم المرجعي (كما في الخطة) | المسار | الحالة | مالك الدور |
@@ -46,6 +46,7 @@
 | M11-DESIGN-RULES-APPLICATION | Motion and interaction rules from the handoff report | [قواعد الحركة والتفاعل](../implementation/M11-DESIGN-RULES-APPLICATION.md) | draft | التصميم والجودة |
 | M12-DEMO-CONTENT | Demo content in the design preview | [المحتوى التجريبي](../implementation/M12-DEMO-CONTENT.md) | draft | المنتج والتصميم |
 | M13-MEDIA | Pictures and videos of items and of the website | [الصور والفيديو](../implementation/M13-MEDIA.md) | draft | المنتج والتصميم |
+| M14-INTERACTIVE-SITE | The interactive site and the insects | [الموقع التفاعلي والحشرات](../implementation/M14-INTERACTIVE-SITE.md) | draft | المنتج والتصميم |
 | DISC-001 | Owner interview | [مقابلة المالك](../discovery/DISC-001-OWNER-INTERVIEW-2026-12-03.md) | draft | مالك المشروع |
 | DISC-002 | Public website benchmark | [دراسة المواقع المماثلة](../discovery/DISC-002-PUBLIC-WEBSITE-BENCHMARK-2026-12-03.md) | draft | مالك المشروع |
 | REV-001 | Comprehensive platform review | [مراجعة المنصة الشاملة](../reviews/REV-001-PLATFORM-REVIEW-2026-12-03.md) | draft | مالك المشروع |
@@ -73,5 +74,6 @@ DOC-003 1.0.0 معتمدة كنطاق تخطيطي R1 وفق توجيه المت
 تحديث 2026-12-04 (المحتوى التجريبي): بطلب المالك «اريدك ان تعبي كل شيء ببيانات وهميه لكي تتضح الصوره الكامله للمنصه عندما تكون البيانات موجوده» أُضيفت M12-DEMO-CONTENT، وحُدّث DOC-018 (0.10.0) وM10 وM11؛ كلها مسودات حتى اعتماد المالك.
 
 تحديث 2026-12-04 (الصور والفيديو): بقرار المالك (الترتيب: الوسائط ثم الموقع التفاعلي ثم رسوم اللوحة؛ مجموعة المكتبات؛ نطاق الوسائط الكامل) أُضيفت M13-MEDIA وصارت ADR-0024 مقبولة، وحُدّث DOC-018 (0.11.0)؛ كلها مسودات حتى اعتماد المالك.
+تحديث 2026-12-04 (الموقع التفاعلي والحشرات): أُضيفت M14-INTERACTIVE-SITE (أدوات التفاعل السبع وطبقة الحشرات) وADR-0025 مقترحة، وحُدّث DOC-018 (0.12.0)؛ كلها مسودات حتى اعتماد المالك.
 
 تحديث 2026-12-04 (تحسينات المالك): بطلب المالك (الموقع العام أولاً، ثم الإدارة: الفريق والصلاحيات وسجل النشاط، ثم المنتجات والطلبات والعملاء، ثم العمليات؛ بلا عمل على الخادم أو العقد الآن) أُضيفت M09-PUBLIC-SITE-PREVIEW وM10-PANEL-MANAGEMENT-PREVIEW، وحُدّث `README.md` وM03-M08-CATALOG-PILOT؛ كلها مسودات حتى اعتماد المالك.

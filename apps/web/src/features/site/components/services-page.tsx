@@ -7,6 +7,7 @@ import { ArrowLeft } from "lucide-react"
 import { useSettings } from "@/features/settings/store"
 import { usePreviewState } from "@/features/catalog/use-preview"
 import { categoryViews, itemViews, matchesQuery, pageVisible } from "../model"
+import { ServiceGuide } from "./service-guide"
 import { CatalogSearch, CategoryCard, ContactBand, ItemRow, PlanCard, SectionHead, SiteEmptyCatalog, SiteGuard, SitePageHead, StepsList } from "./site-ui"
 
 export function SiteServices() {
@@ -32,6 +33,14 @@ export function SiteServices() {
             : views.length === 0 ? <SiteEmptyCatalog kind="service" /> : <div className="st-grid st-grid--3">{views.map(view => <CategoryCard key={view.category.id} view={view} kind="service" />)}</div>}
         </div>
       </section>
+      {!searching && settings.website.showGuide && views.length > 0 && (
+        <section className="st-section st-section--white">
+          <div className="st-wrap st-narrow">
+            <SectionHead eyebrow="مساعد اختيار الخدمة" title="لست متأكداً من الخدمة المناسبة؟" text="أجب عن ثلاثة أسئلة قصيرة لنعرض لك الخدمات الأقرب لما تحتاجه." />
+            <ServiceGuide />
+          </div>
+        </section>
+      )}
       {!searching && steps.length > 0 && (
         <section className="st-section st-section--white">
           <div className="st-wrap">

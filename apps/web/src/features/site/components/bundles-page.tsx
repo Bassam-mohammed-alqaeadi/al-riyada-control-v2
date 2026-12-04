@@ -4,6 +4,7 @@ import { useState } from "react"
 import { useSettings } from "@/features/settings/store"
 import { usePreviewState } from "@/features/catalog/use-preview"
 import { itemViews, matchesQuery } from "../model"
+import { BundleCalculator } from "./bundle-calculator"
 import { CatalogSearch, ContactBand, PlanCard, SiteEmptyCatalog, SiteGuard, SitePageHead } from "./site-ui"
 
 export function SiteBundles() {
@@ -30,6 +31,11 @@ export function SiteBundles() {
             )}
         </div>
       </section>
+      {!searching && settings.website.showBundleCalculator && (
+        <section className="st-section st-section--white">
+          <div className="st-wrap st-narrow"><BundleCalculator bundles={bundles} /></div>
+        </section>
+      )}
       <ContactBand />
     </SiteGuard>
   )

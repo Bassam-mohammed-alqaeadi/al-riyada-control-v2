@@ -7,8 +7,12 @@ import { ArrowLeft, CheckCircle2, ClipboardList, MapPin, MessageCircle, Phone } 
 import { useSettings } from "@/features/settings/store"
 import { usePreviewState } from "@/features/catalog/use-preview"
 import { whatsappUrl } from "@/features/business/model"
-import { areaCount, categoryViews, contactLinks, coverImage, heroMedia, itemViews } from "../model"
+import { areaCount, categoryViews, contactLinks, coverImage, heroMedia, insectsOnPage, itemViews } from "../model"
+import { CoverageChecker } from "./coverage-checker"
 import { HeroMedia } from "./hero-media"
+import { InsectLayer } from "./insect-layer"
+import { ReviewsCarousel } from "./reviews-carousel"
+import { ServiceGuide } from "./service-guide"
 import { CategoryCard, ContactBand, CoverageList, FaqList, ItemCard, PlanCard, QuickLinks, ReviewsGrid, SectionHead, SiteEmptyCatalog, SiteGuard, StatsStrip, StepsList, TrustCards, WhyGrid } from "./site-ui"
 
 const productColumns = (count: number) => "st-grid st-grid--" + (count >= 4 ? "4" : count === 3 ? "3" : "2")
@@ -32,6 +36,7 @@ export function SiteHome() {
     <SiteGuard page="home">
       <section className={"st-hero" + (hero ? " st-hero--media" : "")}>
         {hero && <HeroMedia media={hero} label={company.name} />}
+        <InsectLayer mode={insectsOnPage(settings, "home", false) ? website.insects : "off"} />
         <div className="st-wrap st-hero-grid">
           <div className="st-hero-copy">
             <span className="st-eyebrow st-eyebrow--on-dark">{company.name}{company.tagline && " · " + company.tagline}</span>
@@ -71,6 +76,14 @@ export function SiteHome() {
           {services.length === 0 ? <SiteEmptyCatalog kind="service" /> : <div className="st-grid st-grid--3">{services.map(view => <CategoryCard key={view.category.id} view={view} kind="service" />)}</div>}
         </div>
       </section>
+      {website.showGuide && services.length > 0 && (
+        <section className={"st-section" + tone()}>
+          <div className="st-wrap st-narrow">
+            <SectionHead eyebrow="مساعد اختيار الخدمة" title="لست متأكداً من الخدمة المناسبة؟" text="أجب عن ثلاثة أسئلة قصيرة لنعرض لك الخدمات الأقرب لما تحتاجه." />
+            <ServiceGuide />
+          </div>
+        </section>
+      )}
       {website.why.length > 0 && (
         <section className={"st-section" + tone()}>
           <div className="st-wrap">
@@ -107,7 +120,7 @@ export function SiteHome() {
         <section className={"st-section" + tone()}>
           <div className="st-wrap">
             <SectionHead eyebrow="آراء العملاء" title="ماذا يقول عملاؤنا" />
-            <ReviewsGrid reviews={website.reviews} />
+            {website.showReviewsCarousel && website.reviews.length > 1 ? <ReviewsCarousel reviews={website.reviews} /> : <ReviewsGrid reviews={website.reviews} />}
           </div>
         </section>
       )}
@@ -116,6 +129,7 @@ export function SiteHome() {
           <div className="st-wrap">
             <SectionHead eyebrow="مناطق التغطية" title="نصل إليك أينما كنت" />
             <CoverageList areas={settings.coverage} />
+            {website.showCoverageCheck && <CoverageChecker />}
           </div>
         </section>
       )}

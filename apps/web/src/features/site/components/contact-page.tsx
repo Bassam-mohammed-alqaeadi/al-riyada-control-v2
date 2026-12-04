@@ -6,6 +6,7 @@ import { Clock, ExternalLink, Mail, MapPin, MessageCircle, Phone } from "lucide-
 import { useSettings } from "@/features/settings/store"
 import { whatsappUrl } from "@/features/business/model"
 import { contactLinks, mapHref } from "../model"
+import { CoverageChecker } from "./coverage-checker"
 import { CoverageList, SiteGuard, SitePageHead } from "./site-ui"
 
 export function SiteContact() {
@@ -42,7 +43,7 @@ export function SiteContact() {
             <h3>أرسل طلباً</h3>
             <p>اختر ما تحتاجه وأدخل اسمك ورقم هاتفك. يظهر رقم مرجعي لطلبك فوراً.</p>
             <Link href="/request" className="st-btn st-btn-primary st-btn-block">اطلب خدمة الآن</Link>
-            {settings.coverage.length > 0 && <><h3>مناطق التغطية</h3><CoverageList areas={settings.coverage} /></>}
+            {settings.coverage.length > 0 && <><h3>مناطق التغطية</h3><CoverageList areas={settings.coverage} />{website.showCoverageCheck && <CoverageChecker />}</>}
             {social.some(([, url]) => url) && <><h3>حسابات التواصل</h3><div className="st-social">{social.filter(([, url]) => url).map(([label, url]) => <a key={label} href={url} target="_blank" rel="noreferrer noopener">{label}</a>)}</div></>}
             {company.terms && <details className="st-terms"><summary>الشروط</summary><p>{company.terms}</p></details>}
           </aside>

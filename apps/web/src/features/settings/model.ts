@@ -27,6 +27,8 @@ export type WebsiteWhy = { id: string; title: string; description: string }
 export type WebsiteReview = { id: string; name: string; area: string; text: string; rating: number }
 // One before/after case of the works page. Its two pictures are website media stored with the catalog media.
 export type WebsiteCase = { id: string; title: string; text: string }
+// How the insects move in the background of the hero: nothing at all, a few slow ones, or more and faster.
+export type InsectMode = "off" | "calm" | "active"
 export type Website = {
   heroTitle: string
   heroSubtitle: string
@@ -51,6 +53,18 @@ export type Website = {
   showHeroMedia: boolean
   showWorks: boolean
   cases: WebsiteCase[]
+  // The interactive tools of the site. Each one is a switch, and each one also needs the owner's own data to show
+  // anything: no service categories, no coverage areas, no priced bundles or no figures means nothing appears.
+  showGuide: boolean
+  showCoverageCheck: boolean
+  showBundleCalculator: boolean
+  showCounters: boolean
+  showReviewsCarousel: boolean
+  showFaqSearch: boolean
+  showTracking: boolean
+  // The insects that move in the background of the hero and of the page heads the owner chooses.
+  insects: InsectMode
+  insectPages: WebsitePageId[]
 }
 export const MAX_STEPS = 6
 export const MAX_WHY = 6
@@ -58,6 +72,8 @@ export const MAX_FAQ = 20
 export const MAX_STATS = 4
 export const MAX_REVIEWS = 12
 export const MAX_CASES = 12
+export const INSECT_MODES: InsectMode[] = ["off", "calm", "active"]
+export const insectModeLabels: Record<InsectMode, string> = { off: "إيقاف", calm: "هادئ", active: "نشط" }
 export type PanelSettings = {
   version: typeof SETTINGS_VERSION
   company: Company
@@ -92,6 +108,7 @@ export const WEBSITE_TABS = [
   { id: "faq", label: "الأسئلة الشائعة" },
   { id: "contact", label: "التواصل والظهور" },
   { id: "media", label: "الصور والفيديو" },
+  { id: "interact", label: "التفاعل" },
 ] as const
 export type WebsiteTab = (typeof WEBSITE_TABS)[number]["id"]
 export const websitePageLabels: Record<WebsitePageId, string> = { home: "الرئيسية", about: "من نحن", products: "المنتجات", services: "الخدمات", bundles: "الباقات", faq: "الأسئلة الشائعة", contact: "تواصل معنا", works: "أعمالنا" }
@@ -156,6 +173,15 @@ export function defaultSettings(): PanelSettings {
       showHeroMedia: true,
       showWorks: true,
       cases: [],
+      showGuide: true,
+      showCoverageCheck: true,
+      showBundleCalculator: true,
+      showCounters: true,
+      showReviewsCarousel: true,
+      showFaqSearch: true,
+      showTracking: true,
+      insects: "calm",
+      insectPages: ["home"],
     },
   }
 }
@@ -322,6 +348,16 @@ export function normalizeSettings(value: unknown): PanelSettings {
         const title = text(entry.title, 80)
         return title ? { id, title, text: bounded(entry.text, 300) } : null
       }),
+      showGuide: website.showGuide !== false,
+      showCoverageCheck: website.showCoverageCheck !== false,
+      showBundleCalculator: website.showBundleCalculator !== false,
+      showCounters: website.showCounters !== false,
+      showReviewsCarousel: website.showReviewsCarousel !== false,
+      showFaqSearch: website.showFaqSearch !== false,
+      showTracking: website.showTracking !== false,
+      insects: INSECT_MODES.includes(website.insects as InsectMode) ? website.insects as InsectMode : "calm",
+      // Stored pages are kept in the site's own order and without repeats; a list that was never stored starts with the home page.
+      insectPages: Array.isArray(website.insectPages) ? WEBSITE_PAGE_IDS.filter(id => (website.insectPages as unknown[]).includes(id)) : ["home"],
     },
   }
 }

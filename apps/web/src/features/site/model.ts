@@ -172,12 +172,121 @@ export function normalizeSearch(text: string): string {
     .trim()
 }
 
-/** Whether an item answers a search: its names, its description or the name of its category. */
-export function matchesQuery(view: ItemView, query: string): boolean {
+/** Whether a text answers a search: every word of the query is found in it, without case, diacritics or letter variants. */
+export function matchesText(text: string, query: string): boolean {
   const needle = normalizeSearch(query)
   if (!needle) return true
-  const haystack = normalizeSearch([view.item.name, view.item.name_en ?? "", view.item.description ?? "", view.category?.name ?? ""].join(" "))
+  const haystack = normalizeSearch(text)
   return needle.split(" ").every(word => haystack.includes(word))
+}
+
+/** Whether an item answers a search: its names, its description or the name of its category. */
+export function matchesQuery(view: ItemView, query: string): boolean {
+  return matchesText([view.item.name, view.item.name_en ?? "", view.item.description ?? "", view.category?.name ?? ""].join(" "), query)
+}
+
+// ---- Interactive tools of the site. Each one works on the owner's own data and says nothing the owner did not enter. ----
+
+/** The area of the owner's list the visitor typed, when it is one of them; nothing when it is not listed. */
+export function matchCoverage(areas: string[], text: string): string | null {
+  const needle = normalizeSearch(text)
+  if (!needle) return null
+  return areas.find(area => normalizeSearch(area) === needle) ?? null
+}
+
+/** The services the guide offers for the answers: inside the chosen category (or all of them), and only the priced
+ *  ones when the visitor asked for prices. Priced services come first. */
+export function guideServices(views: ItemView[], categoryId: string | null, pricedOnly: boolean): ItemView[] {
+  const inCategory = categoryId ? views.filter(view => view.item.type_id === categoryId) : views
+  const list = pricedOnly ? inCategory.filter(view => hasFixedPrice(view.item)) : inCategory
+  return [...list].sort((a, b) => Number(hasFixedPrice(b.item)) - Number(hasFixedPrice(a.item)))
+}
+
+/** What a number of one priced item costs at the owner's price; nothing when the item has no fixed price. */
+export function estimateTotal(item: CatalogItem, qty: number): number | null {
+  if (!hasFixedPrice(item) || !Number.isInteger(qty) || qty < 1 || qty > 100000) return null
+  return Math.round(Number(item.amount) * qty * 100) / 100
+}
+
+/** A link to the request form with an item, its quantity and the visitor's area filled in. */
+export function requestHref(options: { item?: string; qty?: number; area?: string }): string {
+  const query = new URLSearchParams()
+  if (options.item) query.set("item", options.item)
+  if (options.qty && options.qty > 1) query.set("qty", String(options.qty))
+  if (options.area?.trim()) query.set("area", options.area.trim())
+  const text = query.toString()
+  return text ? "/request?" + text : "/request"
+}
+
+export const TRACK_HREF = "/track"
+
+/** A link to the request tracking page, with the reference filled in when the visitor already has it. */
+export function trackHref(reference?: string): string {
+  return reference ? TRACK_HREF + "?ref=" + encodeURIComponent(reference) : TRACK_HREF
+}
+
+const arabicIndic = "٠١٢٣٤٥٦٧٨٩"
+const extendedArabic = "۰۱۲۳۴۵۶۷۸۹"
+
+/** Digits typed on any of the Arabic keyboards, as Latin digits. */
+export function toLatinDigits(text: string): string {
+  return text.replace(/[٠-٩]/g, digit => String(arabicIndic.indexOf(digit))).replace(/[۰-۹]/g, digit => String(extendedArabic.indexOf(digit)))
+}
+
+/** A reference as it is compared: Latin digits, capitals, nothing but letters and digits (RQ-0001 and rq 0001 are the same). */
+export function normalizeReference(text: string): string {
+  return toLatinDigits(text).toUpperCase().replace(/[^A-Z0-9]/g, "")
+}
+
+/** A phone number as it is compared: digits only, without the international prefix, and at most the last nine. */
+export function phoneKey(phone: string): string {
+  const digits = toLatinDigits(phone).replace(/\D/g, "").replace(/^00/, "")
+  return digits.length > 9 ? digits.slice(-9) : digits
+}
+
+/** The request with this reference whose phone number matches. Both must agree; nothing says which one did not. */
+export function findRequest(requests: SaleRequest[], reference: string, phone: string): SaleRequest | null {
+  const key = normalizeReference(reference)
+  const number = phoneKey(phone)
+  if (!key || number.length < 6) return null
+  return requests.find(request => normalizeReference(request.reference) === key && phoneKey(request.phone) === number) ?? null
+}
+
+export type StatNumber = { prefix: string; value: number; decimals: number; group: "" | "," | "٬"; arabic: boolean; suffix: string }
+
+/** The number inside a figure the owner wrote ("1,200+ (تجريبي)", "٤.٩", "24/7") with what stands around it, so a
+ *  counter can move the number and leave the rest as it is. Nothing when there is no number to count. */
+export function splitStatValue(text: string): StatNumber | null {
+  const match = /[0-9٠-٩۰-۹][0-9٠-٩۰-۹.,٫٬]*/.exec(text)
+  if (!match) return null
+  const raw = match[0].replace(/[.,٫٬]+$/, "")
+  const western = toLatinDigits(raw)
+  const cleaned = western.replace(/,/g, "").replace("٫", ".")
+  if (!/^\d+(\.\d{1,2})?$/.test(cleaned)) return null
+  const value = Number(cleaned)
+  if (!Number.isFinite(value) || value > 999999999) return null
+  return {
+    prefix: text.slice(0, match.index),
+    value,
+    decimals: cleaned.includes(".") ? cleaned.split(".")[1].length : 0,
+    group: western.includes(",") ? "," : raw.includes("٬") ? "٬" : "",
+    arabic: /[٠-٩]/.test(raw),
+    suffix: text.slice(match.index + raw.length),
+  }
+}
+
+/** The number of a figure as text, in the digits and with the separators the owner used. */
+export function formatStatNumber(value: number, parts: StatNumber): string {
+  const [whole, fraction] = value.toFixed(parts.decimals).split(".")
+  const grouped = parts.group ? whole.replace(/\B(?=(\d{3})+(?!\d))/g, parts.group) : whole
+  const text = grouped + (fraction ? "." + fraction : "")
+  return parts.arabic ? text.replace(/\d/g, digit => arabicIndic[Number(digit)]) : text
+}
+
+/** Whether the insects move in the background of one page: the owner's mode, the pages he chose, and the visitor's
+ *  wish for less motion. */
+export function insectsOnPage(settings: PanelSettings, page: WebsitePageId | null, reducedMotion: boolean): boolean {
+  return !reducedMotion && settings.website.insects !== "off" && page !== null && settings.website.insectPages.includes(page)
 }
 
 export function excerpt(text: string | null | undefined, max = 140): string {

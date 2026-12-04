@@ -15,7 +15,7 @@ import type { MediaKind } from "@/features/catalog/model"
 import { useAccess } from "@/features/team/store"
 import { recordActivity } from "@/features/activity/store"
 import { useSettings, mutateSettings } from "@/features/settings/store"
-import { CATALOG_KINDS, LOCKED_PAGES, MAX_CASES, MAX_FAQ, MAX_REVIEWS, MAX_STATS, MAX_STEPS, MAX_WHY, WEBSITE_PAGE_IDS, WEBSITE_TABS, moveSetting, validateWebsite, websitePageLabels, type Website, type WebsiteCase, type WebsiteFaq, type WebsitePageId, type WebsiteReview, type WebsiteStat, type WebsiteStep, type WebsiteTab, type WebsiteWhy } from "@/features/settings/model"
+import { CATALOG_KINDS, INSECT_MODES, LOCKED_PAGES, MAX_CASES, MAX_FAQ, MAX_REVIEWS, MAX_STATS, MAX_STEPS, MAX_WHY, WEBSITE_PAGE_IDS, WEBSITE_TABS, insectModeLabels, moveSetting, validateWebsite, websitePageLabels, type Website, type WebsiteCase, type WebsiteFaq, type WebsitePageId, type WebsiteReview, type WebsiteStat, type WebsiteStep, type WebsiteTab, type WebsiteWhy } from "@/features/settings/model"
 
 const entryId = () => crypto.randomUUID().replace(/-/g, "").slice(0, 10)
 const limit = (message: string) => `الحد الأقصى ${message}.`
@@ -26,6 +26,7 @@ const stepLabels: Record<WebsiteTab, { title: string; text: string }> = {
   faq: { title: "الأسئلة الشائعة", text: "الأسئلة التي تظهر للزائر في الموقع." },
   contact: { title: "التواصل والظهور", text: "روابط حسابات التواصل ونص الظهور في محركات البحث." },
   media: { title: "الصور والفيديو", text: "ما يظهر للزائر من صور وفيديو، وواجهة الصفحة الرئيسية، وحالات قبل وبعد." },
+  interact: { title: "التفاعل", text: "أدوات التفاعل في الموقع، وحركة الحشرات في خلفية الواجهة." },
 }
 
 export function WebsitePage({ tab }: { tab: WebsiteTab }) {
@@ -115,6 +116,9 @@ export function WebsitePage({ tab }: { tab: WebsiteTab }) {
   )
   function togglePage(id: WebsitePageId) {
     setDraft(current => ({ ...current, pages: current.pages.map(page => page.id === id ? { ...page, visible: !page.visible } : page) }))
+  }
+  function toggleInsectPage(id: WebsitePageId) {
+    setDraft(current => ({ ...current, insectPages: current.insectPages.includes(id) ? current.insectPages.filter(entry => entry !== id) : [...current.insectPages, id] }))
   }
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -350,6 +354,38 @@ export function WebsitePage({ tab }: { tab: WebsiteTab }) {
                   ))}
                 </ul>
               )}
+            </section>
+          </>
+        )}
+
+        {tab === "interact" && (
+          <>
+            <section className="rp-card rp-card-pad rp-section">
+              <div className="rp-card-head"><div><h2>أدوات التفاعل</h2><p>كل أداة تظهر للزائر فقط إذا كانت بياناتها موجودة. أوقف ما لا تريده، ويُحفظ بزر الحفظ.</p></div></div>
+              <div className="rp-switches">
+                <PanelSwitch label="مُرشِد الخدمة" hint="ثلاثة أسئلة ثم الخدمات المناسبة. في الصفحة الرئيسية وصفحة الخدمات، ويحتاج إلى تصنيف خدمات واحد على الأقل." checked={draft.showGuide} disabled={!editable} onChange={next => patch({ showGuide: next })} />
+                <PanelSwitch label="فاحص التغطية" hint="يكتب الزائر منطقته فيعرف إن كانت ضمن قائمة التغطية. في الصفحة الرئيسية وصفحة التواصل." checked={draft.showCoverageCheck} disabled={!editable} onChange={next => patch({ showCoverageCheck: next })} />
+                <PanelSwitch label="حاسبة الباقات" hint="اختيار باقة وعددها ثم الإجمالي حسب السعر المعلن. في صفحة الباقات، وتحتاج باقة بسعر ثابت." checked={draft.showBundleCalculator} disabled={!editable} onChange={next => patch({ showBundleCalculator: next })} />
+                <PanelSwitch label="عدّادات الأرقام" hint="أرقام الشركة في الصفحة الرئيسية تُعدّ عند ظهورها." checked={draft.showCounters} disabled={!editable} onChange={next => patch({ showCounters: next })} />
+                <PanelSwitch label="شرائح التقييمات" hint="تقييمات العملاء تُعرض واحداً بعد الآخر بدل الشبكة." checked={draft.showReviewsCarousel} disabled={!editable} onChange={next => patch({ showReviewsCarousel: next })} />
+                <PanelSwitch label="بحث الأسئلة الشائعة" hint="حقل بحث في صفحة الأسئلة." checked={draft.showFaqSearch} disabled={!editable} onChange={next => patch({ showFaqSearch: next })} />
+                <PanelSwitch label="تتبّع الطلب" hint="صفحة يدخل فيها الزائر الرقم المرجعي ورقم الهاتف ليرى حالة طلبه." checked={draft.showTracking} disabled={!editable} onChange={next => patch({ showTracking: next })} />
+              </div>
+            </section>
+            <section className="rp-card rp-card-pad rp-section">
+              <div className="rp-card-head"><div><h2>حركة الحشرات</h2><p>ظلال حشرات صغيرة شبه شفافة تتحرك ببطء في خلفية الواجهة. لا تعترض النقر، وتتوقف عند تفضيل تقليل الحركة.</p></div></div>
+              <div className="rp-seg" role="group" aria-label="حركة الحشرات">
+                {INSECT_MODES.map(mode => <button key={mode} type="button" aria-pressed={draft.insects === mode} disabled={!editable} onClick={() => patch({ insects: mode })}>{insectModeLabels[mode]}</button>)}
+              </div>
+              <div className="rp-checks rp-checks--grid">
+                {WEBSITE_PAGE_IDS.map(id => (
+                  <label key={id} className="rp-check">
+                    <input type="checkbox" checked={draft.insectPages.includes(id)} disabled={!editable || draft.insects === "off"} onChange={() => toggleInsectPage(id)} />
+                    {websitePageLabels[id]}
+                  </label>
+                ))}
+              </div>
+              <PanelNote tone="info">هادئ: خمس حشرات بطيئة. نشط: تسع حشرات أسرع قليلاً. اختر الصفحات التي تظهر فيها. الزائر الذي يفعّل «تقليل الحركة» في جهازه لا يرى الحشرات حتى لو كانت مفعّلة.</PanelNote>
             </section>
           </>
         )}

@@ -2,13 +2,58 @@
 
 // Shared pieces of the public website. Everything shown here comes from the owner's settings and catalog; nothing
 // is hard-coded about the company. Plain elements styled by site.css; no component library is added.
-import type { ReactNode } from "react"
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
 import Link from "next/link"
+import { usePathname } from "next/navigation"
 import { ArrowLeft, BadgeCheck, Bug, Building2, Bird, Check, ChevronDown, Droplets, Home, Layers, MapPin, Package, Rat, Search, ShieldCheck, Sparkles, SprayCan, Star, Trees, Wrench, X, type LucideIcon } from "lucide-react"
 import { useSettings } from "@/features/settings/store"
 import { mediaThumb, type CatalogItem, type CatalogKind, type CatalogMedia } from "@/features/catalog/model"
-import { coverImage, excerpt, iconFor, kindCount, kindPlural, kindRoute, pageVisible, priceLabel, propertyRows, type CategoryView, type ItemView, type SiteIcon } from "../model"
+import { activePage, coverImage, excerpt, formatStatNumber, iconFor, insectsOnPage, kindCount, kindPlural, kindRoute, pageVisible, priceLabel, propertyRows, splitStatValue, type CategoryView, type ItemView, type SiteIcon } from "../model"
+import { useReducedMotion } from "../use-reduced-motion"
+import { InsectLayer } from "./insect-layer"
 import type { WebsitePageId, WebsiteReview, WebsiteStat, WebsiteWhy } from "@/features/settings/model"
+
+const COUNT_MS = 1200
+const noopSubscribe = () => () => {}
+
+/** One figure of the owner. With counters on, the number inside the figure counts up once when it comes into view;
+ *  everything around the number stays as the owner wrote it, and with less motion the figure is shown as it is. */
+function StatValue({ value, count }: { value: string; count: boolean }) {
+  const reduced = useReducedMotion()
+  const ref = useRef<HTMLSpanElement>(null)
+  const [shown, setShown] = useState<{ value: string; number: number } | null>(null)
+  useEffect(() => {
+    const node = ref.current
+    const parts = splitStatValue(value)
+    if (!node || !parts || !count || reduced || typeof IntersectionObserver === "undefined") return
+    let frame = 0
+    const observer = new IntersectionObserver(entries => {
+      if (!entries.some(entry => entry.isIntersecting)) return
+      observer.disconnect()
+      const start = performance.now()
+      const tick = (now: number) => {
+        const progress = Math.min(1, (now - start) / COUNT_MS)
+        setShown({ value, number: progress >= 1 ? parts.value : parts.value * (1 - Math.pow(1 - progress, 3)) })
+        if (progress < 1) frame = requestAnimationFrame(tick)
+      }
+      frame = requestAnimationFrame(tick)
+    }, { threshold: 0.35 })
+    observer.observe(node)
+    return () => { observer.disconnect(); cancelAnimationFrame(frame) }
+  }, [value, count, reduced])
+  const parts = splitStatValue(value)
+  // The page arrives with the owner's figure. In the browser the counter takes over and starts from zero, so the
+  // figure never flashes its final value before counting; without the counter it stays as the owner wrote it.
+  const client = useSyncExternalStore(noopSubscribe, () => true, () => false)
+  const counting = client && count && !reduced && parts !== null && typeof IntersectionObserver !== "undefined"
+  const number = !reduced && shown !== null && shown.value === value ? shown.number : counting ? 0 : null
+  return (
+    <strong className="st-num">
+      <span className="st-sr">{value}</span>
+      <span ref={ref} aria-hidden="true">{parts !== null && number !== null ? parts.prefix + formatStatNumber(number, parts) + parts.suffix : value}</span>
+    </strong>
+  )
+}
 
 const icons: Record<SiteIcon, LucideIcon> = { bug: Bug, rat: Rat, bird: Bird, spray: SprayCan, droplets: Droplets, wrench: Wrench, sparkles: Sparkles, trees: Trees, home: Home, building: Building2, package: Package, layers: Layers, shield: ShieldCheck }
 
@@ -39,8 +84,11 @@ export function SiteMessage({ title, text, action }: { title: string; text: stri
 }
 
 export function SitePageHead({ title, text, crumb, icon }: { title: string; text?: string; crumb?: { label: string; href: string }; icon?: SiteIcon }) {
+  const settings = useSettings()
+  const page = activePage(usePathname())
   return (
     <section className="st-pagehead">
+      <InsectLayer mode={insectsOnPage(settings, page, false) ? settings.website.insects : "off"} />
       <div className="st-wrap">
         <nav className="st-crumbs" aria-label="مسار الصفحة">
           <Link href="/">الرئيسية</Link>
@@ -210,8 +258,10 @@ export function TrustCards({ safety, guarantee }: { safety: string; guarantee: s
 }
 
 export function StatsStrip({ stats }: { stats: WebsiteStat[] }) {
+  const settings = useSettings()
   if (stats.length === 0) return null
-  return <ul className="st-stats">{stats.map(stat => <li key={stat.id}><strong className="st-num">{stat.value}</strong><span>{stat.label}</span></li>)}</ul>
+  const count = settings.website.showCounters
+  return <ul className="st-stats">{stats.map(stat => <li key={stat.id}><StatValue value={stat.value} count={count} /><span>{stat.label}</span></li>)}</ul>
 }
 
 export function ReviewsGrid({ reviews }: { reviews: WebsiteReview[] }) {

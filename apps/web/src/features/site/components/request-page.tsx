@@ -11,25 +11,34 @@ import { usePreviewState } from "@/features/catalog/use-preview"
 import { businessSnapshot, updateBusiness } from "@/features/business/preview-store"
 import { recordActivity } from "@/features/activity/store"
 import { money, nextReference, validateRequest, whatsappUrl, type SaleRequest } from "@/features/business/model"
-import { KINDS, buildSiteRequest, findItem, itemViews, kindPlural, requestText, stepIssues, type SiteRequestDraft, type SiteRequestIssue } from "../model"
+import { KINDS, buildSiteRequest, findItem, itemViews, kindPlural, requestText, stepIssues, trackHref, type SiteRequestDraft, type SiteRequestIssue } from "../model"
 import { PriceTag, SitePageHead } from "./site-ui"
 
 const stepTitles = ["ما الذي تحتاجه؟", "بياناتك", "مراجعة وإرسال"]
 const MAX_QTY = 99
 const quantity = (value: number | undefined) => Math.min(MAX_QTY, Math.max(1, value ?? 1))
 
-export function SiteRequest({ initialItem }: { initialItem?: string }) {
+type SiteRequestProps = { initialItem?: string; initialArea?: string; initialQty?: number }
+
+/** The answers in the address are read once, when the form opens; a new address (a link from another tool, or the
+ *  back button) starts a fresh form instead of leaving the fields of the previous one. */
+export function SiteRequest(props: SiteRequestProps) {
+  return <SiteRequestForm key={[props.initialItem ?? "", props.initialArea ?? "", props.initialQty ?? ""].join("|")} {...props} />
+}
+
+function SiteRequestForm({ initialItem, initialArea, initialQty }: SiteRequestProps) {
   const settings = useSettings()
   const state = usePreviewState()
   const initial = initialItem ? findItem(settings, state, initialItem) : undefined
   const [step, setStep] = useState(1)
   const [tabChoice, setTabChoice] = useState<CatalogKind | null>(null)
-  const [picked, setPicked] = useState<Record<string, number>>({})
+  // A link from the bundle calculator or the service guide opens the form with the item, its quantity and the area filled in.
+  const [picked, setPicked] = useState<Record<string, number>>(() => initialItem && initialQty && initialQty > 1 ? { [initialItem]: quantity(initialQty) } : {})
   const [dismissed, setDismissed] = useState(false)
   const [custom, setCustom] = useState("")
   const [name, setName] = useState("")
   const [phone, setPhone] = useState("")
-  const [area, setArea] = useState("")
+  const [area, setArea] = useState(initialArea ?? "")
   const [notes, setNotes] = useState("")
   const [issue, setIssue] = useState<string | null>(null)
   const [errors, setErrors] = useState<Partial<Record<SiteRequestIssue["field"], string>>>({})
@@ -105,6 +114,7 @@ export function SiteRequest({ initialItem }: { initialItem?: string }) {
               <ul className="st-done-lines">{result.lines.map(line => <li key={line.name}><span>{line.name}</span><b className="st-num">× {line.qty}</b></li>)}</ul>
               <div className="st-done-actions">
                 {whatsapp && <a href={whatsapp} target="_blank" rel="noreferrer noopener" className="st-btn st-btn-wa st-btn-lg"><MessageCircle size={18} aria-hidden="true" />أرسل التفاصيل عبر واتساب</a>}
+                {settings.website.showTracking && <Link href={trackHref(result.reference)} className="st-btn st-btn-ghost st-btn-lg">تتبّع حالة الطلب</Link>}
                 <Link href="/" className="st-btn st-btn-ghost st-btn-lg">العودة إلى الرئيسية</Link>
               </div>
               <p className="st-muted">في وضع المعاينة يُحفظ الطلب في هذا المتصفح فقط، ويظهر في «المبيعات» في لوحة التحكم. لم يُرسل إلى أي خادم.</p>
@@ -169,6 +179,7 @@ export function SiteRequest({ initialItem }: { initialItem?: string }) {
                 <div className="st-form-actions">
                   <button type="button" className="st-btn st-btn-primary st-btn-lg" onClick={() => go(2)}>التالي<ArrowLeft size={18} aria-hidden="true" /></button>
                 </div>
+                {settings.website.showTracking && <p className="st-form-note">لديك طلب سابق؟ <Link href={trackHref()} className="st-link">تتبّع حالته</Link>.</p>}
               </div>
             )}
 

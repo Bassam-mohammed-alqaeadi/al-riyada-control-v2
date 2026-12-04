@@ -11,5 +11,6 @@ const first = (value: string | string[] | undefined) => Array.isArray(value) ? v
 export default async function RequestPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const query = await searchParams
   if (!sitePreviewEnabled()) notFound()
-  return <SiteRequest initialItem={first(query.item)} />
+  const qty = Number(first(query.qty))
+  return <SiteRequest initialItem={first(query.item)} initialArea={first(query.area)?.slice(0, 120)} initialQty={Number.isInteger(qty) && qty > 1 ? Math.min(qty, 99) : undefined} />
 }
