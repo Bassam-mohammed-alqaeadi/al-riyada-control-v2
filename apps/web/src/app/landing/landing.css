@@ -563,6 +563,104 @@
   color: var(--color-muted);
 }
 
+/* Motion — implemented moves from components-and-motion.md §3.
+ * Button/link transitions, card hover lift + staggered entrance,
+ * FAQ panel reveal, field error shake. All ≤300ms, transform/opacity
+ * only. The prefers-reduced-motion guard below stops all of them. */
+.landing .btn {
+  transition: background-color 150ms ease-out, border-color 150ms ease-out;
+}
+
+.landing-nav a,
+.landing .footer-nav a {
+  transition: color 150ms ease-out;
+}
+
+.landing .card {
+  transition: transform 200ms ease-out, box-shadow 200ms ease-out,
+    border-color 200ms ease-out;
+}
+
+.landing .card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+  border-color: var(--color-border-strong);
+}
+
+/* Entrance: cards and steps rise once on load, staggered.
+ * Fill mode `backwards` (not `both`): the `from` state holds during
+ * the delay, but once the animation ends the card returns to its own
+ * styles — so the :hover lift below still applies. With `both` the
+ * final keyframe would keep overriding the hover transform forever. */
+.landing .feature-grid .card,
+.landing .catalog-grid .card,
+.landing .steps li {
+  animation: landing-rise 300ms ease-out backwards;
+}
+
+.landing .feature-grid .card:nth-child(2),
+.landing .catalog-grid .card:nth-child(2),
+.landing .steps li:nth-child(2) {
+  animation-delay: 60ms;
+}
+
+.landing .feature-grid .card:nth-child(3),
+.landing .catalog-grid .card:nth-child(3),
+.landing .steps li:nth-child(3) {
+  animation-delay: 120ms;
+}
+
+.landing .feature-grid .card:nth-child(4) {
+  animation-delay: 180ms;
+}
+
+@keyframes landing-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* FAQ panel reveal: the answer fades and slides in when opened. */
+.landing .faq-item[open] p {
+  animation: landing-fade 200ms ease-out both;
+}
+
+@keyframes landing-fade {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Error shake: a field the user left invalid shakes once. */
+.landing .field input:user-invalid,
+.landing .field textarea:user-invalid {
+  border-color: var(--color-danger);
+  animation: landing-shake 300ms ease-out;
+}
+
+@keyframes landing-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-4px);
+  }
+  75% {
+    transform: translateX(4px);
+  }
+}
+
 /* Reduced motion: final state immediately, no animation. */
 @media (prefers-reduced-motion: reduce) {
   .landing *,
