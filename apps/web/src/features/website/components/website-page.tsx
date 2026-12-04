@@ -5,13 +5,17 @@
 import { useState, type FormEvent } from "react"
 import Link from "next/link"
 import { ArrowDown, ArrowUp, ExternalLink, Globe, Plus, Trash2 } from "lucide-react"
-import { PanelBadge, PanelButton, PanelEmpty, PanelField, PanelForm, PanelNote, PanelSelect, PanelTextarea } from "@/features/panel/ui"
+import { PanelBadge, PanelButton, PanelEmpty, PanelField, PanelForm, PanelNote, PanelSelect, PanelSwitch, PanelTextarea } from "@/features/panel/ui"
 import { usePanel } from "@/features/panel/panel-provider"
 import { usePreviewState } from "@/features/catalog/use-preview"
+import { MediaManager } from "@/features/catalog/components/media-manager"
+import { SITE_HERO_SLOT, clearSlotMedia, describeSlotMedia, linkSlotMedia, removeSlotMedia, reorderSlotMedia, siteCaseSlot, uploadSlotMedia } from "@/features/catalog/slot-media"
+import { slotMedia } from "@/features/site/model"
+import type { MediaKind } from "@/features/catalog/model"
 import { useAccess } from "@/features/team/store"
 import { recordActivity } from "@/features/activity/store"
 import { useSettings, mutateSettings } from "@/features/settings/store"
-import { CATALOG_KINDS, LOCKED_PAGES, MAX_FAQ, MAX_REVIEWS, MAX_STATS, MAX_STEPS, MAX_WHY, WEBSITE_PAGE_IDS, WEBSITE_TABS, moveSetting, validateWebsite, websitePageLabels, type Website, type WebsiteFaq, type WebsitePageId, type WebsiteReview, type WebsiteStat, type WebsiteStep, type WebsiteTab, type WebsiteWhy } from "@/features/settings/model"
+import { CATALOG_KINDS, LOCKED_PAGES, MAX_CASES, MAX_FAQ, MAX_REVIEWS, MAX_STATS, MAX_STEPS, MAX_WHY, WEBSITE_PAGE_IDS, WEBSITE_TABS, moveSetting, validateWebsite, websitePageLabels, type Website, type WebsiteCase, type WebsiteFaq, type WebsitePageId, type WebsiteReview, type WebsiteStat, type WebsiteStep, type WebsiteTab, type WebsiteWhy } from "@/features/settings/model"
 
 const entryId = () => crypto.randomUUID().replace(/-/g, "").slice(0, 10)
 const limit = (message: string) => `الحد الأقصى ${message}.`
@@ -21,6 +25,7 @@ const stepLabels: Record<WebsiteTab, { title: string; text: string }> = {
   about: { title: "من نحن والثقة", text: "نبذة الشركة وما تلتزم به من سلامة وضمان، وأرقامها وتقييمات عملائها." },
   faq: { title: "الأسئلة الشائعة", text: "الأسئلة التي تظهر للزائر في الموقع." },
   contact: { title: "التواصل والظهور", text: "روابط حسابات التواصل ونص الظهور في محركات البحث." },
+  media: { title: "الصور والفيديو", text: "ما يظهر للزائر من صور وفيديو، وواجهة الصفحة الرئيسية، وحالات قبل وبعد." },
 }
 
 export function WebsitePage({ tab }: { tab: WebsiteTab }) {
@@ -31,6 +36,8 @@ export function WebsitePage({ tab }: { tab: WebsiteTab }) {
   const [base, setBase] = useState(settings.website)
   const [draft, setDraft] = useState<Website>(settings.website)
   const [error, setError] = useState<string | null>(null)
+  const [mediaBusy, setMediaBusy] = useState(false)
+  const [mediaError, setMediaError] = useState<string | null>(null)
   // Settings replaced from outside the form (demo data, backup restore, clearing) replace the form's content too.
   if (base !== settings.website) { setBase(settings.website); setDraft(settings.website) }
   if (access === "none") return <PanelEmpty icon={<Globe size={30} />} title="لا تملك صلاحية الوصول إلى «الموقع الإلكتروني»" description="تواصل مع مالك اللوحة لمنحك صلاحية العرض." />
@@ -63,12 +70,48 @@ export function WebsitePage({ tab }: { tab: WebsiteTab }) {
   const completed = checks.filter(check => check.done).length
   const stats = listActions<WebsiteStat>(draft.stats, values => patch({ stats: values }), MAX_STATS, "أرقام", { id: entryId(), value: "", label: "" })
   const reviews = listActions<WebsiteReview>(draft.reviews, entries => patch({ reviews: entries }), MAX_REVIEWS, "تقييماً", { id: entryId(), name: "", area: "", text: "", rating: 5 })
+  const cases = listActions<WebsiteCase>(draft.cases, entries => patch({ cases: entries }), MAX_CASES, "حالات", { id: entryId(), title: "", text: "" })
   const rowActions = <T extends { id: string }>(actions: ReturnType<typeof listActions<T>>, entry: T, index: number, total: number, label: string) => editable && (
     <div className="rp-row-actions">
       <PanelButton size="sm" variant="ghost" icon disabled={index === 0} aria-label={"تحريك " + label + " لأعلى"} onClick={() => actions.move(entry.id, -1)}><ArrowUp size={15} /></PanelButton>
       <PanelButton size="sm" variant="ghost" icon disabled={index === total - 1} aria-label={"تحريك " + label + " لأسفل"} onClick={() => actions.move(entry.id, 1)}><ArrowDown size={15} /></PanelButton>
       <PanelButton size="sm" variant="danger" icon aria-label={"حذف " + label} onClick={() => actions.remove(entry.id)}><Trash2 size={15} /></PanelButton>
     </div>
+  )
+  // Pictures and videos of the website itself are written to the preview store at once; the switches and the texts
+  // of the cases are saved with the rest of the website settings by the save button.
+  async function run(message: string, action: () => Promise<void> | void) {
+    setMediaBusy(true); setMediaError(null)
+    try { await action(); toast("success", message) }
+    catch (failure) { setMediaError(failure instanceof Error ? failure.message : "تعذر تنفيذ العملية.") }
+    finally { setMediaBusy(false) }
+  }
+  const slotManager = (slot: string, limit: number, kinds: MediaKind[], title: string) => (
+    <MediaManager
+      media={slotMedia(catalog, slot)}
+      loading={false}
+      canEdit={editable}
+      busy={mediaBusy}
+      resetToken={0}
+      limit={limit}
+      kinds={kinds}
+      title={title}
+      onUpload={files => void run("تم رفع الملف.", () => uploadSlotMedia(slot, files))}
+      onLink={(url, mediaKind, linkTitle) => void run("تم حفظ الرابط الخارجي.", () => linkSlotMedia(slot, url, mediaKind, linkTitle))}
+      onMove={(index, direction) => {
+        const ids = slotMedia(catalog, slot).map(entry => entry.id)
+        const target = index + direction
+        if (target < 0 || target >= ids.length) return
+        const next = [...ids]
+        next[index] = ids[target]
+        next[target] = ids[index]
+        reorderSlotMedia(slot, next)
+      }}
+      onReorder={ids => reorderSlotMedia(slot, ids)}
+      onDescribe={(entry, alt) => describeSlotMedia(slot, entry.id, alt)}
+      onRemove={entry => removeSlotMedia(slot, entry.id)}
+      onReload={() => setMediaError(null)}
+    />
   )
   function togglePage(id: WebsitePageId) {
     setDraft(current => ({ ...current, pages: current.pages.map(page => page.id === id ? { ...page, visible: !page.visible } : page) }))
@@ -78,6 +121,8 @@ export function WebsitePage({ tab }: { tab: WebsiteTab }) {
     const issue = validateWebsite(draft)
     if (issue) { setError(issue); return }
     const saved = mutateSettings(current => ({ ...current, website: draft }))
+    // A case the owner deleted takes its two pictures with it; the media of the other cases stays.
+    for (const entry of settings.website.cases) if (!draft.cases.some(kept => kept.id === entry.id)) clearSlotMedia(siteCaseSlot(entry.id))
     setError(null)
     recordActivity("website", "حفظ محتوى الموقع", stepLabels[tab].title)
     toast("success", saved ? "تم حفظ إعدادات الموقع." : "تم الحفظ لهذه الجلسة فقط؛ المتصفح لا يسمح بالتخزين الدائم.")
@@ -122,7 +167,7 @@ export function WebsitePage({ tab }: { tab: WebsiteTab }) {
                   </label>
                 ))}
               </div>
-              <PanelNote tone="info">الصفحة المخفية تختفي من قائمة الموقع ورابطها، ولا يحذف ذلك محتواها.</PanelNote>
+              <PanelNote tone="info">الصفحة المخفية تختفي من قائمة الموقع ورابطها، ولا يحذف ذلك محتواها. صفحة «أعمالنا» لا تظهر في القائمة إلا إذا أضفت فيها حالة واحدة على الأقل بصورتيها.</PanelNote>
             </section>
             <section className="rp-card rp-card-pad rp-section">
               <div className="rp-card-head"><div><h2>معاينة الموقع</h2><p>يفتح الموقع في هذا التبويب، فتبقى البيانات المؤقتة التي أدخلتها متاحة.</p></div><Link href="/" className="rp-btn rp-btn-primary"><ExternalLink size={16} />فتح الموقع</Link></div>
@@ -269,6 +314,42 @@ export function WebsitePage({ tab }: { tab: WebsiteTab }) {
               <PanelField label="عنوان الصفحة" value={draft.seoTitle} maxLength={70} disabled={!editable} placeholder={company.name} onChange={event => patch({ seoTitle: event.target.value })} hint={draft.seoTitle.length + " من 70 حرفاً"} />
               <PanelTextarea label="وصف الصفحة" value={draft.seoDescription} maxLength={160} disabled={!editable} onChange={event => patch({ seoDescription: event.target.value })} />
               <PanelNote tone="info">في وضع المعاينة يعرض الموقع اسم الشركة وعنوانها الافتراضي؛ تطبيق هذا النص يحتاج ربط الخادم.</PanelNote>
+            </section>
+          </>
+        )}
+
+        {tab === "media" && (
+          <>
+            {mediaError && <PanelNote tone="danger" action={<PanelButton size="sm" variant="ghost" onClick={() => setMediaError(null)}>إخفاء</PanelButton>}>{mediaError}</PanelNote>}
+            <section className="rp-card rp-card-pad rp-section">
+              <div className="rp-card-head"><div><h2>ما يظهر للزائر</h2><p>لا يظهر للزائر صورة أو فيديو ما لم ترفعه. هذه المفاتيح تخفي ما رفعته في كل الموقع، وتُحفظ بزر الحفظ.</p></div></div>
+              <div className="rp-switches">
+                <PanelSwitch label="صور المنتجات والخدمات" hint="في صفحة كل عنصر وفي بطاقات القوائم." checked={draft.showGallery} disabled={!editable} onChange={next => patch({ showGallery: next })} />
+                <PanelSwitch label="فيديوهات العناصر" hint="في صفحة كل عنصر." checked={draft.showVideos} disabled={!editable} onChange={next => patch({ showVideos: next })} />
+                <PanelSwitch label="صورة أو فيديو الواجهة الرئيسية" hint="في أعلى الصفحة الرئيسية." checked={draft.showHeroMedia} disabled={!editable} onChange={next => patch({ showHeroMedia: next })} />
+                <PanelSwitch label="صفحة أعمالنا (قبل وبعد)" hint="في قائمة الموقع وفي صفحتها." checked={draft.showWorks} disabled={!editable} onChange={next => patch({ showWorks: next })} />
+              </div>
+            </section>
+            <section className="rp-card rp-card-pad rp-section">
+              <div className="rp-card-head"><div><h2>واجهة الصفحة الرئيسية</h2><p>صورة واحدة أو فيديو واحد يظهر في خلفية الواجهة. اتركه فارغاً لتبقى الواجهة كما هي.</p></div></div>
+              {slotManager(SITE_HERO_SLOT, 1, ["image", "video"], "ملف الواجهة")}
+            </section>
+            <section className="rp-card rp-card-pad rp-section">
+              <div className="rp-card-head"><div><h2>أعمالنا: قبل وبعد</h2><p>كل حالة تحتاج عنواناً وصورتين: الأولى «قبل» والثانية «بعد». لا تظهر الحالة في الموقع إلا بصورتيها، وتُحفظ نصوصها بزر الحفظ.</p></div>{editable && <PanelButton size="sm" variant="ghost" onClick={cases.add}><Plus size={15} />إضافة حالة</PanelButton>}</div>
+              {draft.cases.length === 0 ? <p className="rp-muted">لا توجد حالات. لن تظهر صفحة «أعمالنا» في الموقع.</p> : (
+                <ul className="rp-site-list">
+                  {draft.cases.map((entry, index) => (
+                    <li key={entry.id} className="rp-site-entry">
+                      <div className="rp-form-grid">
+                        <PanelField label={"عنوان الحالة " + (index + 1)} value={entry.title} maxLength={80} disabled={!editable} placeholder="مثال: مكافحة الصراصير في مطبخ" onChange={event => cases.update(entry.id, { title: event.target.value })} />
+                        <PanelField label="وصف مختصر (اختياري)" value={entry.text} maxLength={300} disabled={!editable} onChange={event => cases.update(entry.id, { text: event.target.value })} />
+                      </div>
+                      {rowActions(cases, entry, index, draft.cases.length, "الحالة " + (index + 1))}
+                      {slotManager(siteCaseSlot(entry.id), 2, ["image"], "صورتا الحالة: الأولى «قبل» والثانية «بعد»")}
+                    </li>
+                  ))}
+                </ul>
+              )}
             </section>
           </>
         )}

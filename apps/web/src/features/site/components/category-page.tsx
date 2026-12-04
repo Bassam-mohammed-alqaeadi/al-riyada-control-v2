@@ -6,7 +6,7 @@ import { ArrowLeft } from "lucide-react"
 import type { CatalogKind } from "@/features/catalog/model"
 import { useSettings } from "@/features/settings/store"
 import { usePreviewState } from "@/features/catalog/use-preview"
-import { categoryViews, findCategoryView, iconFor, kindPlural, kindRoute, pageVisible } from "../model"
+import { categoryViews, findCategoryView, iconFor, kindPlural, kindRoute, pageVisible, visibleMedia } from "../model"
 import { CategoryCard, ContactBand, ItemRow, SectionHead, SiteGuard, SiteMessage, SitePageHead } from "./site-ui"
 
 export function SiteCategory({ kind, id }: { kind: CatalogKind; id: string }) {
@@ -21,7 +21,7 @@ export function SiteCategory({ kind, id }: { kind: CatalogKind; id: string }) {
       <SitePageHead title={view.category.name} text={view.category.description || undefined} crumb={{ label: kindPlural[kind], href: kindRoute[kind] }} icon={iconFor(view.category.name, kind)} />
       <section className="st-section st-section--tight">
         <div className="st-wrap">
-          <div className="st-list">{view.items.map(item => <ItemRow key={item.id} view={{ kind, item, category: view.category, media: state[kind].media[item.id] ?? [] }} />)}</div>
+          <div className="st-list">{view.items.map(item => <ItemRow key={item.id} view={{ kind, item, category: view.category, media: visibleMedia(settings, item, state[kind].media[item.id] ?? []) }} />)}</div>
         </div>
       </section>
       {others.length > 0 && pageVisible(settings, page) && (

@@ -7,7 +7,8 @@ import { ArrowLeft, CheckCircle2, ClipboardList, MapPin, MessageCircle, Phone } 
 import { useSettings } from "@/features/settings/store"
 import { usePreviewState } from "@/features/catalog/use-preview"
 import { whatsappUrl } from "@/features/business/model"
-import { areaCount, categoryViews, contactLinks, coverImage, itemViews } from "../model"
+import { areaCount, categoryViews, contactLinks, coverImage, heroMedia, itemViews } from "../model"
+import { HeroMedia } from "./hero-media"
 import { CategoryCard, ContactBand, CoverageList, FaqList, ItemCard, PlanCard, QuickLinks, ReviewsGrid, SectionHead, SiteEmptyCatalog, SiteGuard, StatsStrip, StepsList, TrustCards, WhyGrid } from "./site-ui"
 
 const productColumns = (count: number) => "st-grid st-grid--" + (count >= 4 ? "4" : count === 3 ? "3" : "2")
@@ -23,12 +24,14 @@ export function SiteHome() {
   const { tel } = contactLinks(company)
   const whatsapp = company.whatsapp ? whatsappUrl(company.whatsapp, "مرحباً " + company.name + "، أرغب في الاستفسار عن خدماتكم.") : null
   const shown = products.slice(0, 4)
+  const hero = heroMedia(settings, state)
   // Content sections alternate between the page colour and white, whichever of them are present.
   let band = 0
   const tone = () => (band++ % 2 === 1 ? " st-section--white" : "")
   return (
     <SiteGuard page="home">
-      <section className="st-hero">
+      <section className={"st-hero" + (hero ? " st-hero--media" : "")}>
+        {hero && <HeroMedia media={hero} label={company.name} />}
         <div className="st-wrap st-hero-grid">
           <div className="st-hero-copy">
             <span className="st-eyebrow st-eyebrow--on-dark">{company.name}{company.tagline && " · " + company.tagline}</span>

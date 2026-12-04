@@ -4,7 +4,7 @@
 import { useState } from "react"
 import { useSettings } from "@/features/settings/store"
 import { usePreviewState } from "@/features/catalog/use-preview"
-import { categoryViews, coverImage, itemViews, matchesQuery } from "../model"
+import { categoryViews, coverImage, itemViews, matchesQuery, visibleMedia } from "../model"
 import { CatalogSearch, ContactBand, ItemCard, SectionHead, SiteEmptyCatalog, SiteGuard, SitePageHead } from "./site-ui"
 
 const columns = (count: number) => "st-grid st-grid--" + (count >= 4 ? "4" : count === 3 ? "3" : "2")
@@ -36,7 +36,7 @@ export function SiteProducts() {
               <section key={view.category.id} className={"st-section st-section--tight" + (index % 2 === 0 ? " st-section--white" : "")}>
                 <div className="st-wrap">
                   <SectionHead title={view.category.name} text={view.category.description || undefined} />
-                  <div className={columns(view.items.length)}>{view.items.map(item => <ItemCard key={item.id} kind="product" item={item} cover={coverImage(state.product.media[item.id] ?? [])} />)}</div>
+                  <div className={columns(view.items.length)}>{view.items.map(item => <ItemCard key={item.id} kind="product" item={item} cover={coverImage(visibleMedia(settings, item, state.product.media[item.id] ?? []))} />)}</div>
                 </div>
               </section>
             ))}

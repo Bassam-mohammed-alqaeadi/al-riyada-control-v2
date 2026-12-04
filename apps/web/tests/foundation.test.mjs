@@ -26,7 +26,7 @@ test("view rejects unregistered and duplicate columns",()=>{const column={field:
 test("view search, sorting and pagination are deterministic",()=>{const view={version:1,key:"v",kind:"table",columns:[{field:"count",label:{ar:"عدد"}}]};const rows=[{id:"1",values:{count:10}},{id:"2",values:{count:2}},{id:"3",values:{count:null}}];const q={search:"",sortField:"count",direction:"asc",page:1,pageSize:2};assert.deepEqual(queryRows(rows,view,q).rows.map(r=>r.id),["2","1"]);assert.equal(queryRows(rows,view,{...q,page:99}).page,2);assert.equal(queryRows(rows,view,{...q,search:"10"}).total,1);assert.equal(queryRows(rows,view,{...q,pageSize:NaN}).lastPage,1)})
 test("unknown hostile value keys are reported safely",()=>{const errors=validateValues(schema,JSON.parse('{"name":"abc","__proto__":1}'));assert.equal(Object.hasOwn(errors,"__proto__"),true)})
 
-const {validateDraft,validAmount,filterItems,attributeMatches,validExternalUrl,videoEmbedUrl,mediaSrc,mediaKindFor,formatBytes}=await load("../src/features/catalog/model.ts")
+const {validateDraft,validAmount,filterItems,attributeMatches,validExternalUrl,videoEmbedUrl,mediaSrc,mediaKindFor,formatBytes,mediaAlt,mediaThumb,videoPoster}=await load("../src/features/catalog/model.ts")
 const catalogType={id:"1",key:"synthetic",name:"Synthetic",version:1,fields:[{key:"count",label:"Count",kind:"integer",required:true},{key:"enabled",label:"Enabled",kind:"boolean",required:true}]}
 const catalogDraft={type_id:"1",code:"A-1",name:"Synthetic",name_en:null,category:null,description:null,description_en:null,price_mode:"fixed",amount:"0.00",status:"draft",attributes:{count:0,enabled:false}}
 test("catalog values and decimal amounts reject invalid input without losing zero or false",()=>{
@@ -242,7 +242,7 @@ test("business demo data is labelled and internally consistent",()=>{
  }
 })
 
-const {buildDemoState,demoCategories,previewIsEmpty,updatePreview,previewSnapshot,clearPreview,subscribePreview}=await load("../src/features/catalog/preview-store.ts")
+const {buildDemoState,demoCategories,previewIsEmpty,updatePreview,previewSnapshot,clearPreview,clearDemoPreview,subscribePreview}=await load("../src/features/catalog/preview-store.ts")
 test("preview demo items are labelled, valid for their category and carry their media count",()=>{
  const state=buildDemoState()
  const categories=demoCategories()
@@ -315,10 +315,10 @@ test("website lists keep complete entries, honour stored empties and reject malf
 })
 
 const site=await load("../src/features/site/model.ts")
-const {sitePages,pageVisible,activePage,publishedItems,categoryViews,findCategoryView,itemViews,findItem,priceLabel,formatAmount,propertyRows,excerpt,iconFor,telHref,mailHref,mapHref,buildSiteRequest,requestText,stepIssue,stepIssues,kindCount,areaCount,normalizeSearch,matchesQuery}=site
+const {sitePages,pageVisible,activePage,publishedItems,categoryViews,findCategoryView,itemViews,findItem,priceLabel,formatAmount,propertyRows,excerpt,iconFor,telHref,mailHref,mapHref,buildSiteRequest,requestText,stepIssue,stepIssues,kindCount,areaCount,normalizeSearch,matchesQuery,visibleMedia,heroMedia,caseViews,slotMedia,SITE_HERO_SLOT,siteCaseSlot}=site
 const siteItem=(id,type_id,status,extra={})=>({id,type_id,code:"X-1",name:"عنصر",name_en:null,category:null,description:null,description_en:null,price_mode:"quote",amount:null,currency_code:"YER",status,published_at:null,published_by:null,attributes:{},revision:1,media_count:0,...extra})
 const demo=await load("../src/features/demo/content.ts")
-const {DEMO_WORD,DEMO_TEAM_PREFIX,DEMO_ACTIVITY_PREFIX,applyDemoSettings,stripDemoSettings,demoActivity,demoTeam,isDemoMember,isDemoActivity,settingsArePristine}=demo
+const {DEMO_WORD,DEMO_PREFIX,DEMO_TEAM_PREFIX,DEMO_ACTIVITY_PREFIX,applyDemoSettings,stripDemoSettings,demoActivity,demoTeam,isDemoMember,isDemoActivity,settingsArePristine}=demo
 test("demo content is labelled, fills only what is empty and is removed only when unchanged",()=>{
  const base=defaultSettings()
  assert.equal(settingsArePristine(base),true)
@@ -515,4 +515,119 @@ test("stored catalog and sales data are validated before use",()=>{
  assert.equal(cleanSales.requests.length,sales.requests.length-1)
  assert.equal(cleanSales.quotes.length,sales.quotes.length-1)
  assert.equal(cleanSales.customers.length,sales.customers.length-1)
+})
+
+// ---------- M13: pictures and videos of items and of the website ----------
+const m13Picture=(id,slot,order,kind="image")=>({id,item_id:slot,media_kind:kind,source:"upload",url:"https://example.test/"+id+".jpg",mime_type:"image/jpeg",size_bytes:null,title:null,title_en:null,sort_order:order})
+test("media switches: the whole site and each item decide what visitors see",()=>{
+ const media=[m13Picture("i1","a",1),m13Picture("v1","a",2,"video"),m13Picture("d1","a",3,"document")]
+ const item=siteItem("a","p1","published")
+ const base=defaultSettings()
+ assert.deepEqual(visibleMedia(base,item,media).map(entry=>entry.id),["i1","v1","d1"])
+ assert.deepEqual(visibleMedia({...base,website:{...base.website,showGallery:false}},item,media).map(entry=>entry.id),["v1","d1"])
+ assert.deepEqual(visibleMedia({...base,website:{...base.website,showVideos:false}},item,media).map(entry=>entry.id),["i1","d1"])
+ assert.deepEqual(visibleMedia(base,{...item,show_images:false},media).map(entry=>entry.id),["v1","d1"])
+ assert.deepEqual(visibleMedia(base,{...item,show_videos:false},media).map(entry=>entry.id),["i1","d1"])
+ assert.deepEqual(visibleMedia({...base,website:{...base.website,showGallery:false,showVideos:false}},item,media).map(entry=>entry.id),["d1"])
+ // A card shows the first picture the owner left visible; without one it shows the icon.
+ assert.equal(site.coverImage(visibleMedia(base,{...item,show_images:false},media)),undefined)
+ assert.equal(site.coverImage(visibleMedia(base,item,media)).id,"i1")
+})
+test("website media places: the hero and the before/after cases",()=>{
+ const state={product:{items:[],media:{}},service:{items:[],media:{}},bundle:{items:[],media:{}}}
+ state.service.media[SITE_HERO_SLOT]=[m13Picture("h1",SITE_HERO_SLOT,1)]
+ state.service.media[siteCaseSlot("c1")]=[m13Picture("c1a",siteCaseSlot("c1"),2),m13Picture("c1b",siteCaseSlot("c1"),1),m13Picture("c1c",siteCaseSlot("c1"),3)]
+ state.service.media[siteCaseSlot("c2")]=[m13Picture("c2a",siteCaseSlot("c2"),1)]
+ const base=defaultSettings()
+ const settings={...base,website:{...base.website,cases:[{id:"c1",title:"حالة أولى",text:""},{id:"c2",title:"حالة ثانية",text:"وصف"}]}}
+ assert.equal(heroMedia(settings,state).id,"h1")
+ assert.equal(heroMedia({...settings,website:{...settings.website,showHeroMedia:false}},state),undefined)
+ assert.equal(heroMedia(settings,{product:{items:[],media:{}},service:{items:[],media:{}},bundle:{items:[],media:{}}}),undefined)
+ // The first picture in the owner's order is «before» and the second is «after»; a third picture is not used,
+ // and a case with one picture is not shown.
+ assert.deepEqual(caseViews(settings,state).map(view=>({id:view.id,before:view.before.id,after:view.after.id})),[{id:"c1",before:"c1b",after:"c1a"}])
+ assert.deepEqual(caseViews({...settings,website:{...settings.website,showWorks:false}},state),[])
+ // The works page is in the menu only when it has a case with both pictures.
+ assert.equal(sitePages(settings).some(page=>page.id==="works"),true)
+ assert.equal(sitePages(settings,state).some(page=>page.id==="works"),true)
+ assert.equal(sitePages({...settings,website:{...settings.website,cases:[]}},state).some(page=>page.id==="works"),false)
+ assert.equal(sitePages({...settings,website:{...settings.website,showWorks:false}},state).some(page=>page.id==="works"),false)
+ assert.equal(sitePages({...settings,website:{...settings.website,pages:settings.website.pages.map(page=>page.id==="works"?{...page,visible:false}:page)}},state).some(page=>page.id==="works"),false)
+ assert.equal(activePage("/works"),"works")
+ assert.deepEqual(slotMedia(state,siteCaseSlot("c1")).map(entry=>entry.id),["c1b","c1a","c1c"])
+})
+test("pictures are described for visitors who cannot see them",()=>{
+ const picture={...m13Picture("p","a",1),title:"عبوة",alt:"  ",thumb_url:"https://example.test/thumb.jpg",poster_url:null}
+ assert.equal(mediaAlt(picture,"اسم العنصر"),"عبوة")
+ assert.equal(mediaAlt({...picture,title:null,alt:"وصف المالك"},"اسم العنصر"),"وصف المالك")
+ assert.equal(mediaAlt({...picture,title:null,alt:null},"اسم العنصر"),"اسم العنصر")
+ assert.equal(mediaThumb(picture),"https://example.test/thumb.jpg")
+ assert.equal(mediaThumb({...picture,thumb_url:null}),"https://example.test/p.jpg")
+ assert.equal(videoPoster({...picture,media_kind:"video",url:"https://www.youtube.com/watch?v=abc123"}),"https://i.ytimg.com/vi/abc123/hqdefault.jpg")
+ assert.equal(videoPoster({...picture,media_kind:"video",url:"https://example.test/clip.mp4",poster_url:"https://example.test/poster.jpg"}),"https://example.test/poster.jpg")
+ assert.equal(videoPoster({...picture,media_kind:"video",url:"https://example.test/clip.mp4"}),null)
+})
+test("stored media keeps descriptions and previews only as pictures, and items remember their switches",()=>{
+ const demo=buildDemoState()
+ const dirty=structuredClone(demo)
+ const item=dirty.product.items[0]
+ item.show_images=false
+ dirty.product.media[item.id][0].alt="وصف"
+ dirty.product.media[item.id][0].thumb_url="data:image/jpeg;base64,AAA"
+ dirty.product.media[item.id][0].poster_url="javascript:alert(1)"
+ dirty.service.media["site-hero"][0].thumb_url="data:text/html,<script>"
+ const clean=sanitizePreviewState(dirty)
+ assert.equal(clean.product.items[0].show_images,false)
+ assert.equal(clean.product.items[0].show_videos,true)
+ assert.equal(clean.product.media[item.id][0].alt,"وصف")
+ assert.equal(clean.product.media[item.id][0].thumb_url,"data:image/jpeg;base64,AAA")
+ assert.equal(clean.product.media[item.id][0].poster_url,null)
+ assert.equal(clean.service.media["site-hero"][0].thumb_url,null)
+ // Items stored before the switches existed show everything they have.
+ assert.equal(sanitizePreviewState(buildDemoState()).product.items[0].show_images,true)
+})
+test("website settings keep the media switches and the before/after cases",()=>{
+ const d=defaultSettings()
+ for(const key of ["showGallery","showVideos","showHeroMedia","showWorks"])assert.equal(d.website[key],true,key)
+ assert.deepEqual(d.website.cases,[])
+ const stored=normalizeSettings({version:2,website:{showGallery:false,showVideos:false,cases:[{id:"c1",title:"حالة",text:"وصف"},{id:"c2",title:"",text:"بلا عنوان"},{id:"c1",title:"مكرر",text:""}],pages:[{id:"home",visible:true}]}})
+ assert.equal(stored.website.showGallery,false)
+ assert.equal(stored.website.showVideos,false)
+ assert.equal(stored.website.showHeroMedia,true)
+ assert.deepEqual(stored.website.cases,[{id:"c1",title:"حالة",text:"وصف"}])
+ // A page that was never stored is visible; the works page is one of them.
+ assert.equal(stored.website.pages.find(page=>page.id==="works").visible,true)
+ assert.equal(validateWebsite({...d.website,cases:[{id:"c1",title:"",text:""}]})!==null,true)
+ assert.equal(validateWebsite({...d.website,cases:[{id:"c1",title:"عنوان",text:"x".repeat(301)}]})!==null,true)
+ assert.equal(validateWebsite({...d.website,cases:[{id:"c1",title:"عنوان",text:"وصف"}]}),null)
+})
+test("demo pictures fill the website's own places, and clearing the demo keeps what the owner entered",()=>{
+ const demo=buildDemoState()
+ assert.equal(demo.service.media["site-hero"].length,1)
+ assert.equal(demo.service.media["site-case-demo-case-1"].length,2)
+ assert.equal(demo.service.media["site-case-demo-case-1"][0].sort_order,1)
+ const filled=applyDemoSettings(defaultSettings())
+ assert.equal(filled.website.cases.length,2)
+ for(const entry of filled.website.cases){assert.ok(entry.id.startsWith(DEMO_PREFIX));assert.ok(entry.title.includes(DEMO_WORD));assert.ok(entry.text.includes(DEMO_WORD))}
+ assert.deepEqual(stripDemoSettings(filled).website.cases,[])
+ // The demo cases are the only ones shown with the demo pictures.
+ assert.deepEqual(caseViews(filled,demo).map(view=>view.id),["demo-case-1","demo-case-2"])
+ assert.equal(settingsArePristine(filled),false)
+ // Clearing removes the demo rows and the demo pictures only.
+ clearPreview()
+ const ownHero=m13Picture("own-hero",SITE_HERO_SLOT,1)
+ updatePreview("product",slice=>({...slice,items:[siteItem("own","p1","draft")],media:{own:[m13Picture("own-1","own",1)]}}))
+ updatePreview("service",()=>demo.service)
+ updatePreview("service",slice=>({...slice,media:{...slice.media,[SITE_HERO_SLOT]:[ownHero]}}))
+ clearDemoPreview()
+ const after=previewSnapshot()
+ assert.deepEqual(after.product.items.map(item=>item.id),["own"])
+ assert.deepEqual(after.product.media.own.map(entry=>entry.id),["own-1"])
+ assert.equal(after.service.items.length,0)
+ assert.deepEqual(after.service.media[SITE_HERO_SLOT].map(entry=>entry.id),["own-hero"])
+ assert.deepEqual(Object.keys(after.service.media),[SITE_HERO_SLOT])
+ // The preview is not empty while it holds the owner's hero picture, so the demo is never loaded over it.
+ assert.equal(previewIsEmpty(),false)
+ clearPreview()
+ assert.equal(previewIsEmpty(),true)
 })

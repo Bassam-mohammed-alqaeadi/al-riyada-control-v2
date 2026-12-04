@@ -253,6 +253,18 @@
 .rp-input:disabled, .rp-select:disabled, .rp-textarea:disabled { opacity: .6; cursor: not-allowed; }
 .rp-check { display: inline-flex; align-items: center; gap: 10px; font-size: 13.5px; font-weight: 700; color: var(--rp-ink-2); }
 .rp-check input { width: 18px; height: 18px; accent-color: var(--rp-gold-strong); }
+.rp-switches { display: grid; gap: 14px; }
+.rp-switch { display: flex; align-items: flex-start; gap: 12px; }
+.rp-switch-btn { flex: none; display: inline-flex; align-items: center; min-height: 32px; padding: 0; border: 0; background: none; cursor: pointer; }
+.rp-switch-btn:disabled { cursor: not-allowed; opacity: .55; }
+.rp-switch-track { position: relative; width: 44px; height: 26px; border-radius: 999px; border: 1px solid var(--rp-border-2); background: var(--rp-surface-3); transition: background-color 150ms ease-out, border-color 150ms ease-out; }
+.rp-switch-thumb { position: absolute; top: 2px; inset-inline-start: 2px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(8, 10, 34, .3); transition: inset-inline-start 150ms ease-out; }
+.rp-switch-btn[aria-checked="true"] .rp-switch-track { border-color: var(--rp-gold-strong); background: var(--rp-gold-strong); }
+.rp-switch-btn[aria-checked="true"] .rp-switch-thumb { inset-inline-start: 22px; }
+.rp-switch-btn:focus-visible .rp-switch-track { outline: 2px solid var(--rp-gold-strong); outline-offset: 2px; }
+.rp-switch-text { display: grid; gap: 2px; padding-top: 5px; font-size: 13.5px; font-weight: 700; color: var(--rp-ink-2); }
+.rp-switch-text label { cursor: pointer; }
+.rp-switch-text small { font-size: 12px; font-weight: 500; color: var(--rp-ink-3); }
 .rp-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .rp-form-grid .rp-span-2 { grid-column: 1 / -1; }
 .rp-form-stack { display: grid; gap: 16px; }
@@ -410,7 +422,9 @@
 .rp-section > h3::after { content: ""; flex: 1; height: 1px; background: var(--rp-border); }
 
 /* ---------- media ---------- */
-.rp-drop { display: grid; justify-items: center; gap: 8px; padding: 26px 18px; border-radius: 18px; border: 1.5px dashed var(--rp-border-2); background: var(--rp-surface-2); text-align: center; transition: border-color 150ms ease-out, background-color 150ms ease-out; }
+.rp-drop { display: grid; justify-items: center; gap: 8px; padding: 26px 18px; border-radius: 18px; border: 1.5px dashed var(--rp-border-2); background: var(--rp-surface-2); text-align: center; cursor: pointer; transition: border-color 150ms ease-out, background-color 150ms ease-out; }
+.rp-drop:focus-visible { outline: 2px solid var(--rp-gold-strong); outline-offset: 2px; }
+.rp-drop[aria-disabled="true"] { cursor: not-allowed; }
 .rp-drop[data-drag="true"] { border-color: var(--rp-gold-strong); background: var(--rp-gold-soft); }
 .rp-drop strong { font-size: 14.5px; font-weight: 800; }
 .rp-drop small { font-size: 12px; color: var(--rp-ink-3); }
@@ -425,6 +439,9 @@
 .rp-media-body small { font-size: 11.5px; color: var(--rp-ink-3); }
 .rp-media-actions { display: flex; gap: 6px; }
 .rp-media-actions .rp-btn { flex: 1; }
+.rp-media-grip { cursor: grab; touch-action: none; }
+.rp-media-grip:active { cursor: grabbing; }
+.rp-media--dragging { position: relative; z-index: 5; opacity: .92; box-shadow: 0 14px 30px rgba(8, 10, 34, .22); }
 
 /* ---------- misc ---------- */
 .rp-muted { font-size: 13px; color: var(--rp-ink-3); }
@@ -640,7 +657,7 @@ html:has(dialog.rp-drawer[open], dialog.rp-palette[open]) { overflow: hidden; }
   .rp-matrix-row .rp-seg button { flex: 1; padding-inline: 6px; }
   .rp-attention li, .rp-steps li { flex-wrap: wrap; }
   /* Every control is at least 44px tall on the phone layout. */
-  .rp[data-density] :is(.rp-btn-sm, .rp-btn-icon.rp-btn-sm, .rp-seg button, .rp-chip, .rp-tabs a, .rp-check, .rp-pick-card) { min-height: 44px; }
+  .rp[data-density] :is(.rp-btn-sm, .rp-btn-icon.rp-btn-sm, .rp-seg button, .rp-chip, .rp-tabs a, .rp-check, .rp-pick-card, .rp-switch-btn) { min-height: 44px; }
   .rp[data-density] .rp-btn-icon.rp-btn-sm, .rp[data-density] .rp-pick-card { width: 44px; }
 }
 

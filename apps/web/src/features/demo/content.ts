@@ -19,6 +19,12 @@ export const DEMO_PREFIX = "demo-"
 export const DEMO_TEAM_PREFIX = "demo-member-"
 export const DEMO_ACTIVITY_PREFIX = "demo-activity-"
 
+// The before/after cases of the works page. Their pictures are demo media kept with the catalog (see preview-store).
+export const demoCases = [
+  { id: "demo-case-1", title: "مكافحة الصراصير في مطبخ (حالة تجريبية)", text: "وصف تجريبي للمعاينة فقط: يكتب المالك هنا ما كان عليه الوضع قبل التنفيذ." },
+  { id: "demo-case-2", title: "تعقيم خزان مياه (حالة تجريبية)", text: "وصف تجريبي للمعاينة فقط: يكتب المالك هنا ما كان عليه الوضع قبل التنفيذ." },
+]
+
 export const demoWebsiteTexts = {
   heroTitle: "بيئة آمنة ونظيفة لمنزلك ومنشأتك (عنوان تجريبي)",
   announcement: "شريط إعلان تجريبي للمعاينة فقط — يُمسح مع بيانات المعاينة.",
@@ -109,6 +115,7 @@ export function applyDemoWebsite(website: Website): Website {
     why: website.why.length === 0 ? demoWhy.map(entry => ({ ...entry })) : website.why,
     stats: website.stats.length === 0 ? demoStats.map(entry => ({ ...entry })) : website.stats,
     reviews: website.reviews.length === 0 ? demoReviews.map(entry => ({ ...entry })) : website.reviews,
+    cases: website.cases.length === 0 ? demoCases.map(entry => ({ ...entry })) : website.cases,
   }
 }
 
@@ -133,6 +140,7 @@ export function stripDemoWebsite(website: Website): Website {
     why: without(website.why, demoWhy),
     stats: without(website.stats, demoStats),
     reviews: without(website.reviews, demoReviews),
+    cases: without(website.cases, demoCases),
   }
 }
 
@@ -180,7 +188,7 @@ export const isDemoActivity = (entry: ActivityEntry) => entry.id.startsWith(DEMO
 export function settingsArePristine(settings: PanelSettings): boolean {
   const { company, website } = settings
   return settings.coverage.length === 0
-    && website.why.length === 0 && website.stats.length === 0 && website.reviews.length === 0
+    && website.why.length === 0 && website.stats.length === 0 && website.reviews.length === 0 && website.cases.length === 0
     && !website.heroTitle.trim() && !website.announcement.trim() && !website.about.trim() && !website.safety.trim() && !website.guarantee.trim()
     && !website.seoTitle.trim() && !website.seoDescription.trim()
     && !website.social.facebook && !website.social.instagram && !website.social.x

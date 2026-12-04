@@ -13,7 +13,7 @@ import { activitySnapshot, recordActivity, replaceActivity } from "@/features/ac
 import { mutateTeam, teamSnapshot } from "@/features/team/store"
 import { usePreviewReady } from "@/features/preview/persist"
 import { DEMO_PREFIX, applyDemoSettings, demoActivity, demoTeam, isDemoActivity, isDemoMember, settingsArePristine, stripDemoSettings } from "@/features/demo/content"
-import { buildDemoState, clearPreview, demoCategories, previewIsEmpty, previewSnapshot, updatePreview, type PreviewState } from "./preview-store"
+import { buildDemoState, clearDemoPreview, demoCategories, previewIsEmpty, previewSnapshot, updatePreview, type PreviewState } from "./preview-store"
 
 // Remembers what the owner chose, so the demo is loaded once on a first visit and does not come back after he cleared it.
 export const DEMO_STATE_KEY = "riyada-preview-demo-state"
@@ -38,7 +38,17 @@ export function loadPreviewDemo() {
   const demo = buildDemoState()
   const categories = demoCategories()
   for (const kind of CATALOG_KINDS) updatePreview(kind, () => demo[kind])
-  mutateSettings(settings => ({ ...applyDemoSettings(settings), categories: withDemoCategories(settings, categories) }))
+  const current = getSettings()
+  const filled = applyDemoSettings(current)
+  mutateSettings(() => ({ ...filled, categories: withDemoCategories(current, categories) }))
+  // The demo pictures of the cases belong to the demo cases; when the owner already has cases of his own they are not added.
+  if (!filled.website.cases.some(entry => entry.id.startsWith(DEMO_PREFIX))) {
+    updatePreview("service", slice => {
+      const media = { ...slice.media }
+      for (const key of Object.keys(media)) if (key.startsWith("site-case-demo-")) delete media[key]
+      return { ...slice, media }
+    })
+  }
   loadBusinessDemo()
   mutateTeam(team => ({ ...team, members: [...team.members.filter(member => !isDemoMember(member)), ...demoTeam] }))
   const entries = [...demoActivity(new Date()), ...activitySnapshot().entries.filter(entry => !isDemoActivity(entry))].sort((first, second) => second.at.localeCompare(first.at))
@@ -48,7 +58,7 @@ export function loadPreviewDemo() {
 }
 
 export function clearPreviewDemo() {
-  clearPreview()
+  clearDemoPreview()
   clearBusiness()
   mutateSettings(settings => ({ ...stripDemoSettings(settings), categories: Object.fromEntries(CATALOG_KINDS.map(kind => [kind, settings.categories[kind].filter(category => !category.demo)])) as PanelSettings["categories"] }))
   mutateTeam(team => ({ ...team, members: team.members.filter(member => !isDemoMember(member)) }))

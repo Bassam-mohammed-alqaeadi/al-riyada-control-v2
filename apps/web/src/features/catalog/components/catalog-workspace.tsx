@@ -5,10 +5,9 @@
 import { useEffect, useMemo, useState, useSyncExternalStore, type CSSProperties, type FormEvent } from "react"
 import Link from "next/link"
 import { CheckCircle2, Download, FolderTree, Image as ImageIcon, Layers, LayoutGrid, List, Lock, Package, Plus, RefreshCw, Search, Trash2, UploadCloud } from "lucide-react"
-import { PanelBadge, PanelButton, PanelDrawer, PanelEmpty, PanelField, PanelForm, PanelNote, PanelSelect, PanelTextarea } from "@/features/panel/ui"
+import { PanelBadge, PanelButton, PanelDrawer, PanelEmpty, PanelField, PanelForm, PanelNote, PanelSelect, PanelSwitch, PanelTextarea } from "@/features/panel/ui"
 import { usePanel } from "@/features/panel/panel-provider"
 import { formatDate } from "@/lib/format"
-import { fileToDataUrl } from "@/lib/file"
 import { datedName, downloadCsv } from "@/lib/download"
 import { createPortal } from "react-dom"
 import { getIdentity, mutateIdentity, uploadIdentity, deleteIdentity, messageFor, IdentityError } from "@/features/identity/api"
@@ -18,7 +17,8 @@ import { CategoryEditorForm, CategoryManager } from "@/features/settings/compone
 import { categoryType, nextItemCode, statusSetting, type Category, type PanelSettings } from "@/features/settings/model"
 import { useAccess } from "@/features/team/store"
 import { recordActivity } from "@/features/activity/store"
-import { MEDIA_PER_ITEM, filterItems, formatAmount, formatBytes, kindLabels, kindSingular, mediaAccept, mediaKindFor, mediaLabels, mediaLimits, priceModeLabels, validExternalUrl, validateDraft, valueLabel, type AttributeValue, type CatalogDraft, type CatalogField, type CatalogFilters, type CatalogItem, type CatalogKind, type CatalogMedia, type CatalogStatus, type MediaKind } from "../model"
+import { MEDIA_PER_ITEM, filterItems, formatAmount, formatBytes, kindLabels, kindSingular, mediaAccept, mediaKindFor, mediaLabels, priceModeLabels, validExternalUrl, validateDraft, valueLabel, type AttributeValue, type CatalogDraft, type CatalogField, type CatalogFilters, type CatalogItem, type CatalogKind, type CatalogMedia, type CatalogStatus, type MediaKind } from "../model"
+import { mediaFileIssue, mediaFromFile, prepareMediaFile } from "../media-tools"
 import { clearPreviewDemo, loadPreviewDemo } from "../demo"
 import { previewIsEmpty, updatePreview, type PreviewSlice } from "../preview-store"
 import { usePreviewSlice, usePreviewState } from "../use-preview"
@@ -30,12 +30,16 @@ type Loaded = { items: CatalogItem[]; page: number; lastPage: number; total: num
 type Remote = { key: string; data?: Loaded; error?: string }
 type Editor = { kind: "item"; item?: CatalogItem } | { kind: "details"; item: CatalogItem } | { kind: "categories" }
 type MediaState = { itemId: string; token: number; list: CatalogMedia[]; error?: string }
+// What the owner lets visitors see of an item's media; the pilot server keeps neither switch yet.
+type ItemDisplay = { images: boolean; videos: boolean }
 type EditorActions = {
   close: () => void
-  saveItem: (draft: CatalogDraft, password: string, existing: CatalogItem | undefined, files: File[]) => Promise<void>
+  saveItem: (draft: CatalogDraft, password: string, existing: CatalogItem | undefined, files: File[], display: ItemDisplay) => Promise<void>
   upload: (itemId: string, files: File[], password: string) => void
   link: (itemId: string, url: string, mediaKind: MediaKind, title: string, password: string) => void
   move: (itemId: string, index: number, direction: -1 | 1, password: string) => void
+  reorder: (itemId: string, ids: string[], password: string) => void
+  describe: (itemId: string, media: CatalogMedia, alt: string) => void
   remove: (itemId: string, media: CatalogMedia, password: string) => void
   reloadMedia: () => void
 }
@@ -48,6 +52,7 @@ function subscribeNarrow(onChange: () => void) {
 }
 const isNarrow = () => window.matchMedia(NARROW_QUERY).matches
 const failure = (error: unknown) => error instanceof IdentityError ? messageFor(error) : error instanceof Error ? error.message : messageFor(error)
+const byOrder = (list: CatalogMedia[]) => [...list].sort((first, second) => first.sort_order - second.sort_order)
 const publishedLabel = (item: CatalogItem) => item.status !== "published" ? "غير منشور" : item.published_at && !Number.isNaN(Date.parse(item.published_at)) ? "نُشر في " + formatDate(item.published_at, { dateStyle: "medium" }) : "منشور"
 const tabs = [{ id: "products", kind: "product" }, { id: "services", kind: "service" }, { id: "bundles", kind: "bundle" }] as const
 
@@ -158,7 +163,8 @@ function CatalogPanel({ kind, newItem, remote, canEdit, requiresPassword }: { ki
   const error = remote && result?.key === requestKey ? result.error : undefined
   // Loading is derived from the last resolved response, so no state is set synchronously inside the effect.
   const loadedMedia = mediaState && mediaState.itemId === editingItemId && mediaState.token === mediaReload ? mediaState : null
-  const media: CatalogMedia[] = !editingItemId ? [] : remote ? (loadedMedia ? loadedMedia.list : []) : (preview.media[editingItemId] ?? [])
+  // The list is always shown in the owner's order, so a swap of two positions shows at once in the panel too.
+  const media: CatalogMedia[] = !editingItemId ? [] : byOrder(remote ? (loadedMedia ? loadedMedia.list : []) : (preview.media[editingItemId] ?? []))
   const mediaLoading = remote && !!editingItemId && !loadedMedia
   const mediaError = loadedMedia?.error
   const mediaCount = (item: CatalogItem) => remote ? item.media_count : (preview.media[item.id]?.length ?? 0)
@@ -170,7 +176,7 @@ function CatalogPanel({ kind, newItem, remote, canEdit, requiresPassword }: { ki
   function update() { setRefresh(value => value + 1) }
   function open(next: Editor) { setNotice(null); setEditor(next); setEditorSession(value => value + 1) }
   function success(message: string) { setEditor(null); setNotice(null); update(); toast("success", message) }
-  function currentMedia(itemId: string) { return remote ? (mediaState && mediaState.itemId === itemId ? mediaState.list : []) : (preview.media[itemId] ?? []) }
+  function currentMedia(itemId: string) { return byOrder(remote ? (mediaState && mediaState.itemId === itemId ? mediaState.list : []) : (preview.media[itemId] ?? [])) }
   function commitMedia(itemId: string, next: CatalogMedia[]) {
     if (remote) setMediaState(old => old && old.itemId === itemId ? { ...old, list: next, error: undefined } : old)
     else patch(slice => ({ ...slice, media: { ...slice.media, [itemId]: next } }))
@@ -183,24 +189,27 @@ function CatalogPanel({ kind, newItem, remote, canEdit, requiresPassword }: { ki
     let next = currentMedia(itemId)
     if (next.length + files.length > MEDIA_PER_ITEM) throw new Error("الحد الأقصى " + MEDIA_PER_ITEM + " وسائط لكل عنصر.")
     for (const file of files) {
-      const mediaKind = mediaKindFor(file.type)
-      if (!mediaKind) throw new Error("نوع الملف غير مدعوم: " + file.name)
-      if (file.size > mediaLimits[mediaKind].megabytes * 1024 * 1024) throw new Error("حجم " + file.name + " يتجاوز " + mediaLimits[mediaKind].megabytes + " م.ب.")
+      const issue = mediaFileIssue(file)
+      if (issue) throw new Error(issue)
+      // A large photo is made smaller first, so the size limit is checked on the file that is really stored.
+      const prepared = await prepareMediaFile(file)
+      const sized = mediaFileIssue(prepared.file)
+      if (sized) throw new Error(sized)
       if (remote) {
         const form = new FormData()
-        form.set("media_kind", mediaKind)
-        form.set("file", file)
+        form.set("media_kind", mediaKindFor(prepared.file.type) ?? "")
+        form.set("file", prepared.file)
         if (requiresPassword) form.set("current_password", password)
         const { data } = await uploadIdentity<CatalogMedia>("catalog/" + kind + "/items/" + itemId + "/media", form)
         if (!data || typeof data.id !== "string" || typeof data.url !== "string") throw new IdentityError(502)
         next = [...next, data]
       } else {
-        next = [...next, { id: crypto.randomUUID(), item_id: itemId, media_kind: mediaKind, source: "upload", url: await fileToDataUrl(file), mime_type: file.type, size_bytes: file.size, title: null, title_en: null, sort_order: next.length + 1 }]
+        next = [...next, await mediaFromFile(prepared, itemId, next.length + 1)]
       }
       commitMedia(itemId, next)
     }
   }
-  async function saveItem(draft: CatalogDraft, password: string, existing: CatalogItem | undefined, files: File[]) {
+  async function saveItem(draft: CatalogDraft, password: string, existing: CatalogItem | undefined, files: File[], display: ItemDisplay) {
     if (busy || !loaded) return
     setBusy(true); setNotice(null)
     try {
@@ -217,7 +226,7 @@ function CatalogPanel({ kind, newItem, remote, canEdit, requiresPassword }: { ki
         }
       } else {
         if (preview.items.some(row => row.code.toUpperCase() === draft.code.toUpperCase() && row.id !== existing?.id)) throw new Error("تعذر توليد مرجع فريد. أعد فتح النموذج وحاول مرة أخرى.")
-        const item: CatalogItem = { ...draft, id: existing?.id ?? crypto.randomUUID(), revision: (existing?.revision ?? 0) + 1, currency_code: existing?.currency_code ?? loaded.currency, published_at: draft.status === "published" ? (existing?.published_at ?? new Date().toISOString()) : null, published_by: null, media_count: existing?.media_count ?? 0 }
+        const item: CatalogItem = { ...draft, id: existing?.id ?? crypto.randomUUID(), revision: (existing?.revision ?? 0) + 1, currency_code: existing?.currency_code ?? loaded.currency, published_at: draft.status === "published" ? (existing?.published_at ?? new Date().toISOString()) : null, published_by: null, media_count: existing?.media_count ?? 0, show_images: display.images, show_videos: display.videos }
         itemId = item.id
         patch(slice => ({ ...slice, items: [item, ...slice.items.filter(row => row.id !== item.id)] }))
       }
@@ -277,6 +286,30 @@ function CatalogPanel({ kind, newItem, remote, canEdit, requiresPassword }: { ki
     } catch (error) { setNotice({ tone: "error", message: failure(error) }) }
     finally { setBusy(false) }
   }
+  // Dragging the cards: the whole list is renumbered, and only the entries that really changed are sent to the server.
+  async function reorderMedia(itemId: string, ids: string[], password: string) {
+    if (busy || !requirePassword(password)) return
+    const list = currentMedia(itemId)
+    const byId = new Map(list.map(entry => [entry.id, entry]))
+    const ordered = ids.map(id => byId.get(id)).filter((entry): entry is CatalogMedia => !!entry)
+    if (ordered.length !== list.length) return
+    const next = ordered.map((entry, index) => ({ ...entry, sort_order: index + 1 }))
+    const changed = next.filter((entry, index) => entry.id !== list[index].id)
+    if (changed.length === 0) return
+    setBusy(true); setNotice(null)
+    try {
+      if (remote) {
+        for (const entry of changed) await mutateIdentity("catalog/" + kind + "/items/" + itemId + "/media/" + entry.id, "PATCH", { title: entry.title, title_en: entry.title_en, sort_order: entry.sort_order, ...confirm(password) })
+      }
+      commitMedia(itemId, next)
+    } catch (error) { setNotice({ tone: "error", message: failure(error) }) }
+    finally { setBusy(false) }
+  }
+  // The description of a picture for visitors who cannot see it. The pilot server has no field for it yet.
+  function describeMedia(itemId: string, entry: CatalogMedia, alt: string) {
+    if (remote || busy) return
+    commitMedia(itemId, currentMedia(itemId).map(item => item.id === entry.id ? { ...item, alt: alt || null } : item))
+  }
   async function removeMedia(itemId: string, entry: CatalogMedia, password: string) {
     if (busy || !requirePassword(password)) return
     setBusy(true); setNotice(null)
@@ -332,7 +365,7 @@ function CatalogPanel({ kind, newItem, remote, canEdit, requiresPassword }: { ki
     toast("success", "تم تجهيز ملف CSV لعدد " + rows.length + " عنصر.")
   }
 
-  const actions: EditorActions = { close, saveItem, upload: uploadMedia, link: linkMedia, move: moveMedia, remove: removeMedia, reloadMedia: () => setMediaReload(value => value + 1) }
+  const actions: EditorActions = { close, saveItem, upload: uploadMedia, link: linkMedia, move: moveMedia, reorder: reorderMedia, describe: describeMedia, remove: removeMedia, reloadMedia: () => setMediaReload(value => value + 1) }
   const hasFilters = Boolean(filters.q || filters.status || filters.category)
   const publishedHere = loaded?.items.filter(item => item.status === "published").length ?? 0
   const editorItem = editor && "item" in editor ? editor.item : undefined
@@ -595,18 +628,22 @@ function CatalogEditor({ editor, kind, categories, settings, currency, statusOpt
       onUpload={files => { if (item) actions.upload(item.id, files, password) }}
       onLink={(url, mediaKind, title) => { if (item) actions.link(item.id, url, mediaKind, title, password) }}
       onMove={(index, direction) => { if (item) actions.move(item.id, index, direction, password) }}
+      onReorder={ids => { if (item) actions.reorder(item.id, ids, password) }}
+      onDescribe={(entry, alt) => { if (item) actions.describe(item.id, entry, alt) }}
       onRemove={entry => { if (item) actions.remove(item.id, entry, password) }}
       onReload={actions.reloadMedia}
+      altText={!remote}
     />
   )
   return (
     <>
       {remote && requiresPassword && <PanelField label="كلمة مرور المالك الحالية" hint="تؤكد بها كل حفظ أو تعديل وسائط في هذا النموذج." type="password" value={password} maxLength={72} autoComplete="current-password" onChange={event => setPassword(event.target.value)} />}
       {remote && !requiresPassword && canEdit && <PanelNote tone="info">تدير الكتالوج بصلاحية مفوضة؛ لا يلزم تأكيد كلمة المرور.</PanelNote>}
+      {remote && <PanelNote tone="info">وصف الصور ومفاتيح إظهار الوسائط للزائر تُحفظ في المعاينة فقط؛ خادم التجربة لا يدعمها بعد.</PanelNote>}
       {notice && <PanelNote tone={notice.tone === "error" ? "danger" : notice.tone === "success" ? "success" : "info"} action={<PanelButton size="sm" variant="ghost" onClick={onDismiss}>إخفاء</PanelButton>}>{notice.message}</PanelNote>}
       {editor.kind === "details"
         ? <><ItemDetails item={editor.item} category={categories.find(category => category.id === editor.item.type_id)} settings={settings} />{manager}</>
-        : <><ItemEditor formId="catalog-item-form" kind={kind} item={item} categories={categories} settings={settings} busy={busy} currency={currency} statusOptions={statusOptions} suggestedCode={suggestedCode} onSave={(draft, files) => actions.saveItem(draft, password, item, files)} onChange={onDismiss} />{item ? manager : null}</>}
+        : <><ItemEditor formId="catalog-item-form" kind={kind} item={item} remote={remote} categories={categories} settings={settings} busy={busy} currency={currency} statusOptions={statusOptions} suggestedCode={suggestedCode} onSave={(draft, files, display) => actions.saveItem(draft, password, item, files, display)} onChange={onDismiss} />{item ? manager : null}</>}
     </>
   )
 }
@@ -645,9 +682,9 @@ function PropertyInput({ field, value, onChange }: { field: CatalogField; value:
   )
 }
 
-function ItemEditor({ formId, kind, item, categories, settings, busy, currency, statusOptions, suggestedCode, onSave, onChange }: {
-  formId: string; kind: CatalogKind; item?: CatalogItem; categories: Category[]; settings: PanelSettings; busy: boolean; currency: string
-  statusOptions: PanelSettings["statuses"]; suggestedCode: string; onSave: (draft: CatalogDraft, files: File[]) => Promise<void>; onChange: () => void
+function ItemEditor({ formId, kind, item, remote, categories, settings, busy, currency, statusOptions, suggestedCode, onSave, onChange }: {
+  formId: string; kind: CatalogKind; item?: CatalogItem; remote: boolean; categories: Category[]; settings: PanelSettings; busy: boolean; currency: string
+  statusOptions: PanelSettings["statuses"]; suggestedCode: string; onSave: (draft: CatalogDraft, files: File[], display: ItemDisplay) => Promise<void>; onChange: () => void
 }) {
   const [categoryId, setCategoryId] = useState(item?.type_id ?? (categories.length === 1 ? categories[0].id : ""))
   const [mode, setMode] = useState<"fixed" | "quote">(item?.price_mode ?? (kind === "service" ? "quote" : "fixed"))
@@ -655,6 +692,7 @@ function ItemEditor({ formId, kind, item, categories, settings, busy, currency, 
   const [attrs, setAttrs] = useState<Record<string, AttributeValue>>(item?.attributes ?? {})
   const [files, setFiles] = useState<File[]>([])
   const [creating, setCreating] = useState(false)
+  const [display, setDisplay] = useState<ItemDisplay>({ images: item?.show_images !== false, videos: item?.show_videos !== false })
   // The editor only renders after the user opens it in the browser, so the document is always available here. The
   // sheet is portalled into the panel root to keep its colours and to stay outside the item form.
   const portal = typeof document === "undefined" ? null : (document.querySelector(".rp") ?? document.body)
@@ -668,7 +706,7 @@ function ItemEditor({ formId, kind, item, categories, settings, busy, currency, 
     event.preventDefault()
     if (event.target !== event.currentTarget) return
     const form = event.currentTarget, data = new FormData(form), text = (key: string) => String(data.get(key) ?? "").trim()
-    await onSave({ type_id: categoryId, code: item?.code ?? suggestedCode, name: text("name"), name_en: text("name_en") || null, category: null, description: text("description") || null, description_en: text("description_en") || null, price_mode: mode, amount: mode === "fixed" ? text("amount") : null, status, attributes: attrs }, files)
+    await onSave({ type_id: categoryId, code: item?.code ?? suggestedCode, name: text("name"), name_en: text("name_en") || null, category: null, description: text("description") || null, description_en: text("description_en") || null, price_mode: mode, amount: mode === "fixed" ? text("amount") : null, status, attributes: attrs }, files, display)
   }
   const statuses = statusOptions.some(option => option.key === status) ? statusOptions : [...statusOptions, statusSetting(settings, status)]
   return (
@@ -723,6 +761,15 @@ function ItemEditor({ formId, kind, item, categories, settings, busy, currency, 
           </PanelSelect>
           {status === "published" && <PanelNote tone="gold">النشر يسجل العنصر كمنشور باسمك وتاريخه، ويظهر للزوار عند إطلاق الموقع العام. لتعديله لاحقاً أعده إلى حالة أخرى.</PanelNote>}
         </section>
+        {item && !remote && (
+          <section className="rp-section">
+            <h3>ما يظهر للزائر</h3>
+            <div className="rp-switches">
+              <PanelSwitch label="إظهار صور هذا العنصر" hint="في صفحته وفي بطاقات القوائم. لا يظهر شيء إن لم ترفع صورة." checked={display.images} disabled={busy} onChange={next => setDisplay(current => ({ ...current, images: next }))} />
+              <PanelSwitch label="إظهار فيديوهات هذا العنصر" hint="في صفحته فقط." checked={display.videos} disabled={busy} onChange={next => setDisplay(current => ({ ...current, videos: next }))} />
+            </div>
+          </section>
+        )}
         {!item && (
           <section className="rp-section">
             <h3>الصور والملفات</h3>

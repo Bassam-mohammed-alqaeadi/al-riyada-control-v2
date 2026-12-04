@@ -6,7 +6,7 @@ import type { ReactNode } from "react"
 import Link from "next/link"
 import { ArrowLeft, BadgeCheck, Bug, Building2, Bird, Check, ChevronDown, Droplets, Home, Layers, MapPin, Package, Rat, Search, ShieldCheck, Sparkles, SprayCan, Star, Trees, Wrench, X, type LucideIcon } from "lucide-react"
 import { useSettings } from "@/features/settings/store"
-import { mediaSrc, type CatalogItem, type CatalogKind, type CatalogMedia } from "@/features/catalog/model"
+import { mediaThumb, type CatalogItem, type CatalogKind, type CatalogMedia } from "@/features/catalog/model"
 import { coverImage, excerpt, iconFor, kindCount, kindPlural, kindRoute, pageVisible, priceLabel, propertyRows, type CategoryView, type ItemView, type SiteIcon } from "../model"
 import type { WebsitePageId, WebsiteReview, WebsiteStat, WebsiteWhy } from "@/features/settings/model"
 
@@ -82,7 +82,7 @@ export function ItemThumb({ kind, item, cover }: { kind: CatalogKind; item: Cata
   if (cover) {
     // Owner-uploaded files and external links are served as they are; no image optimizer applies.
     // eslint-disable-next-line @next/next/no-img-element
-    return <img className="st-thumb-img" src={mediaSrc(cover)} alt="" loading="lazy" />
+    return <img className="st-thumb-img" src={mediaThumb(cover)} alt="" loading="lazy" />
   }
   return <span className="st-thumb-icon"><SiteIconView icon={iconFor(category?.name ?? "", kind)} size={34} /></span>
 }

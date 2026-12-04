@@ -1,20 +1,19 @@
 "use client"
 
 // One product, service or bundle in full: pictures, description, the properties of its category, and the request action.
-import { useState } from "react"
 import Link from "next/link"
 import { ArrowLeft, ClipboardList, FileText, MapPin, MessageCircle, Tag } from "lucide-react"
-import { mediaSrc, videoEmbedUrl } from "@/features/catalog/model"
+import { mediaSrc, videoEmbedUrl, videoPoster } from "@/features/catalog/model"
 import { useSettings } from "@/features/settings/store"
 import { usePreviewState } from "@/features/catalog/use-preview"
 import { whatsappUrl } from "@/features/business/model"
-import { areaCount, findItem, hasFixedPrice, itemViews, kindPlural, kindRoute, propertyRows } from "../model"
+import { areaCount, coverImage, findItem, hasFixedPrice, itemViews, kindPlural, kindRoute, propertyRows } from "../model"
+import { ItemGallery } from "./item-gallery"
 import { ContactBand, FaqList, ItemCard, ItemThumb, PriceTag, SectionHead, SiteGuard, SiteMessage } from "./site-ui"
 
 export function SiteItem({ id }: { id: string }) {
   const settings = useSettings()
   const state = usePreviewState()
-  const [picked, setPicked] = useState(0)
   const view = findItem(settings, state, id)
   if (!view) return <SiteMessage title="هذا العنصر غير متاح" text="ربما أُوقف نشره أو تغيّر. تصفح الخدمات والمنتجات من الصفحة الرئيسية." />
   const { kind, item, category, media } = view
@@ -24,7 +23,6 @@ export function SiteItem({ id }: { id: string }) {
   const documents = media.filter(entry => entry.media_kind === "document")
   const rows = propertyRows(category, item)
   const related = category ? itemViews(settings, state, kind).filter(entry => entry.category?.id === category.id && entry.item.id !== item.id).slice(0, 4) : []
-  const active = images[Math.min(picked, Math.max(images.length - 1, 0))]
   const whatsapp = settings.company.whatsapp ? whatsappUrl(settings.company.whatsapp, "مرحباً " + settings.company.name + "، أرغب في الاستفسار عن: " + item.name + ".") : null
   const questions = settings.website.faq.slice(0, 3)
   return (
@@ -41,28 +39,12 @@ export function SiteItem({ id }: { id: string }) {
           </nav>
           <div className="st-detail">
             <div className="st-gallery">
-              <div className="st-gallery-main">
-                {active
-                  // Owner-uploaded files and external links are served as they are; no image optimizer applies.
-                  // eslint-disable-next-line @next/next/no-img-element
-                  ? <img src={mediaSrc(active)} alt={active.title ?? item.name} />
-                  : <ItemThumb kind={kind} item={item} />}
-              </div>
-              {images.length > 1 && (
-                <div className="st-gallery-thumbs">
-                  {images.map((image, index) => (
-                    <button key={image.id} type="button" aria-label={"الصورة " + (index + 1)} aria-pressed={index === picked} onClick={() => setPicked(index)}>
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={mediaSrc(image)} alt="" loading="lazy" />
-                    </button>
-                  ))}
-                </div>
-              )}
+              <ItemGallery images={images} name={item.name} fallback={<ItemThumb kind={kind} item={item} />} />
               {videos.map(video => {
                 const embed = videoEmbedUrl(video.url)
                 return embed
                   ? <iframe key={video.id} className="st-video" src={embed} title={video.title ?? item.name} loading="lazy" allowFullScreen referrerPolicy="no-referrer" />
-                  : <video key={video.id} className="st-video" src={mediaSrc(video)} controls preload="metadata" />
+                  : <video key={video.id} className="st-video" src={mediaSrc(video)} poster={videoPoster(video) ?? undefined} controls preload="metadata" aria-label={video.title ?? item.name} />
               })}
               {documents.length > 0 && (
                 <ul className="st-docs">
@@ -104,7 +86,7 @@ export function SiteItem({ id }: { id: string }) {
         <section className={"st-section" + (questions.length > 0 ? "" : " st-section--white")}>
           <div className="st-wrap">
             <SectionHead title="من نفس التصنيف" />
-            <div className="st-grid st-grid--4">{related.map(entry => <ItemCard key={entry.item.id} kind={kind} item={entry.item} cover={entry.media.find(image => image.media_kind === "image")} />)}</div>
+            <div className="st-grid st-grid--4">{related.map(entry => <ItemCard key={entry.item.id} kind={kind} item={entry.item} cover={coverImage(entry.media)} />)}</div>
           </div>
         </section>
       )}

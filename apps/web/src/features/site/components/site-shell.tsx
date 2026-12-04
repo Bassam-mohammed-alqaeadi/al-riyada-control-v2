@@ -22,7 +22,7 @@ export function SiteShell({ year, children }: { year: number; children: ReactNod
   const catalog = usePreviewState()
   const pathname = usePathname()
   const menu = useRef<HTMLDetailsElement>(null)
-  const pages = sitePages(settings)
+  const pages = sitePages(settings, catalog)
   const current = activePage(pathname)
   const { company, website } = settings
   const { tel, mail } = contactLinks(company)

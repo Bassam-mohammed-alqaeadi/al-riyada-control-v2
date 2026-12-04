@@ -10,7 +10,7 @@ export const SETTINGS_KEY = "riyada-panel-settings-v1"
 
 export type SectionId = "home" | "sales" | "customers" | "catalog" | "website" | "team" | "activity" | "operations" | "settings"
 export type ShortcutId = "add-product" | "add-service" | "add-bundle" | "categories" | "company" | "coverage"
-export type WebsitePageId = "home" | "about" | "products" | "services" | "bundles" | "faq" | "contact"
+export type WebsitePageId = "home" | "about" | "products" | "services" | "bundles" | "faq" | "contact" | "works"
 export type BadgeTone = "neutral" | "warn" | "info" | "success" | "danger" | "gold"
 
 export type Category = { id: string; key: string; name: string; description: string; fields: CatalogField[]; demo: boolean }
@@ -25,6 +25,8 @@ export type WebsiteFaq = { id: string; question: string; answer: string }
 export type WebsiteStat = { id: string; value: string; label: string }
 export type WebsiteWhy = { id: string; title: string; description: string }
 export type WebsiteReview = { id: string; name: string; area: string; text: string; rating: number }
+// One before/after case of the works page. Its two pictures are website media stored with the catalog media.
+export type WebsiteCase = { id: string; title: string; text: string }
 export type Website = {
   heroTitle: string
   heroSubtitle: string
@@ -43,12 +45,19 @@ export type Website = {
   faq: WebsiteFaq[]
   stats: WebsiteStat[]
   reviews: WebsiteReview[]
+  // What the owner shows of his media. Every switch is on by default and nothing appears without his own files.
+  showGallery: boolean
+  showVideos: boolean
+  showHeroMedia: boolean
+  showWorks: boolean
+  cases: WebsiteCase[]
 }
 export const MAX_STEPS = 6
 export const MAX_WHY = 6
 export const MAX_FAQ = 20
 export const MAX_STATS = 4
 export const MAX_REVIEWS = 12
+export const MAX_CASES = 12
 export type PanelSettings = {
   version: typeof SETTINGS_VERSION
   company: Company
@@ -64,7 +73,7 @@ export type PanelSettings = {
 export const SECTION_IDS: SectionId[] = ["home", "sales", "customers", "catalog", "website", "team", "activity", "operations", "settings"]
 export const LOCKED_SECTIONS: SectionId[] = ["home", "settings"]
 export const SHORTCUT_IDS: ShortcutId[] = ["add-product", "add-service", "add-bundle", "categories", "company", "coverage"]
-export const WEBSITE_PAGE_IDS: WebsitePageId[] = ["home", "about", "products", "services", "bundles", "faq", "contact"]
+export const WEBSITE_PAGE_IDS: WebsitePageId[] = ["home", "about", "products", "services", "bundles", "faq", "contact", "works"]
 export const LOCKED_PAGES: WebsitePageId[] = ["home", "contact"]
 export const SETTINGS_TABS = [
   { id: "categories", label: "التصنيفات" },
@@ -82,9 +91,10 @@ export const WEBSITE_TABS = [
   { id: "about", label: "من نحن والثقة" },
   { id: "faq", label: "الأسئلة الشائعة" },
   { id: "contact", label: "التواصل والظهور" },
+  { id: "media", label: "الصور والفيديو" },
 ] as const
 export type WebsiteTab = (typeof WEBSITE_TABS)[number]["id"]
-export const websitePageLabels: Record<WebsitePageId, string> = { home: "الرئيسية", about: "من نحن", products: "المنتجات", services: "الخدمات", bundles: "الباقات", faq: "الأسئلة الشائعة", contact: "تواصل معنا" }
+export const websitePageLabels: Record<WebsitePageId, string> = { home: "الرئيسية", about: "من نحن", products: "المنتجات", services: "الخدمات", bundles: "الباقات", faq: "الأسئلة الشائعة", contact: "تواصل معنا", works: "أعمالنا" }
 export const toneLabels: Record<BadgeTone, string> = { neutral: "محايد", warn: "تنبيه", info: "معلومة", success: "نجاح", danger: "خطر", gold: "ذهبي" }
 export const STATUS_KEYS: CatalogStatus[] = ["draft", "ready", "published", "archived"]
 export const LOCKED_STATUSES: CatalogStatus[] = ["draft", "published"]
@@ -141,6 +151,11 @@ export function defaultSettings(): PanelSettings {
       why: [],
       stats: [],
       reviews: [],
+      showGallery: true,
+      showVideos: true,
+      showHeroMedia: true,
+      showWorks: true,
+      cases: [],
     },
   }
 }
@@ -299,6 +314,14 @@ export function normalizeSettings(value: unknown): PanelSettings {
         const rating = typeof entry.rating === "number" && Number.isInteger(entry.rating) && entry.rating >= 1 && entry.rating <= 5 ? entry.rating : 5
         return name && reviewText ? { id, name, area: bounded(entry.area, 80), text: reviewText, rating } : null
       }),
+      showGallery: website.showGallery !== false,
+      showVideos: website.showVideos !== false,
+      showHeroMedia: website.showHeroMedia !== false,
+      showWorks: website.showWorks !== false,
+      cases: normalizeList(website.cases, MAX_CASES, [], (entry, id) => {
+        const title = text(entry.title, 80)
+        return title ? { id, title, text: bounded(entry.text, 300) } : null
+      }),
     },
   }
 }
@@ -419,11 +442,13 @@ export function validateWebsite(website: Website): string | null {
   if (website.faq.length > MAX_FAQ) return "الحد الأقصى " + MAX_FAQ + " سؤالاً."
   if (website.stats.length > MAX_STATS) return "الحد الأقصى " + MAX_STATS + " أرقام."
   if (website.reviews.length > MAX_REVIEWS) return "الحد الأقصى " + MAX_REVIEWS + " تقييماً."
+  if (website.cases.length > MAX_CASES) return "الحد الأقصى " + MAX_CASES + " حالة في أعمالنا."
   if (website.steps.some(step => !step.title.trim() || step.title.length > 80 || !step.description.trim() || step.description.length > 240)) return "أدخل عنوان كل خطوة ووصفها (العنوان حتى 80 حرفاً والوصف حتى 240 حرفاً)."
   if (website.why.some(entry => !entry.title.trim() || entry.title.length > 60 || !entry.description.trim() || entry.description.length > 200)) return "أدخل عنوان كل سبب ووصفه (العنوان حتى 60 حرفاً والوصف حتى 200 حرف)."
   if (website.faq.some(entry => !entry.question.trim() || entry.question.length > 160 || !entry.answer.trim() || entry.answer.length > 600)) return "أدخل كل سؤال وإجابته (السؤال حتى 160 حرفاً والإجابة حتى 600 حرف)."
   if (website.stats.some(entry => !entry.value.trim() || entry.value.length > 40 || !entry.label.trim() || entry.label.length > 60)) return "أدخل كل رقم ووصفه (الرقم حتى 40 حرفاً والوصف حتى 60 حرفاً)."
   if (website.reviews.some(entry => !entry.name.trim() || entry.name.length > 80 || !entry.text.trim() || entry.text.length > 500 || entry.area.length > 80 || !Number.isInteger(entry.rating) || entry.rating < 1 || entry.rating > 5)) return "أدخل اسم كل عميل ونص تقييمه (الاسم حتى 80 حرفاً والنص حتى 500 حرف)."
+  if (website.cases.some(entry => !entry.title.trim() || entry.title.length > 80 || entry.text.length > 300)) return "أدخل عنوان كل حالة في أعمالنا (العنوان حتى 80 حرفاً والوصف حتى 300 حرف)."
   return null
 }
 

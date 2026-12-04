@@ -5,11 +5,11 @@ export type CatalogStatus = "draft" | "ready" | "published" | "archived"
 export type AttributeValue = string | number | boolean | null
 export type CatalogField = { key:string; label:string; kind:"text"|"integer"|"boolean"|"select"; required:boolean; options?:{value:string;label:string}[]; showInList?:boolean }
 export type CatalogType = { id:string; key:string; name:string; version:number; fields:CatalogField[] }
-export type CatalogItem = { id:string; type_id:string; code:string; name:string; name_en:string|null; category:string|null; description:string|null; description_en:string|null; price_mode:"fixed"|"quote"; amount:string|null; currency_code:string; status:CatalogStatus; published_at:string|null; published_by:string|null; attributes:Record<string,AttributeValue>; revision:number; media_count:number }
+export type CatalogItem = { id:string; type_id:string; code:string; name:string; name_en:string|null; category:string|null; description:string|null; description_en:string|null; price_mode:"fixed"|"quote"; amount:string|null; currency_code:string; status:CatalogStatus; published_at:string|null; published_by:string|null; attributes:Record<string,AttributeValue>; revision:number; media_count:number; show_images?:boolean; show_videos?:boolean }
 export type CatalogDraft = Omit<CatalogItem,"id"|"currency_code"|"revision"|"published_at"|"published_by"|"media_count">
 export type CatalogFilters = {q:string;status:""|CatalogStatus;category:string;sort:"newest"|"name"}
 export type MediaKind = "image"|"video"|"document"
-export type CatalogMedia = { id:string; item_id:string; media_kind:MediaKind; source:"upload"|"external"; url:string; mime_type:string|null; size_bytes:number|null; title:string|null; title_en:string|null; sort_order:number }
+export type CatalogMedia = { id:string; item_id:string; media_kind:MediaKind; source:"upload"|"external"; url:string; mime_type:string|null; size_bytes:number|null; title:string|null; title_en:string|null; sort_order:number; alt?:string|null; thumb_url?:string|null; poster_url?:string|null }
 export const kindLabels:Record<CatalogKind,string> = {product:"المنتجات",service:"الخدمات",bundle:"الباقات"}
 export const kindSingular:Record<CatalogKind,string> = {product:"منتج",service:"خدمة",bundle:"باقة"}
 export const statusLabels:Record<CatalogStatus,string> = {draft:"مسودة",ready:"جاهز للنشر",published:"منشور",archived:"مؤرشف"}
@@ -91,6 +91,21 @@ export function videoEmbedUrl(url:string):string|null{
   if(host==="vimeo.com"){const id=parsed.pathname.slice(1);return /^[0-9]{5,15}$/.test(id)?"https://player.vimeo.com/video/"+id:null}
   return null
  }catch{return null}
+}
+/** What describes a picture to someone who cannot see it: what the owner wrote, or the name of the item. */
+export function mediaAlt(media:CatalogMedia,fallback:string){
+ return media.alt?.trim()||media.title?.trim()||fallback
+}
+/** The small copy of an image for cards and thumbnail strips; the full file when the owner has none. */
+export function mediaThumb(media:CatalogMedia){
+ return media.thumb_url||media.url
+}
+/** A still picture shown before a video plays: the poster the owner uploaded, or the one a video service publishes. */
+export function videoPoster(media:CatalogMedia){
+ if(media.poster_url)return media.poster_url
+ const embed=videoEmbedUrl(media.url)
+ const id=embed?.startsWith("https://www.youtube-nocookie.com/embed/")?embed.slice("https://www.youtube-nocookie.com/embed/".length):null
+ return id?"https://i.ytimg.com/vi/"+id+"/hqdefault.jpg":null
 }
 // Uploaded files are streamed by the API and proxied same-origin in the pilot; external links and local preview blobs pass through.
 export function mediaSrc(media:CatalogMedia){

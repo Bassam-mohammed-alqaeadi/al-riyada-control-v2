@@ -25,6 +25,18 @@ export function updatePreview(kind: CatalogKind, update: (slice: PreviewSlice) =
   emit()
 }
 export function clearPreview() { state = EMPTY; emit() }
+
+// Demo rows and demo pictures are removed; whatever the owner entered himself stays.
+const withoutDemo = (slice: PreviewSlice): PreviewSlice => {
+  const media = Object.fromEntries(Object.entries(slice.media)
+    .map(([key, list]) => [key, list.filter(entry => !entry.id.startsWith("demo-"))] as const)
+    .filter(([, list]) => list.length > 0))
+  return { items: slice.items.filter(item => !item.id.startsWith("demo-")), media }
+}
+export function clearDemoPreview() {
+  state = { product: withoutDemo(state.product), service: withoutDemo(state.service), bundle: withoutDemo(state.bundle) }
+  emit()
+}
 export function replacePreview(next: PreviewState) { state = next; emit() }
 
 // Reading back what was stored in the browser or supplied in a backup file: anything that does not fit the item or
@@ -59,6 +71,8 @@ function cleanItem(value: unknown): CatalogItem | null {
     price_mode: value.price_mode, amount, currency_code: text(value.currency_code, 3) ?? "YER",
     status: value.status as CatalogStatus, published_at: optional(value.published_at, 40), published_by: optional(value.published_by, 160),
     attributes, revision: count(value.revision) ?? 1, media_count: count(value.media_count) ?? 0,
+    // Items stored before the owner could switch media off show everything they have.
+    show_images: value.show_images !== false, show_videos: value.show_videos !== false,
   }
 }
 
@@ -72,8 +86,17 @@ function cleanMedia(value: unknown): CatalogMedia | null {
     id, item_id: itemId, media_kind: value.media_kind as MediaKind, source: value.source, url,
     mime_type: optional(value.mime_type, 160), size_bytes: count(value.size_bytes),
     title: optional(value.title, 200), title_en: optional(value.title_en, 200), sort_order: count(value.sort_order) ?? 0,
+    alt: optional(value.alt, 200),
+    thumb_url: imageUrl(value.thumb_url), poster_url: imageUrl(value.poster_url),
   }
 }
+
+// The small copy of an image and the poster of a video are pictures; nothing else is accepted for them.
+function imageUrl(value: unknown): string | null {
+  const url = optional(value, 16_000_000)
+  return url && /^(https:\/\/|data:image\/)/.test(url) ? url : null
+}
+
 
 /** A complete, well-formed state, or null when the stored value is not one. Invalid items and media are dropped. */
 export function sanitizePreviewState(value: unknown): PreviewState | null {
@@ -93,8 +116,9 @@ export function sanitizePreviewState(value: unknown): PreviewState | null {
   }
   return next
 }
+// Empty means no items and no media at all, the website's own pictures included: loading the demo replaces the slices.
 export function previewIsEmpty(value: PreviewState = state) {
-  return (Object.keys(value) as CatalogKind[]).every(kind => value[kind].items.length === 0)
+  return (Object.keys(value) as CatalogKind[]).every(kind => value[kind].items.length === 0 && Object.keys(value[kind].media).length === 0)
 }
 
 function cover(from: string, to: string, shape: "circles" | "bars" | "ring") {
@@ -192,6 +216,26 @@ const rows: Record<CatalogKind, DemoRow[]> = {
 }
 const prefixes: Record<CatalogKind, string> = { product: "PRD", service: "SRV", bundle: "BND" }
 
+// The website's own media places, shown with the demo: one picture for the home hero and the two pictures of each
+// demo case. The place names are the reserved identifiers of site/model.ts (SITE_HERO_SLOT and siteCaseSlot).
+function demoSiteMedia(): Record<string, CatalogMedia[]> {
+  const picture = (slot: string, order: number, url: string, title: string): CatalogMedia => ({
+    id: "demo-" + slot + "-" + order, item_id: slot, media_kind: "image", source: "upload", url, mime_type: "image/svg+xml",
+    size_bytes: null, title, title_en: null, sort_order: order, alt: title, thumb_url: null, poster_url: null,
+  })
+  return {
+    "site-hero": [picture("site-hero", 1, cover("#0f1136", "#1d6f5f", "ring"), "صورة تجريبية لواجهة الصفحة الرئيسية")],
+    "site-case-demo-case-1": [
+      picture("site-case-demo-case-1", 1, cover("#4a4a5a", "#141848", "bars"), "صورة تجريبية: قبل التنفيذ"),
+      picture("site-case-demo-case-1", 2, cover("#1d6f5f", "#ee952b", "circles"), "صورة تجريبية: بعد التنفيذ"),
+    ],
+    "site-case-demo-case-2": [
+      picture("site-case-demo-case-2", 1, cover("#5a4a4a", "#7155a5", "circles"), "صورة تجريبية: قبل التنفيذ"),
+      picture("site-case-demo-case-2", 2, cover("#2b6cb0", "#1d6f5f", "ring"), "صورة تجريبية: بعد التنفيذ"),
+    ],
+  }
+}
+
 // Every demo item is labelled as demo content; the owner replaces it with real products and services.
 export function buildDemoState(): PreviewState {
   const next: PreviewState = { product: emptySlice(), service: emptySlice(), bundle: emptySlice() }
@@ -200,15 +244,17 @@ export function buildDemoState(): PreviewState {
     const items = rows[kind].map((row, index) => {
       const id = "demo-" + kind + "-" + (index + 1)
       const code = prefixes[kind] + "-" + String(index + 1).padStart(4, "0")
-      media[id] = row.covers.map((url, position) => ({ id: `${id}-media-${position + 1}`, item_id: id, media_kind: "image", source: "upload", url, mime_type: "image/svg+xml", size_bytes: null, title: "صورة تجريبية " + (position + 1), title_en: null, sort_order: position + 1 }))
+      media[id] = row.covers.map((url, position) => ({ id: `${id}-media-${position + 1}`, item_id: id, media_kind: "image", source: "upload", url, mime_type: "image/svg+xml", size_bytes: null, title: "صورة تجريبية " + (position + 1), title_en: null, sort_order: position + 1, alt: "صورة تجريبية " + (position + 1), thumb_url: null, poster_url: null }))
       return {
         id, type_id: row.category, code, name: row.name, name_en: row.name_en, category: null,
         description: row.description, description_en: "Demo item for preview only.",
         price_mode: row.price_mode, amount: row.amount, currency_code: "YER", status: row.status,
         published_at: row.published_at, published_by: null, attributes: row.attributes, revision: 1, media_count: row.covers.length,
+        show_images: true, show_videos: true,
       } satisfies CatalogItem
     })
     next[kind] = { items, media }
   }
+  next.service = { ...next.service, media: { ...next.service.media, ...demoSiteMedia() } }
   return next
 }

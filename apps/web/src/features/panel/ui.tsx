@@ -142,6 +142,25 @@ export function PanelEmpty({ icon, title, description, action }: { icon: ReactNo
   )
 }
 
+// An on/off switch with a clear state for everyone: a real button with role="switch", a visible track, and the
+// label beside it (clicking the label presses the switch). It is used where a setting turns something on for visitors.
+export function PanelSwitch({ checked, onChange, label, hint, disabled, id }: { checked: boolean; onChange: (next: boolean) => void; label: string; hint?: string; disabled?: boolean; id?: string }) {
+  const generated = useId()
+  const switchId = id ?? generated
+  const hintId = hint ? switchId + "-hint" : undefined
+  return (
+    <div className="rp-switch">
+      <button type="button" id={switchId} role="switch" aria-checked={checked} aria-describedby={hintId} className="rp-switch-btn" disabled={disabled} onClick={() => onChange(!checked)}>
+        <span className="rp-switch-track" aria-hidden="true"><span className="rp-switch-thumb" /></span>
+      </button>
+      <div className="rp-switch-text">
+        <label htmlFor={switchId}>{label}</label>
+        {hint && <small id={hintId}>{hint}</small>}
+      </div>
+    </div>
+  )
+}
+
 export function PanelBadge({ tone, children }: { tone?: "success" | "info" | "warn" | "danger" | "gold" | "neutral"; children: ReactNode }) {
   return <span className="rp-badge" data-tone={tone === "neutral" ? undefined : tone}>{children}</span>
 }

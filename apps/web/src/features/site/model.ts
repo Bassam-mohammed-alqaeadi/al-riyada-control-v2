@@ -6,8 +6,8 @@ import type { Category, Company, PanelSettings, WebsitePageId } from "@/features
 import type { PreviewState } from "@/features/catalog/preview-store"
 import type { SaleRequest } from "@/features/business/model"
 
-export const sitePageHrefs: Record<WebsitePageId, string> = { home: "/", about: "/about", products: "/products", services: "/services", bundles: "/bundles", faq: "/faq", contact: "/contact" }
-export const sitePageLabels: Record<WebsitePageId, string> = { home: "الرئيسية", about: "من نحن", products: "المنتجات", services: "الخدمات", bundles: "الباقات", faq: "الأسئلة الشائعة", contact: "تواصل معنا" }
+export const sitePageHrefs: Record<WebsitePageId, string> = { home: "/", about: "/about", products: "/products", services: "/services", bundles: "/bundles", faq: "/faq", contact: "/contact", works: "/works" }
+export const sitePageLabels: Record<WebsitePageId, string> = { home: "الرئيسية", about: "من نحن", products: "المنتجات", services: "الخدمات", bundles: "الباقات", faq: "الأسئلة الشائعة", contact: "تواصل معنا", works: "أعمالنا" }
 export const KINDS: CatalogKind[] = ["product", "service", "bundle"]
 export const kindRoute: Record<CatalogKind, string> = { product: "/products", service: "/services", bundle: "/bundles" }
 export const kindWords: Record<CatalogKind, string> = { product: "منتج", service: "خدمة", bundle: "باقة" }
@@ -35,9 +35,37 @@ export function areaCount(count: number): string {
 
 export type SitePage = { id: WebsitePageId; href: string; label: string }
 
-/** Navigation entries, in the order the owner arranged them. */
-export function sitePages(settings: PanelSettings): SitePage[] {
-  return settings.website.pages.filter(page => page.visible).map(page => ({ id: page.id, href: sitePageHrefs[page.id], label: sitePageLabels[page.id] }))
+// Media of the website itself rather than of an item: the picture or video of the hero, and the two pictures of
+// every before/after case. They are kept with the catalog media under reserved identifiers, so they are stored,
+// backed up and restored with it and never appear as items.
+export const SITE_HERO_SLOT = "site-hero"
+export const siteCaseSlot = (id: string) => "site-case-" + id
+
+/** The media of one website slot, in the owner's order. */
+export function slotMedia(state: PreviewState, slot: string): CatalogMedia[] {
+  return [...(state.service.media[slot] ?? [])].sort((a, b) => a.sort_order - b.sort_order)
+}
+
+/** The picture or video the owner put in the hero; nothing when he put none or switched it off. */
+export function heroMedia(settings: PanelSettings, state: PreviewState): CatalogMedia | undefined {
+  return settings.website.showHeroMedia ? slotMedia(state, SITE_HERO_SLOT)[0] : undefined
+}
+
+export type CaseView = { id: string; title: string; text: string; before: CatalogMedia; after: CatalogMedia }
+
+/** The before/after cases that have both pictures; the first picture is before and the second is after. */
+export function caseViews(settings: PanelSettings, state: PreviewState): CaseView[] {
+  if (!settings.website.showWorks) return []
+  return settings.website.cases.flatMap(entry => {
+    const images = slotMedia(state, siteCaseSlot(entry.id)).filter(media => media.media_kind === "image")
+    return images.length >= 2 ? [{ id: entry.id, title: entry.title, text: entry.text, before: images[0], after: images[1] }] : []
+  })
+}
+
+/** Navigation entries, in the order the owner arranged them. The works page is offered only when it has cases. */
+export function sitePages(settings: PanelSettings, state?: PreviewState): SitePage[] {
+  const works = settings.website.showWorks && settings.website.cases.length > 0 && (!state || caseViews(settings, state).length > 0)
+  return settings.website.pages.filter(page => page.visible && (page.id !== "works" || works)).map(page => ({ id: page.id, href: sitePageHrefs[page.id], label: sitePageLabels[page.id] }))
 }
 
 export function pageVisible(settings: PanelSettings, id: WebsitePageId): boolean {
@@ -75,9 +103,15 @@ export function itemMedia(state: PreviewState, kind: CatalogKind, id: string): C
 
 export type ItemView = { kind: CatalogKind; item: CatalogItem; category: Category | undefined; media: CatalogMedia[] }
 
-/** Every published item of one kind with its category and media, in catalog order. */
+/** The media a visitor may see for one item: what the owner switched on for the whole site and for this item. */
+export function visibleMedia(settings: PanelSettings, item: CatalogItem, media: CatalogMedia[]): CatalogMedia[] {
+  return media.filter(entry => entry.media_kind === "document"
+    || (entry.media_kind === "image" ? settings.website.showGallery && item.show_images !== false : settings.website.showVideos && item.show_videos !== false))
+}
+
+/** Every published item of one kind with its category and the media the owner shows, in catalog order. */
 export function itemViews(settings: PanelSettings, state: PreviewState, kind: CatalogKind): ItemView[] {
-  return publishedItems(state, kind).map(item => ({ kind, item, category: settings.categories[kind].find(category => category.id === item.type_id), media: itemMedia(state, kind, item.id) }))
+  return publishedItems(state, kind).map(item => ({ kind, item, category: settings.categories[kind].find(category => category.id === item.type_id), media: visibleMedia(settings, item, itemMedia(state, kind, item.id)) }))
 }
 
 export function findItem(settings: PanelSettings, state: PreviewState, id: string): ItemView | undefined {
