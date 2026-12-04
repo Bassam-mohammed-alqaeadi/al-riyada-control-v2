@@ -1,7 +1,7 @@
 // In-memory catalog used only while the backend is not connected. It never leaves the browser tab and is never sent
 // to the server. Categories live in the panel settings; this store holds the items and their media.
 // This module has no runtime imports so it can be loaded by the Node test suite.
-import type { CatalogItem, CatalogMedia, CatalogStatus, CatalogKind } from "./model"
+import type { AttributeValue, CatalogItem, CatalogMedia, CatalogStatus, CatalogKind, MediaKind } from "./model"
 import type { Category } from "@/features/settings/model"
 
 export type PreviewSlice = { items: CatalogItem[]; media: Record<string, CatalogMedia[]> }
@@ -25,6 +25,74 @@ export function updatePreview(kind: CatalogKind, update: (slice: PreviewSlice) =
   emit()
 }
 export function clearPreview() { state = EMPTY; emit() }
+export function replacePreview(next: PreviewState) { state = next; emit() }
+
+// Reading back what was stored in the browser or supplied in a backup file: anything that does not fit the item or
+// media shape is dropped, so a damaged store can never break the panel.
+const KINDS: CatalogKind[] = ["product", "service", "bundle"]
+const STATUSES: CatalogStatus[] = ["draft", "ready", "published", "archived"]
+const MEDIA_KINDS: MediaKind[] = ["image", "video", "document"]
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value)
+const text = (value: unknown, max: number) => typeof value === "string" && value.length <= max ? value : null
+const optional = (value: unknown, max: number) => value === null || value === undefined ? null : text(value, max)
+const count = (value: unknown) => typeof value === "number" && Number.isFinite(value) ? value : null
+
+function cleanItem(value: unknown): CatalogItem | null {
+  if (!isRecord(value)) return null
+  const id = text(value.id, 80), typeId = text(value.type_id, 80), code = text(value.code, 80), name = text(value.name, 160)
+  if (!id || !typeId || !code || !name) return null
+  if (value.price_mode !== "fixed" && value.price_mode !== "quote") return null
+  if (!STATUSES.includes(value.status as CatalogStatus)) return null
+  const amount = optional(value.amount, 40)
+  if (value.price_mode === "fixed" && amount === null) return null
+  if (!isRecord(value.attributes)) return null
+  const attributes: Record<string, AttributeValue> = {}
+  for (const [key, entry] of Object.entries(value.attributes).slice(0, 100)) {
+    if (key.length > 80) continue
+    if (entry === null || typeof entry === "boolean" || (typeof entry === "number" && Number.isFinite(entry))) attributes[key] = entry
+    else if (typeof entry === "string" && entry.length <= 1000) attributes[key] = entry
+  }
+  return {
+    id, type_id: typeId, code, name,
+    name_en: optional(value.name_en, 160), category: optional(value.category, 120),
+    description: optional(value.description, 5000), description_en: optional(value.description_en, 5000),
+    price_mode: value.price_mode, amount, currency_code: text(value.currency_code, 3) ?? "YER",
+    status: value.status as CatalogStatus, published_at: optional(value.published_at, 40), published_by: optional(value.published_by, 160),
+    attributes, revision: count(value.revision) ?? 1, media_count: count(value.media_count) ?? 0,
+  }
+}
+
+function cleanMedia(value: unknown): CatalogMedia | null {
+  if (!isRecord(value)) return null
+  const id = text(value.id, 80), itemId = text(value.item_id, 80), url = text(value.url, 16_000_000)
+  if (!id || !itemId || !url || !/^(https:\/\/|data:(image|video|application\/pdf)\/|blob:)/.test(url)) return null
+  if (!MEDIA_KINDS.includes(value.media_kind as MediaKind)) return null
+  if (value.source !== "upload" && value.source !== "external") return null
+  return {
+    id, item_id: itemId, media_kind: value.media_kind as MediaKind, source: value.source, url,
+    mime_type: optional(value.mime_type, 160), size_bytes: count(value.size_bytes),
+    title: optional(value.title, 200), title_en: optional(value.title_en, 200), sort_order: count(value.sort_order) ?? 0,
+  }
+}
+
+/** A complete, well-formed state, or null when the stored value is not one. Invalid items and media are dropped. */
+export function sanitizePreviewState(value: unknown): PreviewState | null {
+  if (!isRecord(value)) return null
+  const next: PreviewState = { product: emptySlice(), service: emptySlice(), bundle: emptySlice() }
+  for (const kind of KINDS) {
+    const slice = value[kind]
+    if (!isRecord(slice) || !Array.isArray(slice.items) || !isRecord(slice.media)) return null
+    const items = slice.items.map(cleanItem).filter((item): item is CatalogItem => item !== null)
+    const media: Record<string, CatalogMedia[]> = {}
+    for (const [itemId, list] of Object.entries(slice.media)) {
+      if (itemId.length > 80 || !Array.isArray(list)) continue
+      const clean = list.map(cleanMedia).filter((entry): entry is CatalogMedia => entry !== null).slice(0, 20)
+      if (clean.length) media[itemId] = clean
+    }
+    next[kind] = { items, media }
+  }
+  return next
+}
 export function previewIsEmpty(value: PreviewState = state) {
   return (Object.keys(value) as CatalogKind[]).every(kind => value[kind].items.length === 0)
 }

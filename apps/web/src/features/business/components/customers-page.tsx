@@ -8,6 +8,7 @@ import { usePanel } from "@/features/panel/panel-provider"
 import { useAccess } from "@/features/team/store"
 import { NoAccess } from "./sales-page"
 import { clearPreviewDemo, loadPreviewDemo } from "@/features/catalog/demo"
+import { recordActivity } from "@/features/activity/store"
 import { useBusiness } from "../use-business"
 import { updateBusiness } from "../preview-store"
 import { businessIsEmpty, customerKindLabels, quoteStatusLabels, requestStatusLabels, validateCustomer, type Customer, type CustomerKind } from "../model"
@@ -44,11 +45,13 @@ export function CustomersPage() {
       quotes: existing ? current.quotes.map(quote => quote.customer_id === existing.id ? { ...quote, customer_name: input.name, phone: input.phone } : quote) : current.quotes,
     }))
     setEditor(null)
+    recordActivity("customers", existing ? "تعديل عميل" : "إضافة عميل", "«" + input.name + "»")
     toast("success", existing ? "تم تحديث بيانات العميل." : "تمت إضافة العميل.")
   }
   function remove(customer: Customer) {
     updateBusiness(current => ({ ...current, customers: current.customers.filter(entry => entry.id !== customer.id), requests: current.requests.map(request => request.customer_id === customer.id ? { ...request, customer_id: null } : request), quotes: current.quotes.map(quote => quote.customer_id === customer.id ? { ...quote, customer_id: null } : quote) }))
     setEditor(null)
+    recordActivity("customers", "حذف عميل", "«" + customer.name + "»")
     toast("info", "تم حذف العميل «" + customer.name + "». بقيت طلباته وعروضه بدون ربط بعميل.")
   }
   const live = editor && "customer" in editor && editor.customer ? business.customers.find(customer => customer.id === editor.customer!.id) ?? editor.customer : undefined

@@ -9,6 +9,7 @@ import type { CatalogKind } from "@/features/catalog/model"
 import { useSettings } from "@/features/settings/store"
 import { usePreviewState } from "@/features/catalog/use-preview"
 import { businessSnapshot, updateBusiness } from "@/features/business/preview-store"
+import { recordActivity } from "@/features/activity/store"
 import { money, nextReference, validateRequest, whatsappUrl, type SaleRequest } from "@/features/business/model"
 import { KINDS, buildSiteRequest, findItem, itemViews, kindPlural, requestText, stepIssue, type SiteRequestDraft } from "../model"
 import { PriceTag, SitePageHead } from "./site-ui"
@@ -70,6 +71,7 @@ export function SiteRequest({ initialItem }: { initialItem?: string }) {
     const current = businessSnapshot()
     const request: SaleRequest = { ...input, id: crypto.randomUUID(), reference: nextReference("RQ", current.requests), created_at: new Date().toISOString() }
     updateBusiness(latest => ({ ...latest, requests: [request, ...latest.requests] }))
+    recordActivity("site", "طلب جديد من الموقع", request.reference + " — " + request.customer_name)
     setIssue(null)
     setResult(request)
     setStep(4)
@@ -91,7 +93,7 @@ export function SiteRequest({ initialItem }: { initialItem?: string }) {
                 {whatsapp && <a href={whatsapp} target="_blank" rel="noreferrer noopener" className="st-btn st-btn-wa st-btn-lg"><MessageCircle size={18} aria-hidden="true" />أرسل التفاصيل عبر واتساب</a>}
                 <Link href="/" className="st-btn st-btn-ghost st-btn-lg">العودة إلى الرئيسية</Link>
               </div>
-              <p className="st-muted">في وضع المعاينة يُحفظ الطلب مؤقتاً داخل هذا التبويب، ويظهر في «المبيعات» في لوحة التحكم.</p>
+              <p className="st-muted">في وضع المعاينة يُحفظ الطلب في هذا المتصفح فقط، ويظهر في «المبيعات» في لوحة التحكم. لم يُرسل إلى أي خادم.</p>
             </div>
           </div>
         </section>

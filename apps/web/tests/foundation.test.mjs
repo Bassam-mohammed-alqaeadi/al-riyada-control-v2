@@ -10,6 +10,9 @@ async function load(path){
 const {normalizePreferences,decodePreferences,defaults}=await load("../src/lib/preferences/definition.ts")
 const {sanitizeRecentRoutes,rememberRoute}=await load("../src/lib/recent-searches.ts")
 const {parseFormDefinition,validateValues,initialValues}=await load("../src/lib/dynamic-ui/validation.ts")
+const {normalizeActivity,decodeActivity,filterActivity,groupByDay,MAX_ACTIVITY}=await load("../src/features/activity/model.ts")
+const {sanitizePreviewState}=await load("../src/features/catalog/preview-store.ts")
+const {sanitizeBusinessState}=await load("../src/features/business/preview-store.ts")
 test("preferences validate invalid values and versions",()=>{assert.deepEqual(normalizePreferences({theme:"bad",searchHistory:"false"}),defaults);assert.equal(decodePreferences("{"),null);assert.equal(decodePreferences('{"version":2}'),null);assert.equal(normalizePreferences({searchHistory:false}).searchHistory,false)})
 test("recent route whitelist, uniqueness, limit and ordering",()=>{const allowed=Array.from({length:12},(_,i)=>"/"+i);assert.equal(sanitizeRecentRoutes([...allowed,"/unknown"],allowed).length,8);assert.deepEqual(rememberRoute(["/1","/2"],"/2",allowed),["/2","/1"]);assert.deepEqual(sanitizeRecentRoutes(["/unknown",42],allowed),[])})
 const schema={version:1,key:"demo",sections:[{key:"basic",label:{ar:"أساسي"},fields:[{key:"name",kind:"text",label:{ar:"اسم"},required:true,maxLength:5},{key:"count",kind:"integer",label:{ar:"عدد"},min:0,max:10},{key:"enabled",kind:"boolean",label:{ar:"نشط"}},{key:"option",kind:"select",label:{ar:"خيار"},options:[{value:"one",label:{ar:"أول"}}]}]}]}
@@ -91,7 +94,8 @@ test("panel settings fall back safely and keep only valid data",()=>{
  assert.equal(s.company.name,"شركة")
  assert.equal(s.company.currency,"YER")
  assert.equal(s.company.phone,d.company.phone)
- assert.equal(s.sections.length,7)
+ assert.equal(s.sections.length,8)
+ assert.equal(s.sections.find(x=>x.id==="activity").visible,true)
  assert.equal(s.sections.find(x=>x.id==="sales").visible,false)
  assert.equal(s.sections.find(x=>x.id==="home").visible,true)
  assert.deepEqual(visibleShortcuts(s),["add-product","add-service","add-bundle","categories","company"])
@@ -105,7 +109,7 @@ test("panel settings fall back safely and keep only valid data",()=>{
  assert.equal(s.website.social.facebook,"")
  assert.equal(s.website.pages.find(page=>page.id==="faq").visible,false)
  assert.equal(s.website.pages.find(page=>page.id==="home").visible,true)
- assert.equal(visibleSections(d).length,7)
+ assert.equal(visibleSections(d).length,8)
  assert.equal(statusSetting(s,"ready").label,"جاهز")
 })
 test("settings saved before the confirmed contacts are migrated without losing what the owner entered",()=>{
@@ -398,4 +402,48 @@ test("category icons, contact links and website requests stay safe",()=>{
  assert.equal(stepIssue(2,{...empty,phone:"+967 700 000 001",lines:[{name:"x",qty:1}]}),"أدخل اسمك.")
  assert.equal(stepIssue(2,{...empty,name:"س",phone:"12",lines:[{name:"x",qty:1}]}),"أدخل رقم هاتف صحيحاً مع رمز الدولة.")
  assert.equal(stepIssue(3,empty),null)
+})
+test("activity log keeps only well-formed entries, filters and groups them",()=>{
+ const entry={id:"a1",at:"2026-12-04T08:00:00.000Z",actor:"مالك اللوحة",section:"sales",action:"تغيير حالة طلب",summary:"RQ-0001"}
+ const state=normalizeActivity({version:1,entries:[entry,{id:"a2",at:"not a date",actor:"x",section:"sales",action:"y"},{id:"a3",at:"2026-12-04T09:00:00.000Z",actor:"",section:"sales",action:"y"},{...entry,action:"مكرر"},{id:"a4",at:"2026-12-04T09:00:00.000Z",actor:"x",section:"bogus",action:"y"},{id:"a5",at:"2026-12-04T09:00:00.000Z",actor:"سالم",section:"team",action:"إضافة عضو",summary:42}]})
+ assert.deepEqual(state.entries.map(x=>x.id),["a1","a5"])
+ assert.equal(state.entries[1].summary,"")
+ assert.equal(decodeActivity('{"version":2}'),null)
+ assert.equal(decodeActivity("not json"),null)
+ assert.equal(normalizeActivity({version:1,entries:Array.from({length:MAX_ACTIVITY+25},(_,i)=>({...entry,id:"x"+i}))}).entries.length,MAX_ACTIVITY)
+ assert.equal(filterActivity(state.entries,"rq-0001","","").length,1)
+ assert.equal(filterActivity(state.entries,"","team","").length,1)
+ assert.equal(filterActivity(state.entries,"","","سالم").length,1)
+ assert.equal(filterActivity(state.entries,"","sales","سالم").length,0)
+ const groups=groupByDay(state.entries,new Date("2026-12-04T12:00:00.000Z"))
+ assert.equal(groups.length,1)
+ assert.equal(groups[0].label,"اليوم")
+ assert.equal(groups[0].entries.length,2)
+})
+test("stored catalog and sales data are validated before use",()=>{
+ const demo=buildDemoState()
+ assert.ok(sanitizePreviewState(demo))
+ assert.equal(sanitizePreviewState(null),null)
+ assert.equal(sanitizePreviewState({product:{items:[],media:{}}}),null)
+ const dirty=structuredClone(demo)
+ const first=dirty.product.items[0]
+ dirty.product.items[0].status="hacked"
+ dirty.product.items[1].price_mode="fixed"
+ dirty.product.items[1].amount=null
+ dirty.product.media[first.id]=[{id:"m1",item_id:first.id,media_kind:"image",source:"external",url:"javascript:alert(1)",sort_order:1},{id:"m2",item_id:first.id,media_kind:"image",source:"upload",url:"data:image/svg+xml;utf8,<svg/>",sort_order:2}]
+ const clean=sanitizePreviewState(dirty)
+ assert.equal(clean.product.items.length,demo.product.items.length-2)
+ assert.deepEqual(clean.product.media[first.id].map(x=>x.id),["m2"])
+ assert.equal(clean.service.items.length,demo.service.items.length)
+ const sales=buildBusinessDemo()
+ assert.ok(sanitizeBusinessState(sales))
+ assert.equal(sanitizeBusinessState({customers:[],requests:"x",quotes:[]}),null)
+ const dirtySales=structuredClone(sales)
+ dirtySales.requests[0].status="bogus"
+ dirtySales.quotes[0].lines[0].qty=0
+ dirtySales.customers[0].phone=""
+ const cleanSales=sanitizeBusinessState(dirtySales)
+ assert.equal(cleanSales.requests.length,sales.requests.length-1)
+ assert.equal(cleanSales.quotes.length,sales.quotes.length-1)
+ assert.equal(cleanSales.customers.length,sales.customers.length-1)
 })

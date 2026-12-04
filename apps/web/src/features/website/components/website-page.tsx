@@ -9,6 +9,7 @@ import { PanelBadge, PanelButton, PanelEmpty, PanelField, PanelNote, PanelSelect
 import { usePanel } from "@/features/panel/panel-provider"
 import { usePreviewState } from "@/features/catalog/use-preview"
 import { useAccess } from "@/features/team/store"
+import { recordActivity } from "@/features/activity/store"
 import { useSettings, mutateSettings } from "@/features/settings/store"
 import { CATALOG_KINDS, LOCKED_PAGES, MAX_FAQ, MAX_REVIEWS, MAX_STATS, MAX_STEPS, MAX_WHY, WEBSITE_PAGE_IDS, WEBSITE_TABS, moveSetting, validateWebsite, websitePageLabels, type Website, type WebsiteFaq, type WebsitePageId, type WebsiteReview, type WebsiteStat, type WebsiteStep, type WebsiteTab, type WebsiteWhy } from "@/features/settings/model"
 
@@ -75,6 +76,7 @@ export function WebsitePage({ tab }: { tab: WebsiteTab }) {
     if (issue) { setError(issue); return }
     const saved = mutateSettings(current => ({ ...current, website: draft }))
     setError(null)
+    recordActivity("website", "حفظ محتوى الموقع", stepLabels[tab].title)
     toast("success", saved ? "تم حفظ إعدادات الموقع." : "تم الحفظ لهذه الجلسة فقط؛ المتصفح لا يسمح بالتخزين الدائم.")
   }
 

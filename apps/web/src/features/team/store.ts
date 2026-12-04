@@ -33,6 +33,11 @@ function subscribe(notify: () => void) {
   return () => { window.removeEventListener("storage", sync); window.removeEventListener(event, notify) }
 }
 
+/** The current team state outside React (event handlers and actions). */
+export function teamSnapshot(): TeamState {
+  return snapshot()
+}
+
 export function useTeam(): TeamState {
   return useSyncExternalStore(subscribe, snapshot, () => SERVER_SNAPSHOT)
 }

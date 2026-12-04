@@ -54,7 +54,7 @@ export function PanelSidebar() {
           </Link>
           <div className="rp-mode-card" data-mode={pilot ? "pilot" : "preview"}>
             <strong><i aria-hidden="true" />{pilot ? "تجربة محلية" : "معاينة التصميم"}</strong>
-            <span>{pilot ? "بيانات الكتالوج من قاعدة التجربة المعزولة." : "البيانات مؤقتة داخل المتصفح ولا تُرسل إلى الخادم."}</span>
+            <span>{pilot ? "بيانات الكتالوج من قاعدة التجربة المعزولة." : "البيانات محفوظة في هذا المتصفح فقط ولا تُرسل إلى الخادم."}</span>
           </div>
           <button type="button" className="rp-collapse" onClick={toggleCollapsed} aria-label={collapsed ? "توسيع القائمة" : "طي القائمة"}>
             {collapsed ? <ChevronsLeft size={17} /> : <ChevronsRight size={17} />}

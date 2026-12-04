@@ -11,10 +11,12 @@ import { useSettings } from "@/features/settings/store"
 import { usePreviewState } from "@/features/catalog/use-preview"
 import { previewIsEmpty } from "@/features/catalog/preview-store"
 import { loadPreviewDemo } from "@/features/catalog/demo"
+import { usePreviewPersistence } from "@/features/preview/persist"
 import { whatsappUrl } from "@/features/business/model"
 import { activePage, contactLinks, sitePages } from "../model"
 
 export function SiteShell({ year, children }: { year: number; children: ReactNode }) {
+  usePreviewPersistence()
   const settings = useSettings()
   const catalog = usePreviewState()
   const pathname = usePathname()
@@ -33,7 +35,7 @@ export function SiteShell({ year, children }: { year: number; children: ReactNod
       <div className="st-preview" role="region" aria-label="معاينة الموقع">
         <div className="st-preview-text">
           <strong>معاينة الموقع الإلكتروني</strong>
-          <span>البيانات مؤقتة داخل هذا التبويب وتزول عند إعادة التحميل.</span>
+          <span>البيانات محفوظة في هذا المتصفح فقط، ولا تُرسل إلى أي خادم.</span>
         </div>
         <div className="st-preview-actions">
           {previewIsEmpty(catalog) && <button type="button" className="st-preview-btn" onClick={loadPreviewDemo}><Sparkles size={15} aria-hidden="true" />تحميل بيانات تجريبية</button>}

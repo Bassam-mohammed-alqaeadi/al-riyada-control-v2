@@ -19,6 +19,89 @@ export function updateBusiness(update: (current: BusinessState) => BusinessState
   emit()
 }
 export function clearBusiness() { state = { customers: [], requests: [], quotes: [] }; emit() }
+export function replaceBusiness(next: BusinessState) { state = next; emit() }
+
+// Reading back what was stored in the browser or supplied in a backup file: anything that does not fit the record
+// shape is dropped, so a damaged store can never break the panel.
+const CUSTOMER_KINDS = ["individual", "company", "government"]
+const CHANNELS = ["website", "whatsapp", "phone", "visit"]
+const REQUEST_STATUSES = ["new", "reviewing", "quoted", "done", "cancelled"]
+const QUOTE_STATUSES = ["draft", "sent", "approved", "rejected"]
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value)
+const text = (value: unknown, max: number) => typeof value === "string" && value.length <= max ? value : null
+const optional = (value: unknown, max: number) => value === null || value === undefined ? null : text(value, max)
+const stamp = (value: unknown) => typeof value === "string" && !Number.isNaN(Date.parse(value)) ? new Date(value).toISOString() : null
+const quantity = (value: unknown) => typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 100000 ? value : null
+
+function cleanCustomer(value: unknown): Customer | null {
+  if (!isRecord(value)) return null
+  const id = text(value.id, 80), name = text(value.name, 160)?.trim(), phone = text(value.phone, 30), created = stamp(value.created_at)
+  if (!id || !name || !phone || !created || !CUSTOMER_KINDS.includes(value.kind as Customer["kind"])) return null
+  return { id, name, kind: value.kind as Customer["kind"], phone, area: text(value.area, 120) ?? "", notes: text(value.notes, 1000) ?? "", created_at: created }
+}
+
+function cleanRequest(value: unknown): SaleRequest | null {
+  if (!isRecord(value) || !Array.isArray(value.lines) || value.lines.length === 0 || value.lines.length > 30) return null
+  const id = text(value.id, 80), reference = text(value.reference, 40), name = text(value.customer_name, 160)?.trim(), phone = text(value.phone, 30), created = stamp(value.created_at)
+  if (!id || !reference || !name || !phone || !created) return null
+  if (!CHANNELS.includes(value.channel as SaleRequest["channel"]) || !REQUEST_STATUSES.includes(value.status as SaleRequest["status"])) return null
+  const lines: SaleRequest["lines"] = []
+  for (const entry of value.lines) {
+    if (!isRecord(entry)) return null
+    const lineName = text(entry.name, 160)?.trim(), qty = quantity(entry.qty)
+    if (!lineName || qty === null) return null
+    lines.push({ name: lineName, qty })
+  }
+  return {
+    id, reference, customer_id: optional(value.customer_id, 80), customer_name: name, phone,
+    channel: value.channel as SaleRequest["channel"], area: text(value.area, 120) ?? "", lines,
+    notes: text(value.notes, 1000) ?? "", status: value.status as SaleRequest["status"], created_at: created,
+  }
+}
+
+function cleanQuote(value: unknown): Quote | null {
+  if (!isRecord(value) || !Array.isArray(value.lines) || value.lines.length === 0 || value.lines.length > 30) return null
+  const id = text(value.id, 80), reference = text(value.reference, 40), name = text(value.customer_name, 160)?.trim(), phone = text(value.phone, 30), created = stamp(value.created_at)
+  if (!id || !reference || !name || !phone || !created || !QUOTE_STATUSES.includes(value.status as Quote["status"])) return null
+  const lines: Quote["lines"] = []
+  for (const entry of value.lines) {
+    if (!isRecord(entry)) return null
+    const description = text(entry.description, 200)?.trim(), qty = quantity(entry.qty), unitPrice = text(entry.unit_price, 40)
+    if (!description || qty === null || unitPrice === null || !/^(0|[1-9][0-9]{0,11})(\.[0-9]{1,2})?$/.test(unitPrice)) return null
+    lines.push({ description, qty, unit_price: unitPrice })
+  }
+  const validUntil = text(value.valid_until, 40) ?? ""
+  if (validUntil && !/^\d{4}-\d{2}-\d{2}$/.test(validUntil)) return null
+  return {
+    id, reference, request_id: optional(value.request_id, 80), customer_id: optional(value.customer_id, 80), customer_name: name, phone, lines,
+    status: value.status as Quote["status"], valid_until: validUntil, notes: text(value.notes, 1000) ?? "", created_at: created,
+  }
+}
+
+function cleanList<T extends { id: string }>(value: unknown, clean: (entry: unknown) => T | null): T[] | null {
+  if (!Array.isArray(value)) return null
+  const list: T[] = []
+  const seen = new Set<string>()
+  for (const entry of value) {
+    const cleaned = clean(entry)
+    if (!cleaned) continue
+    const id = cleaned.id
+    if (seen.has(id)) continue
+    seen.add(id)
+    list.push(cleaned)
+  }
+  return list
+}
+
+/** A complete, well-formed state, or null when the stored value is not one. Invalid records are dropped. */
+export function sanitizeBusinessState(value: unknown): BusinessState | null {
+  if (!isRecord(value)) return null
+  const customers = cleanList(value.customers, cleanCustomer)
+  const requests = cleanList(value.requests, cleanRequest)
+  const quotes = cleanList(value.quotes, cleanQuote)
+  if (!customers || !requests || !quotes) return null
+  return { customers, requests, quotes }
+}
 
 // Every demo record is labelled as demo content; the owner replaces it with real customers and requests.
 export function buildBusinessDemo(): BusinessState {

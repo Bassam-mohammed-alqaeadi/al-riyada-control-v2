@@ -71,6 +71,8 @@ export function accessFor(team: TeamState, section: SectionId): AccessLevel {
   const member = team.members.find(entry => entry.id === team.viewer && entry.active)
   if (!member) return "none"
   if (section === "home") return "view"
+  // The activity log shows what everyone did, so it follows the permission of the team section.
+  if (section === "activity") return member.access.team
   return member.access[section]
 }
 

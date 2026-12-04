@@ -2,9 +2,9 @@
 
 // Settings: everything the owner can change without code — catalog categories and their properties, company details,
 // coverage areas, which sections and shortcuts appear, the status vocabulary, and display preferences.
-import { useState, type FormEvent } from "react"
+import { useRef, useState, type FormEvent } from "react"
 import Link from "next/link"
-import { ArrowDown, ArrowUp, MapPin, Monitor, Moon, Plus, RotateCcw, Settings2, Sun, Trash2 } from "lucide-react"
+import { ArrowDown, ArrowUp, Download, MapPin, Monitor, Moon, Plus, RotateCcw, Settings2, Sun, Trash2, Upload } from "lucide-react"
 import { PanelBadge, PanelButton, PanelEmpty, PanelField, PanelNote, PanelSelect, PanelTextarea } from "@/features/panel/ui"
 import { usePanel } from "@/features/panel/panel-provider"
 import { usePreferences, updatePreferences } from "@/lib/preferences/store"
@@ -12,7 +12,12 @@ import type { Preferences } from "@/lib/preferences/definition"
 import { adminHome, adminSections } from "@/features/admin/sections"
 import { kindLabels, type CatalogKind } from "@/features/catalog/model"
 import { usePreviewState } from "@/features/catalog/use-preview"
-import { useAccess } from "@/features/team/store"
+import { useBusiness } from "@/features/business/use-business"
+import { useAccess, useTeam } from "@/features/team/store"
+import { recordActivity, useActivity } from "@/features/activity/store"
+import { applyBackup, backupCounts, exportBackup, readBackupFile, type Backup } from "@/features/preview/backup"
+import { usePreviewSaveState } from "@/features/preview/persist"
+import { formatDate } from "@/lib/format"
 import { CategoryManager } from "./category-editor"
 import { CATALOG_KINDS, LOCKED_SECTIONS, LOCKED_STATUSES, SETTINGS_TABS, defaultSettings, moveSetting, toneLabels, validateCompany, type BadgeTone, type Company, type PanelSettings, type SettingsTab, type ShortcutId, type StatusSetting } from "../model"
 import { mutateSettings, resetSettings, useSettings } from "../store"
@@ -50,6 +55,13 @@ export function SettingsPage({ tab, pilot }: { tab: SettingsTab; pilot: boolean 
   const [area, setArea] = useState("")
   const [areaError, setAreaError] = useState<string | null>(null)
   const [confirmReset, setConfirmReset] = useState(false)
+  const [restore, setRestore] = useState<Backup | null>(null)
+  const [restoreError, setRestoreError] = useState<string | null>(null)
+  const backupInput = useRef<HTMLInputElement>(null)
+  const business = useBusiness()
+  const team = useTeam()
+  const activity = useActivity()
+  const saveState = usePreviewSaveState()
   if (access === "none") return <PanelEmpty icon={<Settings2 size={30} />} title="لا تملك صلاحية الوصول إلى «الإعدادات»" description="تواصل مع مالك اللوحة لمنحك صلاحية العرض." />
   const editable = access === "edit"
   const counts: Record<string, number> = {}
@@ -60,12 +72,14 @@ export function SettingsPage({ tab, pilot }: { tab: SettingsTab; pilot: boolean 
     const issue = validateCompany(company)
     if (issue) { setCompanyError(issue); return }
     setCompanyError(null)
+    recordActivity("settings", "حفظ بيانات الشركة", company.name)
     toast("success", saved(mutateSettings(current => ({ ...current, company }))))
   }
   function saveStatuses() {
     if (statuses.some(status => !status.label.trim() || status.label.length > 40)) { setStatusError("أدخل اسماً لكل حالة بما لا يتجاوز 40 حرفاً."); return }
     if (new Set(statuses.map(status => status.label.trim())).size !== statuses.length) { setStatusError("لا يمكن تكرار اسم الحالة."); return }
     setStatusError(null)
+    recordActivity("settings", "حفظ حالات الكتالوج", "تم تحديث أسماء الحالات وتوافرها.")
     toast("success", saved(mutateSettings(current => ({ ...current, statuses, defaultStatus: statuses.find(status => status.key === current.defaultStatus && status.available) ? current.defaultStatus : "draft" }))))
   }
   function addArea() {
@@ -74,6 +88,7 @@ export function SettingsPage({ tab, pilot }: { tab: SettingsTab; pilot: boolean 
     if (settings.coverage.includes(value)) { setAreaError("المنطقة مضافة مسبقاً."); return }
     if (settings.coverage.length >= 100) { setAreaError("الحد الأقصى 100 منطقة."); return }
     setAreaError(null); setArea("")
+    recordActivity("settings", "إضافة منطقة تغطية", value)
     toast("success", saved(mutateSettings(current => ({ ...current, coverage: [...current.coverage, value] }))))
   }
   function moveArea(index: number, direction: -1 | 1) {
@@ -86,10 +101,35 @@ export function SettingsPage({ tab, pilot }: { tab: SettingsTab; pilot: boolean 
   }
   function toggleSection(id: PanelSettings["sections"][number]["id"]) {
     if (LOCKED_SECTIONS.includes(id)) return
+    recordActivity("settings", "إظهار أو إخفاء قسم", sectionInfo[id].label)
     toast("success", saved(mutateSettings(current => ({ ...current, sections: current.sections.map(section => section.id === id ? { ...section, visible: !section.visible } : section) }))))
   }
   function toggleShortcut(id: ShortcutId) {
+    recordActivity("settings", "اختصارات الصفحة الرئيسية", shortcutLabels[id])
     toast("success", saved(mutateSettings(current => ({ ...current, shortcuts: current.shortcuts.map(shortcut => shortcut.id === id ? { ...shortcut, visible: !shortcut.visible } : shortcut) }))))
+  }
+  function downloadBackup() {
+    exportBackup()
+    recordActivity("data", "تصدير نسخة احتياطية", "تم تجهيز ملف نسخة احتياطية.")
+    toast("success", "تم تجهيز ملف النسخة الاحتياطية.")
+  }
+  async function pickBackup(file: File | undefined) {
+    if (!file) return
+    const backup = await readBackupFile(file)
+    if (!backup) { setRestore(null); setRestoreError("الملف غير صالح أو ليس نسخة احتياطية من هذه اللوحة. لم يتغير شيء."); return }
+    setRestoreError(null)
+    setRestore(backup)
+  }
+  function confirmRestore() {
+    if (!restore) return
+    const counts = backupCounts(restore)
+    const when = restore.exported_at && !Number.isNaN(Date.parse(restore.exported_at)) ? formatDate(restore.exported_at, { dateStyle: "medium" }) : "غير معروف"
+    applyBackup(restore)
+    setCompany(restore.settings.company)
+    setStatuses(restore.settings.statuses)
+    setRestore(null)
+    recordActivity("data", "استعادة نسخة احتياطية", "استُعيدت البيانات من ملف بتاريخ " + when + ": " + counts.items + " عنصر، " + counts.requests + " طلب.")
+    toast("success", "تمت استعادة النسخة الاحتياطية.")
   }
   const order = <T extends { id: string }>(list: T[], id: string, direction: -1 | 1, apply: (next: T[]) => void) => {
     const next = moveSetting(list, id, direction)
@@ -99,7 +139,7 @@ export function SettingsPage({ tab, pilot }: { tab: SettingsTab; pilot: boolean 
   return (
     <>
       <div className="rp-page-head">
-        <div><h1>الإعدادات</h1><p>كل ما يمكن تغييره دون برمجة: التصنيفات، الشركة، التغطية، أقسام اللوحة، الحالات، والعرض.</p></div>
+        <div><h1>الإعدادات</h1><p>كل ما يمكن تغييره دون برمجة: التصنيفات، الشركة، التغطية، أقسام اللوحة، الحالات، البيانات، والعرض.</p></div>
         <div className="rp-page-actions"><PanelBadge tone="info">تُحفظ في هذا المتصفح</PanelBadge></div>
       </div>
       <nav className="rp-tabs" aria-label="أقسام الإعدادات">
@@ -112,7 +152,7 @@ export function SettingsPage({ tab, pilot }: { tab: SettingsTab; pilot: boolean 
           </div>
           {pilot
             ? <PanelNote tone="info" title="التجربة المحلية">في وضع التجربة تُقرأ التصنيفات من قاعدة التجربة ولا تُعدَّل من هنا. إضافة التصنيفات وتعديلها من الإعدادات ستُربط بعد اعتماد الهيكل الجديد.</PanelNote>
-            : <CategoryManager kind={kind} canEdit={editable} counts={counts} onChanged={message => toast("success", message)} />}
+            : <CategoryManager kind={kind} canEdit={editable} counts={counts} onChanged={message => { toast("success", message); recordActivity("settings", "تعديل تصنيفات " + kindLabels[kind], message) }} />}
         </section>
       )}
       {tab === "company" && (
@@ -155,7 +195,7 @@ export function SettingsPage({ tab, pilot }: { tab: SettingsTab; pilot: boolean 
                       <div className="rp-row-actions">
                         <PanelButton size="sm" variant="ghost" icon disabled={index === 0} aria-label={"تحريك " + entry + " لأعلى"} onClick={() => moveArea(index, -1)}><ArrowUp size={15} /></PanelButton>
                         <PanelButton size="sm" variant="ghost" icon disabled={index === settings.coverage.length - 1} aria-label={"تحريك " + entry + " لأسفل"} onClick={() => moveArea(index, 1)}><ArrowDown size={15} /></PanelButton>
-                        <PanelButton size="sm" variant="danger" icon aria-label={"حذف " + entry} onClick={() => toast("info", saved(mutateSettings(current => ({ ...current, coverage: current.coverage.filter(area => area !== entry) }))))}><Trash2 size={15} /></PanelButton>
+                        <PanelButton size="sm" variant="danger" icon aria-label={"حذف " + entry} onClick={() => { recordActivity("settings", "حذف منطقة تغطية", entry); toast("info", saved(mutateSettings(current => ({ ...current, coverage: current.coverage.filter(area => area !== entry) })))) }}><Trash2 size={15} /></PanelButton>
                       </div>
                     )}
                   </li>
@@ -228,6 +268,41 @@ export function SettingsPage({ tab, pilot }: { tab: SettingsTab; pilot: boolean 
           {editable && <div className="rp-page-actions"><PanelButton onClick={saveStatuses}>حفظ الحالات</PanelButton></div>}
         </section>
       )}
+      {tab === "data" && (
+        <div className="rp-dash-grid">
+          <section className="rp-card rp-card-pad rp-section">
+            <div className="rp-card-head"><div><h2>النسخ الاحتياطي</h2><p>كل ما أدخلته في اللوحة في ملف واحد: الإعدادات، الفريق، الكتالوج، المبيعات، وسجل النشاط.</p></div></div>
+            <PanelNote tone="gold">في وضع المعاينة تُحفظ البيانات في هذا المتصفح فقط. احتفظ بنسخة احتياطية قبل مسح بيانات المتصفح أو الانتقال إلى جهاز آخر.</PanelNote>
+            <dl className="rp-dl">
+              <div><dt>عناصر الكتالوج</dt><dd className="rp-num">{CATALOG_KINDS.reduce((sum, entry) => sum + preview[entry].items.length, 0)}</dd></div>
+              <div><dt>العملاء</dt><dd className="rp-num">{business.customers.length}</dd></div>
+              <div><dt>الطلبات</dt><dd className="rp-num">{business.requests.length}</dd></div>
+              <div><dt>عروض الأسعار</dt><dd className="rp-num">{business.quotes.length}</dd></div>
+              <div><dt>أعضاء الفريق</dt><dd className="rp-num">{team.members.length}</dd></div>
+              <div><dt>عمليات سجل النشاط</dt><dd className="rp-num">{activity.entries.length}</dd></div>
+            </dl>
+            <div className="rp-page-actions">
+              <PanelButton onClick={downloadBackup}><Download size={16} />تصدير نسخة احتياطية</PanelButton>
+              {editable && <PanelButton variant="ghost" onClick={() => backupInput.current?.click()}><Upload size={16} />استعادة من ملف</PanelButton>}
+              {editable && <input ref={backupInput} type="file" accept="application/json,.json" className="rp-sr" tabIndex={-1} onChange={event => { const file = event.target.files?.[0]; event.target.value = ""; void pickBackup(file) }} />}
+            </div>
+            {restoreError && <PanelNote tone="danger" action={<PanelButton size="sm" variant="ghost" onClick={() => setRestoreError(null)}>إخفاء</PanelButton>}>{restoreError}</PanelNote>}
+            {restore && (
+              <div className="rp-cat-confirm">
+                <p>{(() => { const counts = backupCounts(restore); return "سيحل محتوى الملف محل كل البيانات الحالية في هذا المتصفح: " + counts.items + " عنصر، " + counts.customers + " عميل، " + counts.requests + " طلب، " + counts.quotes + " عرض سعر، " + counts.members + " عضو. لا يمكن التراجع عن ذلك." })()}</p>
+                <div className="rp-row-actions"><PanelButton size="sm" variant="ghost" onClick={() => setRestore(null)}>إلغاء</PanelButton><PanelButton size="sm" variant="danger" onClick={confirmRestore}>استعادة الآن</PanelButton></div>
+              </div>
+            )}
+          </section>
+          <section className="rp-card rp-card-pad rp-section">
+            <div className="rp-card-head"><div><h2>حالة الحفظ</h2><p>أين تُحفظ البيانات الآن.</p></div></div>
+            <PanelNote tone={saveState === "failed" ? "danger" : "info"}>
+              {saveState === "failed" ? "تعذر الحفظ في هذا المتصفح. صدّر نسخة احتياطية قبل إغلاق الصفحة." : saveState === "saving" ? "جاري الحفظ في هذا المتصفح…" : "البيانات محفوظة في هذا المتصفح، في مساحة التخزين المحلية الخاصة به."}
+            </PanelNote>
+            <p className="rp-muted">عند ربط الخادم ستُحفظ البيانات على الخادم بدل المتصفح، وتظهر لكل من له صلاحية. هذه النسخة الاحتياطية مخصصة لوضع المعاينة فقط.</p>
+          </section>
+        </div>
+      )}
       {tab === "display" && (
         <div className="rp-dash-grid">
           <section className="rp-card rp-card-pad rp-section">
@@ -242,7 +317,7 @@ export function SettingsPage({ tab, pilot }: { tab: SettingsTab; pilot: boolean 
             <div className="rp-card-head"><div><h2>إعادة الضبط</h2><p>يعيد كل إعدادات اللوحة إلى الوضع الافتراضي، ولا يحذف تفضيلات العرض.</p></div></div>
             <PanelNote tone="info">تُحفظ الإعدادات في هذا المتصفح فقط. عند ربط الخادم ستُحفظ مع حسابك وتظهر لكل من له صلاحية.</PanelNote>
             {editable && (confirmReset
-              ? <div className="rp-cat-confirm"><p>هل تريد إعادة جميع الإعدادات إلى الوضع الافتراضي؟ ستفقد التصنيفات وبيانات الشركة المضافة.</p><div className="rp-row-actions"><PanelButton size="sm" variant="ghost" onClick={() => setConfirmReset(false)}>إلغاء</PanelButton><PanelButton size="sm" variant="danger" onClick={() => { setConfirmReset(false); setCompany(defaultSettings().company); setStatuses(defaultSettings().statuses); toast("info", resetSettings() ? "أُعيدت الإعدادات إلى الوضع الافتراضي." : "تعذر حفظ الإعدادات في هذا المتصفح.") }}><RotateCcw size={15} />إعادة الضبط</PanelButton></div></div>
+              ? <div className="rp-cat-confirm"><p>هل تريد إعادة جميع الإعدادات إلى الوضع الافتراضي؟ ستفقد التصنيفات وبيانات الشركة المضافة.</p><div className="rp-row-actions"><PanelButton size="sm" variant="ghost" onClick={() => setConfirmReset(false)}>إلغاء</PanelButton><PanelButton size="sm" variant="danger" onClick={() => { setConfirmReset(false); setCompany(defaultSettings().company); setStatuses(defaultSettings().statuses); recordActivity("settings", "إعادة ضبط الإعدادات", "أُعيدت الإعدادات إلى الوضع الافتراضي."); toast("info", resetSettings() ? "أُعيدت الإعدادات إلى الوضع الافتراضي." : "تعذر حفظ الإعدادات في هذا المتصفح.") }}><RotateCcw size={15} />إعادة الضبط</PanelButton></div></div>
               : <PanelButton variant="danger" onClick={() => setConfirmReset(true)}><RotateCcw size={16} />استعادة الإعدادات الافتراضية</PanelButton>)}
           </section>
         </div>

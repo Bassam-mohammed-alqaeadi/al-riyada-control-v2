@@ -8,7 +8,7 @@ export const SETTINGS_VERSION = 2
 // The key keeps its name so settings saved by version 1 are read and migrated instead of being dropped.
 export const SETTINGS_KEY = "riyada-panel-settings-v1"
 
-export type SectionId = "home" | "sales" | "customers" | "catalog" | "website" | "team" | "settings"
+export type SectionId = "home" | "sales" | "customers" | "catalog" | "website" | "team" | "activity" | "settings"
 export type ShortcutId = "add-product" | "add-service" | "add-bundle" | "categories" | "company" | "coverage"
 export type WebsitePageId = "home" | "about" | "products" | "services" | "bundles" | "faq" | "contact"
 export type BadgeTone = "neutral" | "warn" | "info" | "success" | "danger" | "gold"
@@ -61,7 +61,7 @@ export type PanelSettings = {
   website: Website
 }
 
-export const SECTION_IDS: SectionId[] = ["home", "sales", "customers", "catalog", "website", "team", "settings"]
+export const SECTION_IDS: SectionId[] = ["home", "sales", "customers", "catalog", "website", "team", "activity", "settings"]
 export const LOCKED_SECTIONS: SectionId[] = ["home", "settings"]
 export const SHORTCUT_IDS: ShortcutId[] = ["add-product", "add-service", "add-bundle", "categories", "company", "coverage"]
 export const WEBSITE_PAGE_IDS: WebsitePageId[] = ["home", "about", "products", "services", "bundles", "faq", "contact"]
@@ -72,6 +72,7 @@ export const SETTINGS_TABS = [
   { id: "coverage", label: "التغطية" },
   { id: "sections", label: "أقسام اللوحة" },
   { id: "statuses", label: "الحالات" },
+  { id: "data", label: "البيانات" },
   { id: "display", label: "العرض" },
 ] as const
 export type SettingsTab = (typeof SETTINGS_TABS)[number]["id"]

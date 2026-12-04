@@ -8,6 +8,7 @@ import { CheckCircle2, FolderTree, Image as ImageIcon, Layers, LayoutGrid, List,
 import { PanelBadge, PanelButton, PanelDrawer, PanelEmpty, PanelField, PanelNote, PanelSelect, PanelTextarea } from "@/features/panel/ui"
 import { usePanel } from "@/features/panel/panel-provider"
 import { formatDate } from "@/lib/format"
+import { fileToDataUrl } from "@/lib/file"
 import { createPortal } from "react-dom"
 import { getIdentity, mutateIdentity, uploadIdentity, deleteIdentity, messageFor, IdentityError } from "@/features/identity/api"
 import { useIdentitySession } from "@/features/identity/use-session"
@@ -15,7 +16,8 @@ import { useSettings } from "@/features/settings/store"
 import { CategoryEditorForm, CategoryManager } from "@/features/settings/components/category-editor"
 import { categoryType, nextItemCode, statusSetting, type Category, type PanelSettings } from "@/features/settings/model"
 import { useAccess } from "@/features/team/store"
-import { MEDIA_PER_ITEM, filterItems, formatAmount, formatBytes, kindLabels, kindSingular, mediaAccept, mediaKindFor, mediaLimits, priceModeLabels, validExternalUrl, validateDraft, valueLabel, type AttributeValue, type CatalogDraft, type CatalogField, type CatalogFilters, type CatalogItem, type CatalogKind, type CatalogMedia, type CatalogStatus, type MediaKind } from "../model"
+import { recordActivity } from "@/features/activity/store"
+import { MEDIA_PER_ITEM, filterItems, formatAmount, formatBytes, kindLabels, kindSingular, mediaAccept, mediaKindFor, mediaLabels, mediaLimits, priceModeLabels, validExternalUrl, validateDraft, valueLabel, type AttributeValue, type CatalogDraft, type CatalogField, type CatalogFilters, type CatalogItem, type CatalogKind, type CatalogMedia, type CatalogStatus, type MediaKind } from "../model"
 import { clearPreviewDemo, loadPreviewDemo } from "../demo"
 import { previewIsEmpty, updatePreview, type PreviewSlice } from "../preview-store"
 import { usePreviewSlice, usePreviewState } from "../use-preview"
@@ -190,7 +192,7 @@ function CatalogPanel({ kind, newItem, remote, canEdit, requiresPassword }: { ki
         if (!data || typeof data.id !== "string" || typeof data.url !== "string") throw new IdentityError(502)
         next = [...next, data]
       } else {
-        next = [...next, { id: crypto.randomUUID(), item_id: itemId, media_kind: mediaKind, source: "upload", url: URL.createObjectURL(file), mime_type: file.type, size_bytes: file.size, title: null, title_en: null, sort_order: next.length + 1 }]
+        next = [...next, { id: crypto.randomUUID(), item_id: itemId, media_kind: mediaKind, source: "upload", url: await fileToDataUrl(file), mime_type: file.type, size_bytes: file.size, title: null, title_en: null, sort_order: next.length + 1 }]
       }
       commitMedia(itemId, next)
     }
@@ -217,7 +219,8 @@ function CatalogPanel({ kind, newItem, remote, canEdit, requiresPassword }: { ki
         patch(slice => ({ ...slice, items: [item, ...slice.items.filter(row => row.id !== item.id)] }))
       }
       if (files.length && itemId) await performUpload(itemId, files, password)
-      success(remote ? "تم حفظ ال" + kindSingular[kind] + " في قاعدة التجربة." : "تم حفظ ال" + kindSingular[kind] + " في المعاينة المؤقتة.")
+      if (!remote) recordActivity("catalog", (existing ? "تعديل " : "إضافة ") + kindSingular[kind], draft.name + " — " + statusSetting(settings, draft.status).label)
+      success(remote ? "تم حفظ ال" + kindSingular[kind] + " في قاعدة التجربة." : "تم حفظ ال" + kindSingular[kind] + " في المعاينة (هذا المتصفح).")
     } catch (error) { setNotice({ tone: "error", message: failure(error) }) }
     finally { setBusy(false) }
   }
@@ -226,7 +229,8 @@ function CatalogPanel({ kind, newItem, remote, canEdit, requiresPassword }: { ki
     setBusy(true); setNotice(null)
     try {
       await performUpload(itemId, files, password)
-      setNotice({ tone: "success", message: remote ? "تم رفع الوسائط وحفظها." : "أضيفت الوسائط إلى المعاينة المؤقتة." })
+      if (!remote) recordActivity("catalog", "رفع وسائط", (preview.items.find(row => row.id === itemId)?.name ?? "") + " — " + files.length + " ملف")
+      setNotice({ tone: "success", message: remote ? "تم رفع الوسائط وحفظها." : "أضيفت الوسائط إلى المعاينة (هذا المتصفح)." })
       update()
     } catch (error) { setNotice({ tone: "error", message: failure(error) }) }
     finally { setBusy(false) }
@@ -247,8 +251,9 @@ function CatalogPanel({ kind, newItem, remote, canEdit, requiresPassword }: { ki
         added = { id: crypto.randomUUID(), item_id: itemId, media_kind: mediaKind, source: "external", url, mime_type: null, size_bytes: null, title: title || null, title_en: null, sort_order: next.length + 1 }
       }
       commitMedia(itemId, [...next, added])
+      if (!remote) recordActivity("catalog", "إضافة رابط وسيط", (preview.items.find(row => row.id === itemId)?.name ?? "") + " — " + (title || url))
       setMediaReset(value => value + 1)
-      setNotice({ tone: "success", message: remote ? "تم حفظ الرابط الخارجي." : "أضيف الرابط إلى المعاينة المؤقتة." })
+      setNotice({ tone: "success", message: remote ? "تم حفظ الرابط الخارجي." : "أضيف الرابط إلى المعاينة (هذا المتصفح)." })
       update()
     } catch (error) { setNotice({ tone: "error", message: failure(error) }) }
     finally { setBusy(false) }
@@ -274,9 +279,10 @@ function CatalogPanel({ kind, newItem, remote, canEdit, requiresPassword }: { ki
     setBusy(true); setNotice(null)
     try {
       if (remote) await deleteIdentity("catalog/" + kind + "/items/" + itemId + "/media/" + entry.id, requiresPassword ? { current_password: password } : undefined)
-      else if (entry.source === "upload") URL.revokeObjectURL(entry.url)
+      else if (entry.source === "upload" && entry.url.startsWith("blob:")) URL.revokeObjectURL(entry.url)
       commitMedia(itemId, currentMedia(itemId).filter(item => item.id !== entry.id))
-      setNotice({ tone: "success", message: remote ? "تم حذف الوسيط." : "حُذف الوسيط من المعاينة المؤقتة." })
+      if (!remote) recordActivity("catalog", "حذف وسيط", (preview.items.find(row => row.id === itemId)?.name ?? "") + " — " + (entry.title || mediaLabels[entry.media_kind]))
+      setNotice({ tone: "success", message: remote ? "تم حذف الوسيط." : "حُذف الوسيط من المعاينة (هذا المتصفح)." })
       update()
     } catch (error) { setNotice({ tone: "error", message: failure(error) }) }
     finally { setBusy(false) }
@@ -300,12 +306,12 @@ function CatalogPanel({ kind, newItem, remote, canEdit, requiresPassword }: { ki
         : (
           <PanelNote
             tone="gold"
-            title="معاينة تفاعلية مؤقتة"
+            title="معاينة تفاعلية"
             action={previewIsEmpty()
               ? <PanelButton size="sm" variant="soft" onClick={loadPreviewDemo}>تحميل بيانات تجريبية</PanelButton>
               : <PanelButton size="sm" variant="ghost" onClick={clearPreviewDemo}><Trash2 size={15} />مسح بيانات المعاينة</PanelButton>}
           >
-            أضف تصنيفات وعناصر وجرّب النماذج والصور. البيانات تجريبية داخل هذا التبويب فقط، ولا تُرسل إلى الخادم، وتزول عند إعادة تحميل الصفحة.
+            أضف تصنيفات وعناصر وجرّب النماذج والصور. البيانات محفوظة في هذا المتصفح فقط، ولا تُرسل إلى أي خادم. احتفظ بنسخة احتياطية من «الإعدادات ← البيانات».
           </PanelNote>
         )}
       {kind === "bundle" && <PanelNote tone="info">الباقة عنصر مستقل بسعره وخصائصه. ربط الخدمات المكوّنة لها وكمياتها سيأتي مع قواعد الباقات؛ لا بيع أو حجز حالياً.</PanelNote>}
@@ -477,7 +483,7 @@ function CatalogPanel({ kind, newItem, remote, canEdit, requiresPassword }: { ki
       >
         {editor && loaded && (
           editor.kind === "categories"
-            ? <CategoryManager kind={kind} canEdit={editable} counts={remote ? {} : counts} onChanged={message => toast("success", message)} />
+            ? <CategoryManager kind={kind} canEdit={editable} counts={remote ? {} : counts} onChanged={message => { toast("success", message); if (!remote) recordActivity("catalog", "تعديل تصنيفات " + kindLabels[kind], message) }} />
             : (
               <CatalogEditor
                 key={editor.kind + (editorItem?.id ?? "new") + ":" + editorSession}

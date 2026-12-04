@@ -2,6 +2,7 @@ import { CatalogTabs, CatalogWorkspace } from "@/features/catalog/components/cat
 import { SalesPage } from "@/features/business/components/sales-page"
 import { CustomersPage } from "@/features/business/components/customers-page"
 import { TeamPage } from "@/features/team/components/team-page"
+import { ActivityPage } from "@/features/activity/components/activity-page"
 import { WebsitePage } from "@/features/website/components/website-page"
 import { SettingsPage } from "@/features/settings/components/settings-page"
 import { SETTINGS_TABS, WEBSITE_TABS, type SettingsTab, type WebsiteTab } from "@/features/settings/model"
@@ -32,6 +33,7 @@ export function AdminSectionView({ section, query }: { section: AdminSection; qu
     return <WebsitePage tab={WEBSITE_TABS.find(entry => entry.id === tab)?.id ?? "pages" as WebsiteTab} />
   }
   if (section.id === "team") return <TeamPage />
+  if (section.id === "activity") return <ActivityPage />
   if (section.id === "settings") {
     const tab = first(query.tab)
     const active = SETTINGS_TABS.find(entry => entry.id === tab)?.id ?? "categories"

@@ -11,6 +11,7 @@ import { formatDate } from "@/lib/format"
 import { useSettings } from "@/features/settings/store"
 import { useAccess } from "@/features/team/store"
 import { clearPreviewDemo, loadPreviewDemo } from "@/features/catalog/demo"
+import { recordActivity } from "@/features/activity/store"
 import { useBusiness } from "../use-business"
 import { updateBusiness } from "../preview-store"
 import { MAX_LINES, QUOTE_STATUSES, REQUEST_STATUSES, businessIsEmpty, channelLabels, customerKindLabels, money, nextReference, quoteStatusLabels, quoteTotal, requestStatusLabels, validateQuote, validateRequest, whatsappUrl, type Customer, type Quote, type QuoteLine, type QuoteStatus, type RequestChannel, type RequestLine, type RequestStatus, type SaleRequest } from "../model"
@@ -58,6 +59,7 @@ export function SalesPage({ tab }: { tab: "requests" | "quotes" }) {
         : [{ ...input, id: crypto.randomUUID(), reference: nextReference("RQ", current.requests), created_at: new Date().toISOString() }, ...current.requests],
     }))
     setEditor(null)
+    recordActivity("sales", existing ? "تعديل طلب" : "تسجيل طلب", (existing ? existing.reference : "طلب جديد") + " — " + input.customer_name)
     toast("success", existing ? "تم تحديث الطلب." : "تم تسجيل الطلب برقم مرجعي جديد.")
   }
   function saveQuote(input: Omit<Quote, "id" | "reference" | "created_at">, existing?: Quote, from?: SaleRequest) {
@@ -71,26 +73,31 @@ export function SalesPage({ tab }: { tab: "requests" | "quotes" }) {
       requests: from && input.status !== "draft" ? current.requests.map(request => request.id === from.id && request.status !== "done" && request.status !== "cancelled" ? { ...request, status: "quoted" } : request) : current.requests,
     }))
     setEditor(null)
+    recordActivity("sales", existing ? "تعديل عرض سعر" : "إنشاء عرض سعر", (existing ? existing.reference : "عرض جديد") + " — " + input.customer_name)
     toast("success", existing ? "تم تحديث عرض السعر." : "تم إنشاء عرض السعر.")
   }
   function setRequestStatus(request: SaleRequest, next: RequestStatus) {
     updateBusiness(current => ({ ...current, requests: current.requests.map(entry => entry.id === request.id ? { ...entry, status: next } : entry) }))
     setEditor({ kind: "request-details", request: { ...request, status: next } })
+    recordActivity("sales", "تغيير حالة طلب", request.reference + ": " + requestStatusLabels[request.status] + " ← " + requestStatusLabels[next])
     toast("success", "تم تحديث حالة الطلب.")
   }
   function setQuoteStatus(quote: Quote, next: QuoteStatus) {
     updateBusiness(current => ({ ...current, quotes: current.quotes.map(entry => entry.id === quote.id ? { ...entry, status: next } : entry) }))
     setEditor({ kind: "quote-details", quote: { ...quote, status: next } })
+    recordActivity("sales", "تغيير حالة عرض سعر", quote.reference + ": " + quoteStatusLabels[quote.status] + " ← " + quoteStatusLabels[next])
     toast("success", "تم تحديث حالة عرض السعر.")
   }
   function removeRequest(request: SaleRequest) {
     updateBusiness(current => ({ ...current, requests: current.requests.filter(entry => entry.id !== request.id), quotes: current.quotes.map(quote => quote.request_id === request.id ? { ...quote, request_id: null } : quote) }))
     setEditor(null)
+    recordActivity("sales", "حذف طلب", request.reference + " — " + request.customer_name)
     toast("info", "تم حذف الطلب " + request.reference + ".")
   }
   function removeQuote(quote: Quote) {
     updateBusiness(current => ({ ...current, quotes: current.quotes.filter(entry => entry.id !== quote.id) }))
     setEditor(null)
+    recordActivity("sales", "حذف عرض سعر", quote.reference + " — " + quote.customer_name)
     toast("info", "تم حذف عرض السعر " + quote.reference + ".")
   }
   const requestMessage = (request: SaleRequest) => "مرحباً " + request.customer_name + "، بخصوص طلبكم رقم " + request.reference + " لدى " + company + "، نود متابعة التفاصيل."

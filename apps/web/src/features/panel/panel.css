@@ -618,3 +618,9 @@ html:has(dialog.rp-drawer[open], dialog.rp-palette[open]) { overflow: hidden; }
   .rp-matrix-row .rp-seg button { flex: 1; padding-inline: 6px; }
   .rp-attention li, .rp-steps li { flex-wrap: wrap; }
 }
+
+/* Activity log: one block per day */
+.rp-day + .rp-day { margin-top: 22px; }
+.rp-day-head { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; font-size: 14px; font-weight: 800; color: var(--rp-ink-2); }
+.rp-day-head span { display: inline-grid; place-items: center; min-width: 26px; height: 22px; padding-inline: 8px; border-radius: 999px; background: var(--rp-surface-3); color: var(--rp-ink-3); font-size: 12px; }
+.rp-nowrap { white-space: nowrap; }

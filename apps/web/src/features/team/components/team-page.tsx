@@ -5,6 +5,7 @@ import { useState, type FormEvent } from "react"
 import { Eye, Plus, ShieldCheck, Trash2, UserCog, UserPlus } from "lucide-react"
 import { PanelBadge, PanelButton, PanelDrawer, PanelEmpty, PanelField, PanelNote } from "@/features/panel/ui"
 import { usePanel } from "@/features/panel/panel-provider"
+import { recordActivity } from "@/features/activity/store"
 import { useAccess, useTeam, mutateTeam } from "../store"
 import { ACCESS_LEVELS, PERMISSION_SECTIONS, accessLabels, permissionLabels, validateMember, viewerName, type AccessLevel, type PermissionSection, type TeamMember } from "../model"
 
@@ -26,15 +27,18 @@ export function TeamPage() {
     if (issue) { setNotice(issue); return }
     const saved = mutateTeam(current => ({ ...current, members: existing ? current.members.map(member => member.id === existing.id ? { ...input, id: existing.id } : member) : [...current.members, { ...input, id: crypto.randomUUID() }] }))
     setEditor(null)
+    recordActivity("team", existing ? "تعديل عضو" : "إضافة عضو", "«" + input.name + "»" + (input.active ? "" : " — موقوف"))
     toast("success", saved ? (existing ? "تم تحديث بيانات العضو وصلاحياته." : "تمت إضافة العضو.") : "تم الحفظ لهذه الجلسة فقط؛ المتصفح لا يسمح بالتخزين الدائم.")
   }
   function remove(member: TeamMember) {
     mutateTeam(current => ({ ...current, members: current.members.filter(entry => entry.id !== member.id), viewer: current.viewer === member.id ? null : current.viewer }))
     setConfirmDelete(null)
+    recordActivity("team", "حذف عضو", "«" + member.name + "»")
     toast("info", "تم حذف العضو «" + member.name + "».")
   }
   function toggleActive(member: TeamMember) {
     mutateTeam(current => ({ ...current, members: current.members.map(entry => entry.id === member.id ? { ...entry, active: !entry.active } : entry), viewer: current.viewer === member.id && member.active ? null : current.viewer }))
+    recordActivity("team", member.active ? "إيقاف عضو" : "تفعيل عضو", "«" + member.name + "»")
   }
   function previewAs(member: TeamMember) {
     mutateTeam(current => ({ ...current, viewer: current.viewer === member.id ? null : member.id }))
@@ -88,6 +92,30 @@ export function TeamPage() {
         </ul>
         {team.members.length === 0 && <PanelEmpty icon={<UserPlus size={30} />} title="أضف أول عضو في الفريق" description="لكل عضو تحدد ما يمكنه عرضه أو تعديله في كل قسم، مثل: المبيعات، الكتالوج، العملاء." action={editable ? <PanelButton onClick={() => setEditor({ kind: "form" })}><Plus size={16} />عضو جديد</PanelButton> : undefined} />}
       </section>
+      {team.members.length > 0 && (
+        <section className="rp-card rp-card-pad rp-section">
+          <div className="rp-card-head"><div><h2>ملخص الصلاحيات</h2><p>ما يستطيع كل عضو فعله في كل قسم، في نظرة واحدة.</p></div></div>
+          <div className="rp-table-wrap">
+            <table className="rp-table rp-table--compact rp-matrix-table">
+              <caption className="rp-sr">ملخص صلاحيات الفريق</caption>
+              <thead><tr><th>العضو</th>{PERMISSION_SECTIONS.map(section => <th key={section}>{permissionLabels[section]}</th>)}</tr></thead>
+              <tbody>
+                <tr>
+                  <td><strong>مالك اللوحة</strong></td>
+                  {PERMISSION_SECTIONS.map(section => <td key={section}><PanelBadge tone="success">كامل</PanelBadge></td>)}
+                </tr>
+                {team.members.map(member => (
+                  <tr key={member.id}>
+                    <td><strong>{member.name}</strong>{!member.active && <PanelBadge tone="neutral">موقوف</PanelBadge>}</td>
+                    {PERMISSION_SECTIONS.map(section => <td key={section}>{member.access[section] === "none" ? <span className="rp-muted">—</span> : <PanelBadge tone={member.access[section] === "edit" ? "info" : "neutral"}>{accessLabels[member.access[section]]}</PanelBadge>}</td>)}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="rp-muted">سجل النشاط يتبع صلاحية «الفريق».</p>
+        </section>
+      )}
       <PanelDrawer
         open={!!editor}
         title={editor?.member ? "تعديل بيانات العضو وصلاحياته" : "عضو جديد"}
