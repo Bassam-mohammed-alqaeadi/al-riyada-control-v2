@@ -1,7 +1,7 @@
 "use client"
 
 // About the company. Only what the owner entered is shown; no figures, licences or claims are added here.
-import { Mail, MapPin, MessageCircle, Phone } from "lucide-react"
+import { Clock, Mail, MapPin, MessageCircle, Phone } from "lucide-react"
 import { useSettings } from "@/features/settings/store"
 import { contactLinks } from "../model"
 import { ContactBand, CoverageList, ReviewsGrid, SectionHead, SiteGuard, SitePageHead, StatsStrip, StepsList, TrustCards } from "./site-ui"
@@ -15,6 +15,7 @@ export function SiteAbout() {
     company.whatsapp && { key: "whatsapp", icon: MessageCircle, label: "واتساب", value: company.whatsapp, href: null },
     mail && { key: "email", icon: Mail, label: "البريد الإلكتروني", value: company.email, href: mail },
     company.address && { key: "address", icon: MapPin, label: "العنوان", value: company.address, href: null },
+    company.hours && { key: "hours", icon: Clock, label: "ساعات العمل", value: company.hours, href: null },
   ].filter((entry): entry is { key: string; icon: typeof Phone; label: string; value: string; href: string | null } => Boolean(entry))
   return (
     <SiteGuard page="about">

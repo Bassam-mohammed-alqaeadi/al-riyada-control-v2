@@ -4,11 +4,11 @@
 // is hard-coded about the company. Plain elements styled by site.css; no component library is added.
 import type { ReactNode } from "react"
 import Link from "next/link"
-import { ArrowLeft, BadgeCheck, Bug, Building2, Bird, Check, ChevronDown, Droplets, Home, Layers, MapPin, Package, Rat, ShieldCheck, Sparkles, SprayCan, Star, Trees, Wrench, type LucideIcon } from "lucide-react"
+import { ArrowLeft, BadgeCheck, Bug, Building2, Bird, Check, ChevronDown, Droplets, Home, Layers, MapPin, Package, Rat, Search, ShieldCheck, Sparkles, SprayCan, Star, Trees, Wrench, X, type LucideIcon } from "lucide-react"
 import { useSettings } from "@/features/settings/store"
 import { mediaSrc, type CatalogItem, type CatalogKind, type CatalogMedia } from "@/features/catalog/model"
 import { coverImage, excerpt, iconFor, kindCount, kindPlural, kindRoute, pageVisible, priceLabel, propertyRows, type CategoryView, type ItemView, type SiteIcon } from "../model"
-import type { WebsitePageId, WebsiteReview, WebsiteStat } from "@/features/settings/model"
+import type { WebsitePageId, WebsiteReview, WebsiteStat, WebsiteWhy } from "@/features/settings/model"
 
 const icons: Record<SiteIcon, LucideIcon> = { bug: Bug, rat: Rat, bird: Bird, spray: SprayCan, droplets: Droplets, wrench: Wrench, sparkles: Sparkles, trees: Trees, home: Home, building: Building2, package: Package, layers: Layers, shield: ShieldCheck }
 
@@ -90,6 +90,7 @@ export function ItemThumb({ kind, item, cover }: { kind: CatalogKind; item: Cata
 export function ItemCard({ kind, item, cover }: { kind: CatalogKind; item: CatalogItem; cover?: CatalogMedia }) {
   const settings = useSettings()
   const category = settings.categories[kind].find(entry => entry.id === item.type_id)
+  const rows = propertyRows(category, item).slice(0, 2)
   const href = "/item/" + item.id
   return (
     <article className="st-card st-item">
@@ -98,6 +99,7 @@ export function ItemCard({ kind, item, cover }: { kind: CatalogKind; item: Catal
         {category && <span className="st-chip">{category.name}</span>}
         <h3><Link href={href}>{item.name}</Link></h3>
         {item.description && <p>{excerpt(item.description, 110)}</p>}
+        {rows.length > 0 && <ul className="st-tags">{rows.map(row => <li key={row.label}><span>{row.label}:</span> {row.value}</li>)}</ul>}
         <div className="st-item-foot">
           <PriceTag item={item} />
           <Link href={"/request?item=" + item.id} className="st-btn st-btn-navy st-btn-sm">اطلب الآن</Link>
@@ -222,6 +224,47 @@ export function ReviewsGrid({ reviews }: { reviews: WebsiteReview[] }) {
           <footer><strong>{review.name}</strong>{review.area && <small>{review.area}</small>}</footer>
         </article>
       ))}
+    </div>
+  )
+}
+
+/** The owner's own reasons to choose the company. Hidden while the list is empty. */
+export function WhyGrid({ items }: { items: WebsiteWhy[] }) {
+  return (
+    <div className="st-grid st-grid--3">
+      {items.map(entry => (
+        <article key={entry.id} className="st-card st-why">
+          <span className="st-why-icon" aria-hidden="true"><Check size={18} /></span>
+          <h3>{entry.title}</h3>
+          <p>{entry.description}</p>
+        </article>
+      ))}
+    </div>
+  )
+}
+
+/** Direct links to the service categories, so a visitor reaches the right page from the first screen. */
+export function QuickLinks({ views }: { views: CategoryView[] }) {
+  if (views.length === 0) return null
+  return (
+    <nav className="st-quick" aria-label="وصول سريع إلى الخدمات">
+      {views.slice(0, 6).map(view => (
+        <Link key={view.category.id} href={kindRoute.service + "/" + view.category.id}>
+          <SiteIconView icon={iconFor(view.category.name, "service")} size={16} />
+          {view.category.name}
+        </Link>
+      ))}
+    </nav>
+  )
+}
+
+/** A search field for one catalog kind; the page decides what to show for the text. */
+export function CatalogSearch({ value, onChange, label }: { value: string; onChange: (next: string) => void; label: string }) {
+  return (
+    <div className="st-search">
+      <Search size={18} aria-hidden="true" />
+      <input type="search" value={value} onChange={event => onChange(event.target.value)} placeholder={label} aria-label={label} />
+      {value && <button type="button" onClick={() => onChange("")} aria-label="مسح البحث"><X size={16} aria-hidden="true" /></button>}
     </div>
   )
 }

@@ -10,7 +10,7 @@ import { usePanel } from "@/features/panel/panel-provider"
 import { usePreviewState } from "@/features/catalog/use-preview"
 import { useAccess } from "@/features/team/store"
 import { useSettings, mutateSettings } from "@/features/settings/store"
-import { CATALOG_KINDS, LOCKED_PAGES, MAX_FAQ, MAX_REVIEWS, MAX_STATS, MAX_STEPS, WEBSITE_PAGE_IDS, WEBSITE_TABS, moveSetting, validateWebsite, websitePageLabels, type Website, type WebsiteFaq, type WebsitePageId, type WebsiteReview, type WebsiteStat, type WebsiteStep, type WebsiteTab } from "@/features/settings/model"
+import { CATALOG_KINDS, LOCKED_PAGES, MAX_FAQ, MAX_REVIEWS, MAX_STATS, MAX_STEPS, MAX_WHY, WEBSITE_PAGE_IDS, WEBSITE_TABS, moveSetting, validateWebsite, websitePageLabels, type Website, type WebsiteFaq, type WebsitePageId, type WebsiteReview, type WebsiteStat, type WebsiteStep, type WebsiteTab, type WebsiteWhy } from "@/features/settings/model"
 
 const entryId = () => crypto.randomUUID().replace(/-/g, "").slice(0, 10)
 const limit = (message: string) => `الحد الأقصى ${message}.`
@@ -42,6 +42,21 @@ export function WebsitePage({ tab }: { tab: WebsiteTab }) {
   })
   const steps = listActions<WebsiteStep>(draft.steps, steps => patch({ steps }), MAX_STEPS, "خطوات", { id: entryId(), title: "", description: "" })
   const questions = listActions<WebsiteFaq>(draft.faq, faq => patch({ faq }), MAX_FAQ, "سؤالاً", { id: entryId(), question: "", answer: "" })
+  const reasons = listActions<WebsiteWhy>(draft.why, entries => patch({ why: entries }), MAX_WHY, "أسباب", { id: entryId(), title: "", description: "" })
+  // What the visitor sees depends on what the owner has entered; this list shows what is still open.
+  const checks = [
+    { label: "بيانات التواصل", done: Boolean(company.phone || company.whatsapp || company.email), href: "/admin/settings?tab=company" },
+    { label: "ساعات العمل", done: Boolean(company.hours), href: "/admin/settings?tab=company" },
+    { label: "مناطق التغطية", done: settings.coverage.length > 0, href: "/admin/settings?tab=coverage" },
+    { label: "نبذة الشركة", done: Boolean(draft.about.trim()), href: "/admin/website?tab=about" },
+    { label: "لماذا تختارنا", done: draft.why.length > 0, href: "/admin/website?tab=about" },
+    { label: "السلامة والمواد", done: Boolean(draft.safety.trim()), href: "/admin/website?tab=about" },
+    { label: "الضمان", done: Boolean(draft.guarantee.trim()), href: "/admin/website?tab=about" },
+    { label: "أرقام الشركة", done: draft.stats.length > 0, href: "/admin/website?tab=about" },
+    { label: "تقييمات العملاء", done: draft.reviews.length > 0, href: "/admin/website?tab=about" },
+    { label: "عناصر منشورة في الكتالوج", done: CATALOG_KINDS.some(kind => published(kind) > 0), href: "/admin/catalog" },
+  ]
+  const completed = checks.filter(check => check.done).length
   const stats = listActions<WebsiteStat>(draft.stats, values => patch({ stats: values }), MAX_STATS, "أرقام", { id: entryId(), value: "", label: "" })
   const reviews = listActions<WebsiteReview>(draft.reviews, entries => patch({ reviews: entries }), MAX_REVIEWS, "تقييماً", { id: entryId(), name: "", area: "", text: "", rating: 5 })
   const rowActions = <T extends { id: string }>(actions: ReturnType<typeof listActions<T>>, entry: T, index: number, total: number, label: string) => editable && (
@@ -81,6 +96,17 @@ export function WebsitePage({ tab }: { tab: WebsiteTab }) {
 
         {tab === "pages" && (
           <>
+            <section className="rp-card rp-card-pad rp-section">
+              <div className="rp-card-head"><div><h2>اكتمال محتوى الموقع</h2><p>ما يكتمل هنا يظهر للزائر. الباقي اختياري ويمكن إضافته في أي وقت.</p></div><PanelBadge tone={completed === checks.length ? "success" : "gold"}>{completed + " من " + checks.length}</PanelBadge></div>
+              <dl className="rp-dl">
+                {checks.map(check => (
+                  <div key={check.label}>
+                    <dt>{check.label}</dt>
+                    <dd>{check.done ? <PanelBadge tone="success">مكتمل</PanelBadge> : <Link href={check.href} className="rp-btn rp-btn-ghost rp-btn-sm">إضافة</Link>}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
             <section className="rp-card rp-card-pad rp-section">
               <div className="rp-card-head"><div><h2>{stepLabels.pages.title}</h2><p>{stepLabels.pages.text}</p></div></div>
               <div className="rp-checks rp-checks--grid">
@@ -143,6 +169,22 @@ export function WebsitePage({ tab }: { tab: WebsiteTab }) {
               <div className="rp-card-head"><div><h2>السلامة والضمان</h2><p>لا يظهر هذان القسمان في الموقع إلا إذا كتبت نصاً. اكتب ما تلتزم به فعلاً فقط.</p></div></div>
               <PanelTextarea label="السلامة والمواد (اختياري)" value={draft.safety} maxLength={600} rows={4} disabled={!editable} placeholder="مثال: نوع المواد المستخدمة وتعليمات ما بعد الرش." onChange={event => patch({ safety: event.target.value })} />
               <PanelTextarea label="الضمان (اختياري)" value={draft.guarantee} maxLength={600} rows={4} disabled={!editable} placeholder="مثال: مدة الضمان وما يشمله." onChange={event => patch({ guarantee: event.target.value })} />
+            </section>
+            <section className="rp-card rp-card-pad rp-section">
+              <div className="rp-card-head"><div><h2>لماذا تختارنا</h2><p>حتى 6 أسباب تظهر في الصفحة الرئيسية بعد الخدمات. لا يظهر القسم في الموقع ما دام فارغاً.</p></div>{editable && <PanelButton size="sm" variant="ghost" onClick={reasons.add}><Plus size={15} />إضافة سبب</PanelButton>}</div>
+              {draft.why.length === 0 ? <p className="rp-muted">لا توجد أسباب مضافة.</p> : (
+                <ul className="rp-site-list">
+                  {draft.why.map((entry, index) => (
+                    <li key={entry.id} className="rp-site-entry">
+                      <div className="rp-form-grid">
+                        <PanelField label={"العنوان " + (index + 1)} value={entry.title} maxLength={60} disabled={!editable} placeholder="مثال: معاينة قبل التنفيذ" onChange={event => reasons.update(entry.id, { title: event.target.value })} />
+                        <PanelField label="الوصف" value={entry.description} maxLength={200} disabled={!editable} onChange={event => reasons.update(entry.id, { description: event.target.value })} />
+                      </div>
+                      {rowActions(reasons, entry, index, draft.why.length, "السبب " + (index + 1))}
+                    </li>
+                  ))}
+                </ul>
+              )}
             </section>
             <section className="rp-card rp-card-pad rp-section">
               <div className="rp-card-head"><div><h2>أرقام الشركة</h2><p>حتى 4 أرقام تظهر في الصفحة الرئيسية. اتركها فارغة إن لم ترد عرضها.</p></div>{editable && <PanelButton size="sm" variant="ghost" onClick={stats.add}><Plus size={15} />إضافة رقم</PanelButton>}</div>
@@ -209,6 +251,7 @@ export function WebsitePage({ tab }: { tab: WebsiteTab }) {
                 <div><dt>واتساب</dt><dd className="rp-num">{company.whatsapp || "غير محدد"}</dd></div>
                 <div><dt>البريد الإلكتروني</dt><dd>{company.email || "غير محدد"}</dd></div>
                 <div><dt>العنوان</dt><dd>{company.address || "غير محدد"}</dd></div>
+                <div><dt>ساعات العمل</dt><dd>{company.hours || "غير محدد"}</dd></div>
               </dl>
               <div className="rp-form-grid">
                 <PanelField label="رابط فيسبوك (اختياري)" value={draft.social.facebook} maxLength={300} dir="ltr" disabled={!editable} placeholder="https://" onChange={event => patch({ social: { ...draft.social, facebook: event.target.value } })} />

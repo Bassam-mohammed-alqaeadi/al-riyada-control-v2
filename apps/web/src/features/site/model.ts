@@ -126,6 +126,26 @@ export function propertyRows(category: Category | undefined, item: CatalogItem):
     .filter(row => row.value !== "—")
 }
 
+/** Search text without case, Arabic diacritics or the common letter variants, so "مكافحه" finds "مكافحة". */
+export function normalizeSearch(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
+    .replace(/[أإآٱ]/g, "ا")
+    .replace(/ة/g, "ه")
+    .replace(/ى/g, "ي")
+    .replace(/\s+/g, " ")
+    .trim()
+}
+
+/** Whether an item answers a search: its names, its description or the name of its category. */
+export function matchesQuery(view: ItemView, query: string): boolean {
+  const needle = normalizeSearch(query)
+  if (!needle) return true
+  const haystack = normalizeSearch([view.item.name, view.item.name_en ?? "", view.item.description ?? "", view.category?.name ?? ""].join(" "))
+  return needle.split(" ").every(word => haystack.includes(word))
+}
+
 export function excerpt(text: string | null | undefined, max = 140): string {
   const value = (text ?? "").trim().replace(/\s+/g, " ")
   return value.length <= max ? value : value.slice(0, max - 1).trimEnd() + "…"
@@ -156,6 +176,12 @@ export function iconFor(name: string, kind: CatalogKind): SiteIcon {
 export function telHref(phone: string): string | null {
   const cleaned = phone.replace(/[^\d+]/g, "")
   return /^\+?\d{6,18}$/.test(cleaned) ? "tel:" + cleaned : null
+}
+
+/** A map search for the address the owner entered; no coordinates or map key are needed. */
+export function mapHref(address: string): string | null {
+  const value = address.trim()
+  return value ? "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(value) : null
 }
 
 export function mailHref(email: string): string | null {

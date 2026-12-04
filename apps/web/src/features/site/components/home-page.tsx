@@ -1,14 +1,16 @@
 "use client"
-
-// The home page: the promise, the services a visitor can pick, products, plans, how ordering works, and the
-// owner's own statements (safety, guarantee, figures, reviews) when he has entered them.
+// The home page: the promise, the services a visitor can pick, products, plans, and the owner's own statements
+// (why us, safety, guarantee, figures, reviews) when he has entered them. The request steps sit in the hero card,
+// so they are not repeated as a section further down.
 import Link from "next/link"
-import { ArrowLeft, CheckCircle2, ClipboardList, MapPin, MessageCircle, Phone, Tag } from "lucide-react"
+import { ArrowLeft, CheckCircle2, ClipboardList, MapPin, MessageCircle, Phone } from "lucide-react"
 import { useSettings } from "@/features/settings/store"
 import { usePreviewState } from "@/features/catalog/use-preview"
 import { whatsappUrl } from "@/features/business/model"
 import { areaCount, categoryViews, contactLinks, coverImage, itemViews } from "../model"
-import { CategoryCard, ContactBand, CoverageList, FaqList, ItemCard, PlanCard, ReviewsGrid, SectionHead, SiteEmptyCatalog, SiteGuard, StatsStrip, StepsList, TrustCards } from "./site-ui"
+import { CategoryCard, ContactBand, CoverageList, FaqList, ItemCard, PlanCard, QuickLinks, ReviewsGrid, SectionHead, SiteEmptyCatalog, SiteGuard, StatsStrip, StepsList, TrustCards, WhyGrid } from "./site-ui"
+
+const productColumns = (count: number) => "st-grid st-grid--" + (count >= 4 ? "4" : count === 3 ? "3" : "2")
 
 export function SiteHome() {
   const settings = useSettings()
@@ -20,7 +22,10 @@ export function SiteHome() {
   const title = website.heroTitle.trim() || company.name + (company.tagline ? " " + company.tagline : "")
   const { tel } = contactLinks(company)
   const whatsapp = company.whatsapp ? whatsappUrl(company.whatsapp, "مرحباً " + company.name + "، أرغب في الاستفسار عن خدماتكم.") : null
-
+  const shown = products.slice(0, 4)
+  // Content sections alternate between the page colour and white, whichever of them are present.
+  let band = 0
+  const tone = () => (band++ % 2 === 1 ? " st-section--white" : "")
   return (
     <SiteGuard page="home">
       <section className="st-hero">
@@ -42,9 +47,10 @@ export function SiteHome() {
             )}
             <ul className="st-hero-points">
               <li><ClipboardList size={17} aria-hidden="true" />طلب مباشر برقم مرجعي</li>
-              <li><Tag size={17} aria-hidden="true" />أسعار واضحة أو عرض سعر بعد المعاينة</li>
+              {whatsapp && <li><MessageCircle size={17} aria-hidden="true" />متابعة عبر واتساب</li>}
               {settings.coverage.length > 0 && <li><MapPin size={17} aria-hidden="true" />نخدم {areaCount(settings.coverage.length)}</li>}
             </ul>
+            <QuickLinks views={services} />
           </div>
           {website.steps.length > 0 && (
             <aside className="st-hero-card" aria-label="خطوات الطلب">
@@ -55,79 +61,69 @@ export function SiteHome() {
           )}
         </div>
       </section>
-
       {website.stats.length > 0 && <section className="st-stats-band"><div className="st-wrap"><StatsStrip stats={website.stats} /></div></section>}
-
-      <section className="st-section" id="services">
+      <section className={"st-section" + tone()} id="services">
         <div className="st-wrap">
           <SectionHead eyebrow="خدماتنا" title="اختر الخدمة التي تحتاجها" text="كل خدمة تظهر بسعرها إن كان ثابتاً، أو بعرض سعر بعد المعاينة." action={services.length > 0 ? <Link href="/services" className="st-link">كل الخدمات <ArrowLeft size={16} aria-hidden="true" /></Link> : undefined} />
           {services.length === 0 ? <SiteEmptyCatalog kind="service" /> : <div className="st-grid st-grid--3">{services.map(view => <CategoryCard key={view.category.id} view={view} kind="service" />)}</div>}
         </div>
       </section>
-
-      {products.length > 0 && (
-        <section className="st-section st-section--white" id="products">
+      {website.why.length > 0 && (
+        <section className={"st-section" + tone()}>
           <div className="st-wrap">
-            <SectionHead eyebrow="المنتجات" title="منتجات نوفرها لك" action={<Link href="/products" className="st-link">كل المنتجات <ArrowLeft size={16} aria-hidden="true" /></Link>} />
-            <div className="st-grid st-grid--4">{products.slice(0, 4).map(view => <ItemCard key={view.item.id} kind="product" item={view.item} cover={coverImage(view.media)} />)}</div>
+            <SectionHead eyebrow="لماذا نحن" title="ما يميزنا" />
+            <WhyGrid items={website.why} />
           </div>
         </section>
       )}
-
+      {shown.length > 0 && (
+        <section className={"st-section" + tone()} id="products">
+          <div className="st-wrap">
+            <SectionHead eyebrow="المنتجات" title="منتجات نوفرها لك" action={<Link href="/products" className="st-link">كل المنتجات <ArrowLeft size={16} aria-hidden="true" /></Link>} />
+            <div className={productColumns(shown.length)}>{shown.map(view => <ItemCard key={view.item.id} kind="product" item={view.item} cover={coverImage(view.media)} />)}</div>
+          </div>
+        </section>
+      )}
       {bundles.length > 0 && (
-        <section className="st-section" id="bundles">
+        <section className={"st-section" + tone()} id="bundles">
           <div className="st-wrap">
             <SectionHead eyebrow="الباقات والعقود" title="باقات جاهزة بسعر واضح" action={<Link href="/bundles" className="st-link">كل الباقات <ArrowLeft size={16} aria-hidden="true" /></Link>} />
             <div className="st-grid st-grid--3">{bundles.slice(0, 3).map(view => <PlanCard key={view.item.id} view={view} />)}</div>
           </div>
         </section>
       )}
-
-      {website.steps.length > 0 && (
-        <section className="st-section st-section--white">
-          <div className="st-wrap">
-            <SectionHead eyebrow="طريقة العمل" title="من الطلب إلى التنفيذ" />
-            <StepsList steps={website.steps} />
-          </div>
-        </section>
-      )}
-
       {(website.safety || website.guarantee) && (
-        <section className="st-section">
+        <section className={"st-section" + tone()}>
           <div className="st-wrap">
             <SectionHead eyebrow="ما يهمك" title="السلامة والضمان" />
             <TrustCards safety={website.safety} guarantee={website.guarantee} />
           </div>
         </section>
       )}
-
       {website.reviews.length > 0 && (
-        <section className="st-section st-section--white">
+        <section className={"st-section" + tone()}>
           <div className="st-wrap">
             <SectionHead eyebrow="آراء العملاء" title="ماذا يقول عملاؤنا" />
             <ReviewsGrid reviews={website.reviews} />
           </div>
         </section>
       )}
-
       {settings.coverage.length > 0 && (
-        <section className="st-section">
+        <section className={"st-section" + tone()}>
           <div className="st-wrap">
             <SectionHead eyebrow="مناطق التغطية" title="نصل إليك أينما كنت" />
             <CoverageList areas={settings.coverage} />
           </div>
         </section>
       )}
-
       {website.faq.length > 0 && (
-        <section className="st-section st-section--white">
+        <section className={"st-section" + tone()}>
           <div className="st-wrap st-narrow">
             <SectionHead eyebrow="الأسئلة الشائعة" title="إجابات سريعة" action={<Link href="/faq" className="st-link">كل الأسئلة <ArrowLeft size={16} aria-hidden="true" /></Link>} />
             <FaqList items={website.faq.slice(0, 5)} />
           </div>
         </section>
       )}
-
       <ContactBand />
     </SiteGuard>
   )

@@ -4,7 +4,8 @@
 // never has to write one. This module has no runtime imports so the Node test suite can load it.
 import type { CatalogField, CatalogItem, CatalogKind, CatalogStatus, CatalogType } from "@/features/catalog/model"
 
-export const SETTINGS_VERSION = 1
+export const SETTINGS_VERSION = 2
+// The key keeps its name so settings saved by version 1 are read and migrated instead of being dropped.
 export const SETTINGS_KEY = "riyada-panel-settings-v1"
 
 export type SectionId = "home" | "sales" | "customers" | "catalog" | "website" | "team" | "settings"
@@ -16,12 +17,13 @@ export type Category = { id: string; key: string; name: string; description: str
 export type StatusSetting = { key: CatalogStatus; label: string; tone: BadgeTone; available: boolean }
 export type SectionSetting = { id: SectionId; visible: boolean }
 export type ShortcutSetting = { id: ShortcutId; visible: boolean }
-export type Company = { name: string; tagline: string; phone: string; whatsapp: string; email: string; address: string; currency: string; taxNote: string; terms: string }
+export type Company = { name: string; tagline: string; phone: string; whatsapp: string; email: string; address: string; hours: string; currency: string; taxNote: string; terms: string }
 // Public website content. Steps and questions start with editable text that only describes how the platform itself
 // works; safety, guarantee, figures and reviews stay empty because only the owner can state them.
 export type WebsiteStep = { id: string; title: string; description: string }
 export type WebsiteFaq = { id: string; question: string; answer: string }
 export type WebsiteStat = { id: string; value: string; label: string }
+export type WebsiteWhy = { id: string; title: string; description: string }
 export type WebsiteReview = { id: string; name: string; area: string; text: string; rating: number }
 export type Website = {
   heroTitle: string
@@ -37,11 +39,13 @@ export type Website = {
   seoDescription: string
   social: { facebook: string; instagram: string; x: string }
   steps: WebsiteStep[]
+  why: WebsiteWhy[]
   faq: WebsiteFaq[]
   stats: WebsiteStat[]
   reviews: WebsiteReview[]
 }
 export const MAX_STEPS = 6
+export const MAX_WHY = 6
 export const MAX_FAQ = 20
 export const MAX_STATS = 4
 export const MAX_REVIEWS = 12
@@ -92,8 +96,8 @@ export const MAX_OPTIONS = 30
 export function defaultSettings(): PanelSettings {
   return {
     version: SETTINGS_VERSION,
-    // Only what the owner confirmed is pre-filled; contact details stay empty until he enters them.
-    company: { name: "الريادة كنترول", tagline: "للخدمات البيئية", phone: "", whatsapp: "", email: "", address: "", currency: "YER", taxNote: "", terms: "" },
+    // Contact details the owner confirmed on 2026-12-03 (DISC-001). Everything else stays empty until he enters it.
+    company: { name: "الريادة كنترول", tagline: "للخدمات البيئية", phone: "+967 778 499 884", whatsapp: "+967 784 943 320", email: "alriyadapest@gmail.com", address: "الجمهورية اليمنية، أمانة العاصمة، شارع الستين الشمالي، جوار فندق الرفاهية", hours: "", currency: "YER", taxNote: "", terms: "" },
     coverage: [],
     sections: SECTION_IDS.map(id => ({ id, visible: true })),
     shortcuts: SHORTCUT_IDS.map(id => ({ id, visible: true })),
@@ -107,9 +111,11 @@ export function defaultSettings(): PanelSettings {
     defaultStatus: "draft",
     website: {
       heroTitle: "",
-      heroSubtitle: "",
+      // Opening text that only describes how the site works and the pricing model the owner confirmed; it makes no
+      // statement about materials, guarantees or results.
+      heroSubtitle: "تصفّح خدماتنا ومنتجاتنا، وأرسل طلبك مباشرة من الموقع برقم مرجعي.",
       announcement: "",
-      promise: "",
+      promise: "أسعار ثابتة معلنة، وعرض سعر بعد المعاينة عند الحاجة.",
       about: "",
       safety: "",
       guarantee: "",
@@ -131,6 +137,7 @@ export function defaultSettings(): PanelSettings {
         { id: "faq_2", question: "كيف أعرف السعر قبل التنفيذ؟", answer: "العناصر ذات السعر الثابت يظهر سعرها في الصفحة. أما العناصر المسعّرة «حسب الطلب» فيُرسل لك عرض سعر بعد المراجعة أو المعاينة." },
         { id: "faq_3", question: "كيف أتابع طلبي؟", answer: "تواصل مع الشركة واذكر الرقم المرجعي للطلب. وسائل التواصل المتاحة تظهر في أعلى الموقع وفي صفحة «تواصل معنا»." },
       ],
+      why: [],
       stats: [],
       reviews: [],
     },
@@ -139,6 +146,8 @@ export function defaultSettings(): PanelSettings {
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value)
 const bounded = (value: unknown, max: number) => typeof value === "string" && value.length <= max ? value : ""
+// A field that was never stored takes the default; a stored string (an empty one included) is kept as it is.
+const boundedOr = (value: unknown, max: number, fallback: string) => typeof value === "string" ? bounded(value, max) : fallback
 const tones: BadgeTone[] = ["neutral", "warn", "info", "success", "danger", "gold"]
 const secureUrl = (value: unknown) => typeof value === "string" && value.length <= 300 && /^https:\/\/[^\s]+$/.test(value) ? value : ""
 
@@ -230,14 +239,15 @@ export function normalizeSettings(value: unknown): PanelSettings {
     version: SETTINGS_VERSION,
     company: {
       name: typeof company.name === "string" && company.name.trim() && company.name.length <= 160 ? company.name : defaults.company.name,
-      tagline: bounded(company.tagline, 160),
-      phone: bounded(company.phone, 30),
-      whatsapp: bounded(company.whatsapp, 30),
-      email: bounded(company.email, 160),
-      address: bounded(company.address, 300),
+      tagline: boundedOr(company.tagline, 160, defaults.company.tagline),
+      phone: boundedOr(company.phone, 30, defaults.company.phone),
+      whatsapp: boundedOr(company.whatsapp, 30, defaults.company.whatsapp),
+      email: boundedOr(company.email, 160, defaults.company.email),
+      address: boundedOr(company.address, 300, defaults.company.address),
+      hours: boundedOr(company.hours, 160, defaults.company.hours),
       currency: typeof company.currency === "string" && /^[A-Z]{3}$/.test(company.currency) ? company.currency : defaults.company.currency,
-      taxNote: bounded(company.taxNote, 300),
-      terms: bounded(company.terms, 2000),
+      taxNote: boundedOr(company.taxNote, 300, defaults.company.taxNote),
+      terms: boundedOr(company.terms, 2000, defaults.company.terms),
     },
     coverage: Array.isArray(value.coverage) ? value.coverage.filter((area): area is string => typeof area === "string" && !!area.trim() && area.length <= 120).slice(0, 100) : [],
     sections: normalizeOrder(value.sections, SECTION_IDS, LOCKED_SECTIONS),
@@ -251,9 +261,9 @@ export function normalizeSettings(value: unknown): PanelSettings {
     defaultStatus,
     website: {
       heroTitle: bounded(website.heroTitle, 120),
-      heroSubtitle: bounded(website.heroSubtitle, 300),
+      heroSubtitle: boundedOr(website.heroSubtitle, 300, defaults.website.heroSubtitle),
       announcement: bounded(website.announcement, 160),
-      promise: bounded(website.promise, 160),
+      promise: boundedOr(website.promise, 160, defaults.website.promise),
       about: bounded(website.about, 2000),
       safety: bounded(website.safety, 600),
       guarantee: bounded(website.guarantee, 600),
@@ -265,6 +275,11 @@ export function normalizeSettings(value: unknown): PanelSettings {
       steps: normalizeList(website.steps, MAX_STEPS, defaults.website.steps, (entry, id) => {
         const title = text(entry.title, 80)
         const description = text(entry.description, 240)
+        return title && description ? { id, title, description } : null
+      }),
+      why: normalizeList(website.why, MAX_WHY, defaults.website.why, (entry, id) => {
+        const title = text(entry.title, 60)
+        const description = text(entry.description, 200)
         return title && description ? { id, title, description } : null
       }),
       faq: normalizeList(website.faq, MAX_FAQ, defaults.website.faq, (entry, id) => {
@@ -287,11 +302,28 @@ export function normalizeSettings(value: unknown): PanelSettings {
   }
 }
 
+// Settings saved before the owner confirmed the contact details (version 1) keep everything he entered and receive
+// the confirmed contacts and the neutral opening text only where those were still empty.
+function migrateVersion1(value: Record<string, unknown>): Record<string, unknown> {
+  const defaults = defaultSettings()
+  const company = isRecord(value.company) ? { ...value.company } : {}
+  for (const key of ["phone", "whatsapp", "email", "address"] as const) {
+    if (typeof company[key] !== "string" || !company[key].trim()) company[key] = defaults.company[key]
+  }
+  const website = isRecord(value.website) ? { ...value.website } : {}
+  for (const key of ["heroSubtitle", "promise"] as const) {
+    if (typeof website[key] !== "string" || !website[key].trim()) website[key] = defaults.website[key]
+  }
+  return { ...value, version: SETTINGS_VERSION, company, website }
+}
+
 export function decodeSettings(raw: string | null): PanelSettings | null {
   if (!raw) return null
   try {
     const parsed: unknown = JSON.parse(raw)
-    if (!isRecord(parsed) || parsed.version !== SETTINGS_VERSION) return null
+    if (!isRecord(parsed)) return null
+    if (parsed.version === 1) return normalizeSettings(migrateVersion1(parsed))
+    if (parsed.version !== SETTINGS_VERSION) return null
     return normalizeSettings(parsed)
   } catch { return null }
 }
@@ -361,6 +393,7 @@ export function validateCompany(company: Company): string | null {
   if (company.whatsapp && !/^[0-9+\-\s()]{6,30}$/.test(company.whatsapp)) return "أدخل رقم واتساب صحيحاً (أرقام فقط، مع رمز الدولة عند الحاجة)."
   if (company.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(company.email)) return "أدخل بريداً إلكترونياً صحيحاً."
   if (company.address.length > 300) return "العنوان لا يتجاوز 300 حرف."
+  if (company.hours.length > 160) return "ساعات العمل لا تتجاوز 160 حرفاً."
   if (!/^[A-Z]{3}$/.test(company.currency)) return "رمز العملة ثلاثة أحرف كبيرة، مثل YER."
   if (company.taxNote.length > 300) return "ملاحظة الضريبة لا تتجاوز 300 حرف."
   if (company.terms.length > 2000) return "الشروط لا تتجاوز 2000 حرف."
@@ -381,10 +414,12 @@ export function validateWebsite(website: Website): string | null {
     if (url && !/^https:\/\/[^\s]+$/.test(url)) return "رابط " + label + " يجب أن يبدأ بـ https://."
   }
   if (website.steps.length > MAX_STEPS) return "الحد الأقصى " + MAX_STEPS + " خطوات."
+  if (website.why.length > MAX_WHY) return "الحد الأقصى " + MAX_WHY + " أسباب."
   if (website.faq.length > MAX_FAQ) return "الحد الأقصى " + MAX_FAQ + " سؤالاً."
   if (website.stats.length > MAX_STATS) return "الحد الأقصى " + MAX_STATS + " أرقام."
   if (website.reviews.length > MAX_REVIEWS) return "الحد الأقصى " + MAX_REVIEWS + " تقييماً."
   if (website.steps.some(step => !step.title.trim() || step.title.length > 80 || !step.description.trim() || step.description.length > 240)) return "أدخل عنوان كل خطوة ووصفها (العنوان حتى 80 حرفاً والوصف حتى 240 حرفاً)."
+  if (website.why.some(entry => !entry.title.trim() || entry.title.length > 60 || !entry.description.trim() || entry.description.length > 200)) return "أدخل عنوان كل سبب ووصفه (العنوان حتى 60 حرفاً والوصف حتى 200 حرف)."
   if (website.faq.some(entry => !entry.question.trim() || entry.question.length > 160 || !entry.answer.trim() || entry.answer.length > 600)) return "أدخل كل سؤال وإجابته (السؤال حتى 160 حرفاً والإجابة حتى 600 حرف)."
   if (website.stats.some(entry => !entry.value.trim() || entry.value.length > 40 || !entry.label.trim() || entry.label.length > 60)) return "أدخل كل رقم ووصفه (الرقم حتى 40 حرفاً والوصف حتى 60 حرفاً)."
   if (website.reviews.some(entry => !entry.name.trim() || entry.name.length > 80 || !entry.text.trim() || entry.text.length > 500 || entry.area.length > 80 || !Number.isInteger(entry.rating) || entry.rating < 1 || entry.rating > 5)) return "أدخل اسم كل عميل ونص تقييمه (الاسم حتى 80 حرفاً والنص حتى 500 حرف)."

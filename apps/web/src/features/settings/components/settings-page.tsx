@@ -126,6 +126,7 @@ export function SettingsPage({ tab, pilot }: { tab: SettingsTab; pilot: boolean 
             <PanelField label="رقم واتساب" value={company.whatsapp} maxLength={30} dir="ltr" disabled={!editable} placeholder="+967 7xx xxx xxx" onChange={event => setCompany({ ...company, whatsapp: event.target.value })} />
             <PanelField label="البريد الإلكتروني" value={company.email} maxLength={160} dir="ltr" disabled={!editable} onChange={event => setCompany({ ...company, email: event.target.value })} />
             <PanelField label="العنوان" value={company.address} maxLength={300} disabled={!editable} onChange={event => setCompany({ ...company, address: event.target.value })} />
+            <PanelField label="ساعات العمل (اختياري)" value={company.hours} maxLength={160} disabled={!editable} placeholder="مثال: السبت إلى الخميس، 8 صباحاً حتى 6 مساءً" hint="تظهر في صفحة التواصل وتذييل الموقع." onChange={event => setCompany({ ...company, hours: event.target.value })} />
             <PanelField label="رمز العملة" value={company.currency} required maxLength={3} dir="ltr" disabled={!editable} hint="ثلاثة أحرف كبيرة، مثل YER." onChange={event => setCompany({ ...company, currency: event.target.value.toUpperCase() })} />
             <PanelField label="ملاحظة الضريبة (اختياري)" value={company.taxNote} maxLength={300} disabled={!editable} onChange={event => setCompany({ ...company, taxNote: event.target.value })} />
           </div>

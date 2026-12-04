@@ -3,13 +3,13 @@
 // One product, service or bundle in full: pictures, description, the properties of its category, and the request action.
 import { useState } from "react"
 import Link from "next/link"
-import { FileText, MessageCircle } from "lucide-react"
+import { ArrowLeft, ClipboardList, FileText, MapPin, MessageCircle, Tag } from "lucide-react"
 import { mediaSrc, videoEmbedUrl } from "@/features/catalog/model"
 import { useSettings } from "@/features/settings/store"
 import { usePreviewState } from "@/features/catalog/use-preview"
 import { whatsappUrl } from "@/features/business/model"
-import { findItem, itemViews, kindPlural, kindRoute, propertyRows } from "../model"
-import { ContactBand, ItemCard, ItemThumb, PriceTag, SectionHead, SiteGuard, SiteMessage } from "./site-ui"
+import { areaCount, findItem, hasFixedPrice, itemViews, kindPlural, kindRoute, propertyRows } from "../model"
+import { ContactBand, FaqList, ItemCard, ItemThumb, PriceTag, SectionHead, SiteGuard, SiteMessage } from "./site-ui"
 
 export function SiteItem({ id }: { id: string }) {
   const settings = useSettings()
@@ -26,6 +26,7 @@ export function SiteItem({ id }: { id: string }) {
   const related = category ? itemViews(settings, state, kind).filter(entry => entry.category?.id === category.id && entry.item.id !== item.id).slice(0, 4) : []
   const active = images[Math.min(picked, Math.max(images.length - 1, 0))]
   const whatsapp = settings.company.whatsapp ? whatsappUrl(settings.company.whatsapp, "مرحباً " + settings.company.name + "، أرغب في الاستفسار عن: " + item.name + ".") : null
+  const questions = settings.website.faq.slice(0, 3)
   return (
     <SiteGuard page={page}>
       <section className="st-section st-section--tight">
@@ -81,13 +82,26 @@ export function SiteItem({ id }: { id: string }) {
                 <Link href={"/request?item=" + item.id} className="st-btn st-btn-primary st-btn-lg">اطلب الآن</Link>
                 {whatsapp && <a href={whatsapp} target="_blank" rel="noreferrer noopener" className="st-btn st-btn-wa st-btn-lg"><MessageCircle size={18} aria-hidden="true" />استفسر عبر واتساب</a>}
               </div>
+              <ul className="st-assure">
+                <li><ClipboardList size={16} aria-hidden="true" />طلب مباشر برقم مرجعي</li>
+                <li><Tag size={16} aria-hidden="true" />{hasFixedPrice(item) ? "سعر ثابت معلن" : "عرض سعر بعد المعاينة"}</li>
+                {settings.coverage.length > 0 && <li><MapPin size={16} aria-hidden="true" />نخدم {areaCount(settings.coverage.length)}</li>}
+              </ul>
               {settings.company.terms && <details className="st-terms"><summary>الشروط</summary><p>{settings.company.terms}</p></details>}
             </div>
           </div>
         </div>
       </section>
-      {related.length > 0 && (
+      {questions.length > 0 && (
         <section className="st-section st-section--white">
+          <div className="st-wrap st-narrow">
+            <SectionHead eyebrow="الأسئلة الشائعة" title="أسئلة قد تهمك" action={<Link href="/faq" className="st-link">كل الأسئلة <ArrowLeft size={16} aria-hidden="true" /></Link>} />
+            <FaqList items={questions} />
+          </div>
+        </section>
+      )}
+      {related.length > 0 && (
+        <section className={"st-section" + (questions.length > 0 ? "" : " st-section--white")}>
           <div className="st-wrap">
             <SectionHead title="من نفس التصنيف" />
             <div className="st-grid st-grid--4">{related.map(entry => <ItemCard key={entry.item.id} kind={kind} item={entry.item} cover={entry.media.find(image => image.media_kind === "image")} />)}</div>

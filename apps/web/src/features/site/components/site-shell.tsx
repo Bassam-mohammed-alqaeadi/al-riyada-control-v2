@@ -6,7 +6,7 @@ import { useRef, type ReactNode } from "react"
 import Link from "next/link"
 import Image from "next/image"
 import { usePathname } from "next/navigation"
-import { Globe, Mail, MapPin, Menu, MessageCircle, Phone, Sparkles } from "lucide-react"
+import { Clock, Globe, Mail, MapPin, Menu, MessageCircle, Phone, Sparkles } from "lucide-react"
 import { useSettings } from "@/features/settings/store"
 import { usePreviewState } from "@/features/catalog/use-preview"
 import { previewIsEmpty } from "@/features/catalog/preview-store"
@@ -51,9 +51,9 @@ export function SiteShell({ year, children }: { year: number; children: ReactNod
             {pages.map(page => <Link key={page.id} href={page.href} aria-current={current === page.id ? "page" : undefined}>{page.label}</Link>)}
           </nav>
           <div className="st-header-actions">
-            {tel && <a href={tel} className="st-btn st-btn-ghost st-btn-sm st-hide-narrow"><Phone size={16} aria-hidden="true" /><span className="st-num">{company.phone}</span></a>}
-            {whatsapp && <a href={whatsapp} target="_blank" rel="noreferrer noopener" className="st-btn st-btn-wa st-btn-sm st-hide-narrow"><MessageCircle size={16} aria-hidden="true" />واتساب</a>}
-            <Link href="/request" className="st-btn st-btn-primary st-btn-sm">اطلب خدمة</Link>
+            {tel && <a href={tel} className="st-btn st-btn-ghost st-btn-sm st-hide-narrow st-header-icon" aria-label={"اتصل بنا: " + company.phone} title={company.phone}><Phone size={16} aria-hidden="true" /></a>}
+            {whatsapp && <a href={whatsapp} target="_blank" rel="noreferrer noopener" className="st-btn st-btn-wa st-btn-sm st-hide-narrow st-header-icon" aria-label="تواصل عبر واتساب" title="واتساب"><MessageCircle size={16} aria-hidden="true" /><span>واتساب</span></a>}
+            <Link href="/request" className="st-btn st-btn-primary st-btn-sm st-header-cta">اطلب خدمة</Link>
             <details className="st-menu" ref={menu}>
               <summary aria-label="فتح القائمة"><Menu size={22} aria-hidden="true" /></summary>
               <div className="st-menu-panel">
@@ -91,6 +91,7 @@ export function SiteShell({ year, children }: { year: number; children: ReactNod
               {whatsapp && <li><a href={whatsapp} target="_blank" rel="noreferrer noopener"><MessageCircle size={16} aria-hidden="true" /><span className="st-num">{company.whatsapp}</span></a></li>}
               {mail && <li><a href={mail}><Mail size={16} aria-hidden="true" /><span className="st-num">{company.email}</span></a></li>}
               {company.address && <li><span><MapPin size={16} aria-hidden="true" />{company.address}</span></li>}
+              {company.hours && <li><span><Clock size={16} aria-hidden="true" />{company.hours}</span></li>}
               {!tel && !whatsapp && !mail && !company.address && <li className="st-footer-empty">أضف بيانات التواصل من إعدادات الشركة في لوحة التحكم.</li>}
             </ul>
           </div>
