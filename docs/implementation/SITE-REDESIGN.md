@@ -46,7 +46,9 @@ Status: applied in the design preview, pending owner acceptance. The owner rejec
 
 ### Fixes found in the audit
 
-- **Controls under 44 px on a phone.** The «كل الخدمات» links (26 px), the heading links of the category cards (36 px), the rows inside a category card (32 px), the «الشروط» summary (26 px), the map link (24 px), the search field (42 px), the hero's phone and WhatsApp links (43 px) and the width of short footer links (40–42 px) were all below the owner's minimum. They are 44 px now.
+- **Controls under 44 px on a phone.** The «كل الخدمات» links (26 px), the heading links of the category cards (36 px), the rows inside a category card (32 px), the title links of the item cards (32 px), the «الشروط» summary (26 px), the map link (24 px), the category chip of an item page (27 px), the breadcrumb links (41 px wide), the search field (42 px), the view buttons (41 px), the hero's phone and WhatsApp links (43 px) and the width of short footer links (40–42 px) were all below the owner's minimum. They are 44 px now. The only box that stays smaller is the checkbox of the request form (20 px): its label is the target, and the label is 49 to 76 px tall.
+- **The toolbar on a phone.** The order menu was squeezed to 26 px and the search field of the bundles page to 81 px, because one row could not hold them. The search field, the order and the view switch take a full row each now.
+- **The dimming behind the open menu.** It was drawn inside the header, which blurs what is behind it, so it covered only the header's own height and the page stayed bright. It is a sibling of the header now and covers the whole screen. It also takes the click that closes the menu, so nothing under it opens.
 - **Two text colours below the contrast minimum.** The secondary text `#6c7291` gave 4.29:1 on the page colour and the gold text `#b86a08` 4.12:1 on white. They are `#5b6182` (5.49:1 on the page colour, 6.04:1 on white) and `#9a5a06` (5.47:1 on white, 4.97:1 on the page colour).
 - **Four cards in a three-column grid left one card alone on the second row.** The reasons and the reviews fill the row whatever their number: four in one row, two in two columns, one centred.
 - **The quick actions of small screens covered the hero's phone and WhatsApp links at the top of the page.** The bar now slides in after the first screen.
@@ -63,6 +65,7 @@ Status: applied in the design preview, pending owner acceptance. The owner rejec
 6. **The height of an open answer is the one thing that animates besides transform and opacity.** A jump of the content below an opening answer looks unfinished.
 7. **The public site follows the device's reduced-motion setting only.** A visitor has no motion switch of their own; the owner's switches stay in the panel.
 8. **The marker replaces the static highlight of the current page.** Two highlights would be one too many.
+9. **On a phone the toolbar gives the search field, the order and the view switch a full row each.** Three controls in one 342 px row leave the order menu unreadable.
 
 ## Data model
 
@@ -86,20 +89,20 @@ The foundation tests pass 64 of 64; the two new ones cover:
 
 The other two web test files pass as well (identity 6, contract 3).
 
-A headless Chromium flow passes 32 of 32 checks, with no browser errors:
+A headless Chromium flow passes 33 of 33 checks, with no browser errors:
 
 - **Home:** the nine sections in their default order; the navigation marker behind the current page; the page transition; nine sections waiting below the fold and rising when reached; the header tightening after scrolling and relaxing at the top; a question opening with its answer visible and closing with its answer hidden.
 - **Products:** the categories by default; the price order ascending; the list view; back to the categories with the order reset; the search filtering to one item.
 - **Services and bundles:** the categories by default; the name order; the list view; the price order descending.
 - **The panel to the site:** the nine rows of the editor with a drag handle; hiding the services and lifting the questions to the top; the site reading that order; the default order restored.
-- **Phone:** the menu closed with the quick actions hidden; the menu opening with the focus on the first link; Escape closing it and returning the focus; a click outside closing it; the quick actions appearing after the first screen; every control at least 44 px.
+- **Phone:** the menu closed with the quick actions hidden; the menu opening with the focus on the first link; the whole page dimmed behind it; Escape closing it and returning the focus; a click outside closing it without opening a link under it; the quick actions appearing after the first screen; every control on eleven pages at least 44 px, a checkbox being measured by its label.
 - **Contrast:** the secondary text and the gold text at 4.5:1 or more on the page colour and on white.
 - **Less motion:** no reveal, no animation and no transition.
 - **Every page:** no sideways scrolling at 1440, 1000 and 390 px.
 
 The panel's flow still passes 61 of 61. The smoke run loads 25 routes at 1440 px and 390 px: 23 answer 200 with no script error and no sideways scrolling; `/design-system` and `/identity` answer 404 in a production build, which is what their pages do outside development.
 
-Page weight, as gzipped script bytes in the local production build: site home `/` 251 KB (17 scripts, 8 KB less than before), panel pages 308 KB (4 KB more, for the sections editor), panel home 373 KB, analytics 446 KB.
+Page weight, as gzipped script bytes in the local production build: site home `/` 252 KB (17 scripts, 7 KB less than before), panel pages 308 KB (4 KB more, for the sections editor), panel home 374 KB, analytics 446 KB.
 
 ## Limits
 

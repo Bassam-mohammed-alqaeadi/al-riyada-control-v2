@@ -121,7 +121,7 @@
 .st-announce { padding: 9px 16px; text-align: center; background: linear-gradient(135deg, #f7c46b, var(--st-gold)); color: #1c1203; font-size: 14.5px; font-weight: 800; }
 /* Whatever the browser scrolls into view (a link target, a control that takes the focus) stays clear of the sticky header. */
 html:has(.site) { scroll-padding-top: 96px; }
-.st-header { position: sticky; top: 0; z-index: 40; background: rgba(255, 255, 255, .92); backdrop-filter: blur(16px) saturate(150%); border-bottom: 1px solid var(--st-line); transition: background-color var(--st-dur-3) var(--st-ease), box-shadow var(--st-dur-3) var(--st-ease), border-color var(--st-dur-3) var(--st-ease); }
+.st-header { position: sticky; top: 0; z-index: 50; background: rgba(255, 255, 255, .92); backdrop-filter: blur(16px) saturate(150%); border-bottom: 1px solid var(--st-line); transition: background-color var(--st-dur-3) var(--st-ease), box-shadow var(--st-dur-3) var(--st-ease), border-color var(--st-dur-3) var(--st-ease); }
 .st-header[data-scrolled] { background: rgba(255, 255, 255, .97); border-bottom-color: transparent; box-shadow: 0 14px 34px -26px rgba(15, 17, 54, .55); }
 .st-header-inner { display: flex; align-items: center; gap: 18px; min-height: 76px; }
 .st-brand { display: flex; align-items: center; gap: 12px; flex: none; }
@@ -145,7 +145,8 @@ html:has(.site) { scroll-padding-top: 96px; }
 .st-menu-button { width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border-radius: 12px; border: 1px solid var(--st-line-2); background: var(--st-surface); color: var(--st-ink); transition: background-color var(--st-dur-2) ease-out; }
 .st-menu-button:hover { background: var(--st-surface-3); }
 /* The dim layer sits behind the header itself and over the page, so the header stays clear. */
-.st-menu-backdrop { position: fixed; inset: 0; z-index: -1; background: rgba(8, 10, 36, .3); animation: st-fade-in var(--st-dur-2) ease-out both; }
+/* A sibling of the header, not a child of it: the header blurs what is behind it, which would hold the dimming to the header's own height. */
+.st-menu-backdrop { position: fixed; inset: 0; z-index: 46; background: rgba(8, 10, 36, .34); animation: st-fade-in var(--st-dur-2) ease-out both; }
 /* The panel grows from the side it is anchored to (the left in a right-to-left page). */
 .st-menu-panel { position: absolute; top: calc(100% + 12px); inset-inline-end: 0; z-index: 1; width: min(340px, calc(100vw - 32px)); padding: 14px; border-radius: 20px; background: var(--st-surface); border: 1px solid var(--st-line); box-shadow: 0 30px 60px -28px rgba(15, 17, 54, .5); opacity: 0; visibility: hidden; transform: translateY(-8px) scale(.98); transform-origin: top left; transition: opacity var(--st-dur-2) ease-out, transform var(--st-dur-3) var(--st-ease), visibility 0s linear var(--st-dur-3); }
 .st-menu-panel[data-open] { opacity: 1; visibility: visible; transform: none; transition: opacity var(--st-dur-2) ease-out, transform var(--st-dur-3) var(--st-ease), visibility 0s; }
@@ -557,16 +558,9 @@ html:has(.site) { scroll-padding-top: 96px; }
   .st-footer ul a { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; }
   .st-footer ul { gap: 0; }
   .st-search { min-height: 48px; }
-  .st-search input { height: 44px; }
   .st-link, .st-cat h3 a, .st-cat-list li a, .st-hero-contact a, .st-map-link, .st-terms summary, .st-crumbs a { display: inline-flex; align-items: center; min-height: 44px; }
   .st-cat h3 a { min-width: 44px; }
   .st-terms summary { width: 100%; }
-  .st-toolbar { grid-template-columns: minmax(0, 1fr); }
-  .st-toolbar .st-search { max-width: none; }
-  .st-toolbar-tools { justify-content: space-between; }
-  .st-sort { flex: 1; min-width: 0; }
-  .st-sort select { flex: 1; min-width: 0; }
-  .st-view button { min-height: 44px; }
   .st-faq-q { min-height: 56px; }
 }
 
@@ -707,3 +701,18 @@ html:has(.site) { scroll-padding-top: 96px; }
 .st-seg-indicator { position: absolute; z-index: 0; left: 0; top: 0; width: var(--st-ind-w, 0); height: var(--st-ind-h, 0); transform: translate(var(--st-ind-x, 0), var(--st-ind-y, 0)); border-radius: 10px; background: var(--st-surface); box-shadow: var(--st-shadow), 0 0 0 1px var(--st-line); opacity: 0; pointer-events: none; transition: transform var(--st-dur-3) var(--st-ease), width var(--st-dur-3) var(--st-ease), height var(--st-dur-3) var(--st-ease), opacity var(--st-dur-2) linear; }
 .st-view[data-ready="true"] .st-seg-indicator { opacity: 1; }
 .st-view[data-instant="true"] .st-seg-indicator { transition: none; }
+/* The phone layout of the search field and the toolbar comes after their own rules, so that it wins over them:
+   the search field, the order and the view switch each take a full row, and every control is 44px tall. */
+@media (max-width: 700px) {
+  .st-search input { height: 44px; }
+  .st-toolbar { grid-template-columns: minmax(0, 1fr); }
+  .st-toolbar .st-search { max-width: none; }
+  .st-toolbar-tools { justify-content: space-between; }
+  .st-sort { flex: 1 1 100%; }
+  .st-sort select { flex: 1; min-width: 0; }
+  .st-view { display: flex; flex: 1 1 100%; }
+  .st-view button { flex: 1; justify-content: center; min-height: 44px; }
+  .st-item h3 a, a.st-chip { display: inline-flex; align-items: center; min-height: 44px; }
+  .st-crumbs a { min-width: 44px; }
+  .st-option { min-height: 44px; }
+}
