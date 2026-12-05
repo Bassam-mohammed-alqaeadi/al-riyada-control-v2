@@ -73,6 +73,8 @@ export function accessFor(team: TeamState, section: SectionId): AccessLevel {
   if (section === "home") return "view"
   // The activity log shows what everyone did, so it follows the permission of the team section.
   if (section === "activity") return member.access.team
+  // The figures are made of the data of other sections, so a member sees them only for the sections he may open.
+  if (section === "analytics") return (["sales", "customers"] as PermissionSection[]).some(id => member.access[id] !== "none") ? "view" : "none"
   return member.access[section]
 }
 

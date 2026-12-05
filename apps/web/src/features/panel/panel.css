@@ -158,7 +158,7 @@
 .rp-crumbs { display: grid; min-width: 0; line-height: 1.3; }
 .rp-crumbs small { font-size: 11.5px; color: var(--rp-ink-3); font-weight: 600; }
 .rp-crumbs strong { font-size: 17px; font-weight: 800; letter-spacing: -.2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rp-search { display: flex; align-items: center; gap: 10px; width: min(380px, 34vw); height: 44px; padding: 0 14px; border-radius: 14px; border: 1px solid var(--rp-border); background: var(--rp-surface-2); color: var(--rp-ink-3); transition: border-color 150ms ease-out, box-shadow 150ms ease-out; }
+.rp-search { display: flex; align-items: center; gap: 10px; min-width: 0; width: min(380px, 34vw); height: 44px; padding: 0 14px; border-radius: 14px; border: 1px solid var(--rp-border); background: var(--rp-surface-2); color: var(--rp-ink-3); transition: border-color 150ms ease-out, box-shadow 150ms ease-out; }
 .rp-search:focus-within { border-color: var(--rp-gold-strong); box-shadow: 0 0 0 4px var(--rp-gold-soft); }
 .rp-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font-size: 13.5px; }
 .rp-search input::placeholder { color: var(--rp-ink-3); }
@@ -687,3 +687,122 @@ html:has(dialog.rp-drawer[open], dialog.rp-palette[open]) { overflow: hidden; }
 .rp-op-card .rp-lines { margin: 0; }
 @media (max-width: 1180px) { .rp-board { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 700px) { .rp-board { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---------- notifications (the bell of the top bar) ---------- */
+.rp-link-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0; border: 0; background: none; color: var(--rp-gold); font-size: 12.5px; font-weight: 800; }
+.rp-link-btn:hover { text-decoration: underline; text-underline-offset: 3px; }
+.rp-bell { position: relative; }
+.rp-bell-count { position: absolute; top: 2px; inset-inline-end: 2px; display: grid; place-items: center; min-width: 20px; height: 20px; padding-inline: 5px; border-radius: 999px; border: 2px solid var(--rp-surface); background: var(--rp-gold-strong); color: #1c1203; font-size: 10.5px; font-weight: 800; line-height: 1; }
+/* .rp-card sets position: relative, so the list states its own anchoring again. */
+.rp-notifications { position: absolute; width: min(400px, calc(100vw - 24px)); padding: 0; gap: 0; overflow: hidden; }
+.rp-notifications-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 14px 16px 12px; border-bottom: 1px solid var(--rp-border); }
+.rp-notifications-head h3 { font-size: 15.5px; }
+.rp-seg-sm button { min-height: 30px; padding: 0 10px; border-radius: 8px; font-size: 12px; }
+.rp-seg-sm button b { font-size: 11px; color: var(--rp-ink-3); }
+.rp-notifications > .rp-link-btn { justify-self: start; align-self: flex-start; margin: 10px 16px 12px; }
+.rp-notifications > p { padding: 28px 16px; text-align: center; font-size: 13px; }
+.rp-notifications-list { max-height: min(58vh, 460px); overflow-y: auto; overscroll-behavior: contain; }
+.rp-notifications-list li { position: relative; display: flex; align-items: stretch; border-bottom: 1px solid var(--rp-border); }
+.rp-notifications-list li:last-child { border-bottom: 0; }
+.rp-notifications-list li > a { flex: 1; min-width: 0; display: flex; align-items: flex-start; gap: 12px; padding: 12px 8px 12px 18px; transition: background-color 150ms ease-out; }
+.rp-notifications-list li > a:hover { background: var(--rp-surface-3); }
+.rp-notifications-list li[data-unread="true"] { background: color-mix(in srgb, var(--rp-gold-soft) 55%, transparent); }
+.rp-notifications-list li[data-unread="true"] > a::before { content: ""; position: absolute; inset-inline-start: 7px; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: var(--rp-gold-strong); }
+.rp-notifications-list li[data-current="false"] { opacity: .72; }
+.rp-notifications-list li[data-dismissed="true"] > a { opacity: .6; }
+.rp-notification-hidden { flex: none; align-self: center; margin-inline-end: 14px; font-size: 11.5px; font-weight: 800; color: var(--rp-ink-3); }
+.rp-notification-icon { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px; background: var(--rp-neutral-soft); color: var(--rp-ink-2); }
+.rp-notifications-list li[data-tone="gold"] .rp-notification-icon { background: var(--rp-warn-soft); color: var(--rp-warn); }
+.rp-notifications-list li[data-tone="danger"] .rp-notification-icon { background: var(--rp-danger-soft); color: var(--rp-danger); }
+.rp-notifications-list li[data-tone="info"] .rp-notification-icon { background: var(--rp-info-soft); color: var(--rp-info); }
+.rp-notification-body { display: grid; gap: 2px; min-width: 0; }
+.rp-notification-body strong { font-size: 13.5px; font-weight: 800; line-height: 1.45; }
+.rp-notification-body small { font-size: 12.5px; color: var(--rp-ink-2); line-height: 1.5; }
+.rp-notification-body time { font-size: 11.5px; color: var(--rp-ink-3); }
+.rp-notification-dismiss { flex: none; align-self: center; display: grid; place-items: center; width: 34px; height: 34px; margin-inline-end: 8px; border: 0; border-radius: 10px; background: transparent; color: var(--rp-ink-3); transition: background-color 150ms ease-out, color 150ms ease-out; }
+.rp-notification-dismiss:hover { background: var(--rp-surface-3); color: var(--rp-ink); }
+.rp-notifications-confirm { display: flex; align-items: center; gap: 6px 14px; flex-wrap: wrap; padding: 12px 16px; border-top: 1px solid var(--rp-border); font-size: 12.5px; color: var(--rp-ink-2); }
+
+/* ---------- record search in the quick navigation ---------- */
+.rp-palette-item span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rp-palette-item small { flex: none; }
+.rp-palette-group { padding: 10px 12px 4px; font-size: 11.5px; font-weight: 800; color: var(--rp-ink-3); }
+.rp-palette-empty { padding: 24px 12px; text-align: center; font-size: 13px; color: var(--rp-ink-3); }
+
+/* ---------- sortable columns and the table pager ---------- */
+.rp-th-sort { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 8px; border: 0; border-radius: 9px; background: transparent; color: inherit; font: inherit; font-weight: 800; white-space: nowrap; transition: background-color 150ms ease-out, color 150ms ease-out; }
+.rp-th-sort:hover { background: var(--rp-surface-3); color: var(--rp-ink); }
+.rp-th-sort svg { color: var(--rp-ink-3); opacity: .65; }
+th[aria-sort="ascending"] .rp-th-sort, th[aria-sort="descending"] .rp-th-sort { color: var(--rp-gold); }
+th[aria-sort="ascending"] .rp-th-sort svg, th[aria-sort="descending"] .rp-th-sort svg { color: var(--rp-gold-strong); opacity: 1; }
+.rp-pager-size { display: inline-flex; align-items: center; gap: 8px; }
+.rp-pager-size .rp-select { width: auto; min-width: 78px; min-height: 36px; padding-block: 0; font-weight: 800; }
+.rp-pager-count { min-width: 46px; text-align: center; color: var(--rp-ink-2); }
+
+/* ---------- analytics ---------- */
+.rp-analytics-toolbar { display: flex; align-items: center; gap: 12px 18px; flex-wrap: wrap; }
+.rp-analytics-dates { display: flex; gap: 10px; flex-wrap: wrap; }
+.rp-analytics-dates .rp-field { min-width: 152px; }
+.rp-analytics-dates .rp-input { min-height: 40px; }
+.rp-analytics-period { margin-inline-start: auto; }
+.rp-kpi strong.rp-kpi-money { font-size: clamp(17px, 4.6vw, 22px); letter-spacing: -.3px; line-height: 1.5; white-space: nowrap; }
+.rp-kpi-foot[data-tone="up"] { color: var(--rp-success); }
+.rp-kpi-foot[data-tone="down"] { color: var(--rp-danger); }
+.rp-kpi-foot[data-tone="neutral"] svg { display: none; }
+.rp-charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: stretch; }
+.rp-chart-card { display: grid; gap: 14px; align-content: start; }
+.rp-chart-card--wide { grid-column: 1 / -1; }
+.rp-chart-body { height: 280px; min-width: 0; container-type: inline-size; }
+.rp-chart-body > .recharts-responsive-container { direction: ltr; }
+.rp-chart-empty { display: grid; place-items: center; height: 100%; padding: 20px; text-align: center; font-size: 13px; color: var(--rp-ink-3); }
+.rp-chart-wait { height: 100%; min-height: 0; border-radius: 16px; }
+.rp-chart-tip { display: grid; gap: 6px; min-width: 150px; max-width: 280px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--rp-border); background: var(--rp-surface); color: var(--rp-ink); box-shadow: var(--rp-shadow-lg); font-size: 12.5px; font-family: var(--rp-font); }
+.rp-chart-tip strong { font-size: 12.5px; font-weight: 800; }
+.rp-chart-tip div { display: flex; align-items: center; gap: 8px; }
+.rp-chart-tip i { flex: none; width: 9px; height: 9px; border-radius: 3px; }
+.rp-chart-tip span { color: var(--rp-ink-2); }
+.rp-chart-tip b { margin-inline-start: auto; font-weight: 800; }
+.rp-ring { display: grid; grid-template-columns: minmax(150px, 200px) minmax(0, 1fr); align-items: center; gap: 18px; height: 100%; }
+.rp-ring-chart { position: relative; height: 200px; }
+.rp-ring-center { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; pointer-events: none; }
+.rp-ring-center strong { font-size: 30px; font-weight: 800; line-height: 1.15; }
+.rp-ring-center small { font-size: 12px; color: var(--rp-ink-3); }
+.rp-chart-legend { display: grid; gap: 8px; min-width: 0; }
+.rp-chart-legend li { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto auto; align-items: center; gap: 8px; font-size: 13px; }
+.rp-chart-legend i { width: 10px; height: 10px; border-radius: 3px; }
+.rp-chart-legend span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--rp-ink-2); }
+.rp-chart-legend b { font-weight: 800; }
+.rp-chart-legend small { min-width: 40px; text-align: end; color: var(--rp-ink-3); }
+.rp-funnel { display: grid; gap: 14px; align-content: center; height: 100%; }
+.rp-funnel-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 6px; font-size: 13.5px; }
+.rp-funnel-head span { font-size: 12.5px; font-weight: 700; color: var(--rp-ink-3); }
+/* A narrow card puts the ring's list under the ring instead of beside it. */
+@container (max-width: 380px) {
+  .rp-ring { grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 12px; }
+  .rp-ring-chart { width: 170px; height: 170px; }
+  .rp-chart-legend { width: 100%; }
+}
+.rp-charts--summary { gap: 18px; }
+.rp-chart-mini { display: grid; gap: 10px; min-width: 0; }
+.rp-chart-mini figcaption { font-size: 13.5px; font-weight: 800; color: var(--rp-ink-2); }
+.rp-charts--summary .rp-chart-body { height: 220px; }
+
+@media (max-width: 1024px) {
+  .rp-charts--summary { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 700px) {
+  .rp-charts { grid-template-columns: minmax(0, 1fr); }
+  .rp-analytics-period { margin-inline-start: 0; width: 100%; }
+  .rp-analytics-dates { width: 100%; }
+  .rp-analytics-dates .rp-field { flex: 1; min-width: 0; }
+  .rp-notification-dismiss { width: 44px; height: 44px; }
+  /* The list spans the screen under the top bar instead of hanging from the bell. */
+  .rp-notifications { position: fixed; top: calc(var(--rp-topbar-h) + 2px); inset-inline: 12px; display: flex; flex-direction: column; width: auto; max-height: calc(100dvh - var(--rp-topbar-h) - 14px); }
+  .rp-notifications-list { flex: 1 1 auto; min-height: 0; max-height: none; }
+  /* The search of the top bar becomes its button on the phone. */
+  .rp-topbar .rp-search { flex: none; width: 44px; padding: 0; justify-content: center; }
+  .rp-topbar .rp-search > span { display: none; }
+  .rp-th-sort { min-height: 44px; }
+  .rp-pager-buttons { width: 100%; }
+  .rp-pager-buttons .rp-btn { flex: 1; }
+}

@@ -2,11 +2,12 @@
 
 // Sales: customer requests and price quotes. In the design preview the data is temporary and stays in the browser;
 // the backend connection for this section comes after the owner approves the structure.
-import { useState, type CSSProperties, type FormEvent } from "react"
+import { useCallback, useState, type CSSProperties, type FormEvent } from "react"
 import Link from "next/link"
 import { ClipboardList, Download, FileText, MessageCircle, Plus, Printer, Search, Trash2 } from "lucide-react"
 import { PanelBadge, PanelButton, PanelDrawer, PanelEmpty, PanelField, PanelForm, PanelNote, PanelSelect, PanelTextarea } from "@/features/panel/ui"
 import { usePanel } from "@/features/panel/panel-provider"
+import { PanelPager, SortableTh, useTableView } from "@/features/panel/table-ui"
 import { formatDate, formatDateLtr } from "@/lib/format"
 import { datedName, downloadCsv } from "@/lib/download"
 import { printQuote } from "@/lib/print"
@@ -54,12 +55,17 @@ function SalesWorkspace({ tab, reference, newQuote }: { tab: "requests" | "quote
   })
   const [notice, setNotice] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
-  if (access === "none") return <NoAccess title="المبيعات" />
-  const editable = access === "edit"
-  const company = settings.company.name
   const term = search.trim().toLowerCase()
   const requests = business.requests.filter(request => (!status || request.status === status) && (!term || [request.reference, request.customer_name, request.phone, ...request.lines.map(line => line.name)].some(value => value.toLowerCase().includes(term))))
   const quotes = business.quotes.filter(quote => (!status || quote.status === status) && (!term || [quote.reference, quote.customer_name, quote.phone, ...quote.lines.map(line => line.description)].some(value => value.toLowerCase().includes(term))))
+  // What each sortable column compares: text as text, counts and totals as numbers, a status by its place in the workflow.
+  const requestValue = useCallback((request: SaleRequest, key: string) => key === "reference" ? request.reference : key === "customer" ? request.customer_name : key === "channel" ? channelLabels[request.channel] : key === "items" ? request.lines.length : key === "status" ? REQUEST_STATUSES.indexOf(request.status) : key === "date" ? request.created_at : "", [])
+  const quoteValue = useCallback((quote: Quote, key: string) => key === "reference" ? quote.reference : key === "customer" ? quote.customer_name : key === "lines" ? quote.lines.length : key === "total" ? quoteTotal(quote) : key === "status" ? QUOTE_STATUSES.indexOf(quote.status) : key === "valid" ? quote.valid_until : "", [])
+  const requestView = useTableView(requests, requestValue, tab + ":" + status + ":" + term)
+  const quoteView = useTableView(quotes, quoteValue, tab + ":" + status + ":" + term)
+  if (access === "none") return <NoAccess title="المبيعات" />
+  const editable = access === "edit"
+  const company = settings.company.name
   const counts = {
     newRequests: business.requests.filter(request => request.status === "new").length,
     reviewing: business.requests.filter(request => request.status === "reviewing").length,
@@ -203,9 +209,9 @@ function SalesWorkspace({ tab, reference, newQuote }: { tab: "requests" | "quote
               <div className="rp-table-wrap rp-only-wide">
                 <table className="rp-table">
                   <caption className="rp-sr">طلبات العملاء</caption>
-                  <thead><tr><th className="rp-num">المرجع</th><th>العميل</th><th>المصدر</th><th>العناصر</th><th>الحالة</th><th className="rp-num">التاريخ</th><th><span className="rp-sr">الإجراءات</span></th></tr></thead>
+                  <thead><tr><SortableTh label="المرجع" sortKey="reference" sort={requestView.sort} onToggle={requestView.toggle} numeric /><SortableTh label="العميل" sortKey="customer" sort={requestView.sort} onToggle={requestView.toggle} /><SortableTh label="المصدر" sortKey="channel" sort={requestView.sort} onToggle={requestView.toggle} /><SortableTh label="العناصر" sortKey="items" sort={requestView.sort} onToggle={requestView.toggle} /><SortableTh label="الحالة" sortKey="status" sort={requestView.sort} onToggle={requestView.toggle} /><SortableTh label="التاريخ" sortKey="date" sort={requestView.sort} onToggle={requestView.toggle} numeric /><th><span className="rp-sr">الإجراءات</span></th></tr></thead>
                   <tbody>
-                    {requests.map(request => (
+                    {requestView.rows.map(request => (
                       <tr key={request.id}>
                         <td className="rp-num">{request.reference}</td>
                         <td><div className="rp-cell-main"><div><strong>{request.customer_name}</strong><small className="rp-num">{request.phone}</small></div></div></td>
@@ -225,7 +231,7 @@ function SalesWorkspace({ tab, reference, newQuote }: { tab: "requests" | "quote
                 </table>
               </div>
               <div className="rp-only-narrow">
-                {requests.map(request => (
+                {requestView.rows.map(request => (
                   <article key={request.id} className="rp-card rp-record rp-record--plain">
                     <div className="rp-record-body">
                       <div className="rp-record-head"><span className="rp-num">{request.reference}</span><PanelBadge tone={requestTone(request.status)}>{requestStatusLabels[request.status]}</PanelBadge></div>
@@ -246,6 +252,7 @@ function SalesWorkspace({ tab, reference, newQuote }: { tab: "requests" | "quote
                   </article>
                 ))}
               </div>
+              <PanelPager view={requestView} onPage={requestView.setPage} onSize={requestView.setSize} />
               </>
             )
           : quotes.length === 0
@@ -255,9 +262,9 @@ function SalesWorkspace({ tab, reference, newQuote }: { tab: "requests" | "quote
               <div className="rp-table-wrap rp-only-wide">
                 <table className="rp-table">
                   <caption className="rp-sr">عروض الأسعار</caption>
-                  <thead><tr><th className="rp-num">المرجع</th><th>العميل</th><th>البنود</th><th className="rp-num">الإجمالي</th><th>الحالة</th><th className="rp-num">صالح حتى</th><th><span className="rp-sr">الإجراءات</span></th></tr></thead>
+                  <thead><tr><SortableTh label="المرجع" sortKey="reference" sort={quoteView.sort} onToggle={quoteView.toggle} numeric /><SortableTh label="العميل" sortKey="customer" sort={quoteView.sort} onToggle={quoteView.toggle} /><SortableTh label="البنود" sortKey="lines" sort={quoteView.sort} onToggle={quoteView.toggle} /><SortableTh label="الإجمالي" sortKey="total" sort={quoteView.sort} onToggle={quoteView.toggle} numeric /><SortableTh label="الحالة" sortKey="status" sort={quoteView.sort} onToggle={quoteView.toggle} /><SortableTh label="صالح حتى" sortKey="valid" sort={quoteView.sort} onToggle={quoteView.toggle} numeric /><th><span className="rp-sr">الإجراءات</span></th></tr></thead>
                   <tbody>
-                    {quotes.map(quote => (
+                    {quoteView.rows.map(quote => (
                       <tr key={quote.id}>
                         <td className="rp-num">{quote.reference}</td>
                         <td><div className="rp-cell-main"><div><strong>{quote.customer_name}</strong><small className="rp-num">{quote.phone}</small></div></div></td>
@@ -277,7 +284,7 @@ function SalesWorkspace({ tab, reference, newQuote }: { tab: "requests" | "quote
                 </table>
               </div>
               <div className="rp-only-narrow">
-                {quotes.map(quote => (
+                {quoteView.rows.map(quote => (
                   <article key={quote.id} className="rp-card rp-record rp-record--plain">
                     <div className="rp-record-body">
                       <div className="rp-record-head"><span className="rp-num">{quote.reference}</span><PanelBadge tone={quoteTone(quote.status)}>{quoteStatusLabels[quote.status]}</PanelBadge></div>
@@ -298,6 +305,7 @@ function SalesWorkspace({ tab, reference, newQuote }: { tab: "requests" | "quote
                   </article>
                 ))}
               </div>
+              <PanelPager view={quoteView} onPage={quoteView.setPage} onSize={quoteView.setSize} />
               </>
             )}
       </section>

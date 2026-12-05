@@ -8,7 +8,7 @@ export const SETTINGS_VERSION = 2
 // The key keeps its name so settings saved by version 1 are read and migrated instead of being dropped.
 export const SETTINGS_KEY = "riyada-panel-settings-v1"
 
-export type SectionId = "home" | "sales" | "customers" | "catalog" | "website" | "team" | "activity" | "operations" | "settings"
+export type SectionId = "home" | "sales" | "customers" | "catalog" | "website" | "team" | "activity" | "operations" | "analytics" | "settings"
 export type ShortcutId = "add-product" | "add-service" | "add-bundle" | "categories" | "company" | "coverage"
 export type WebsitePageId = "home" | "about" | "products" | "services" | "bundles" | "faq" | "contact" | "works"
 export type BadgeTone = "neutral" | "warn" | "info" | "success" | "danger" | "gold"
@@ -86,7 +86,7 @@ export type PanelSettings = {
   website: Website
 }
 
-export const SECTION_IDS: SectionId[] = ["home", "sales", "customers", "catalog", "website", "team", "activity", "operations", "settings"]
+export const SECTION_IDS: SectionId[] = ["home", "sales", "customers", "catalog", "website", "team", "activity", "operations", "analytics", "settings"]
 export const LOCKED_SECTIONS: SectionId[] = ["home", "settings"]
 export const SHORTCUT_IDS: ShortcutId[] = ["add-product", "add-service", "add-bundle", "categories", "company", "coverage"]
 export const WEBSITE_PAGE_IDS: WebsitePageId[] = ["home", "about", "products", "services", "bundles", "faq", "contact", "works"]
@@ -246,7 +246,7 @@ function normalizeList<T extends { id: string }>(value: unknown, max: number, fa
 }
 const text = (value: unknown, max: number) => typeof value === "string" && value.trim() && value.length <= max ? value : ""
 
-function normalizeOrder<T extends string>(value: unknown, allowed: T[], locked: T[]): { id: T; visible: boolean }[] {
+function normalizeOrder<T extends string>(value: unknown, allowed: T[], locked: T[], before?: T): { id: T; visible: boolean }[] {
   const seen = new Set<T>()
   const order: { id: T; visible: boolean }[] = []
   if (Array.isArray(value)) {
@@ -256,7 +256,11 @@ function normalizeOrder<T extends string>(value: unknown, allowed: T[], locked: 
       order.push({ id: entry.id as T, visible: locked.includes(entry.id as T) || entry.visible === true })
     }
   }
-  for (const id of allowed) if (!seen.has(id)) order.push({ id, visible: true })
+  // A section added after settings were saved takes its place before `before` instead of going to the end.
+  const missing = allowed.filter(id => !seen.has(id)).map(id => ({ id, visible: true }))
+  const at = before ? order.findIndex(entry => entry.id === before) : -1
+  if (at === -1) order.push(...missing)
+  else order.splice(at, 0, ...missing)
   return order
 }
 
@@ -292,7 +296,7 @@ export function normalizeSettings(value: unknown): PanelSettings {
       terms: boundedOr(company.terms, 2000, defaults.company.terms),
     },
     coverage: Array.isArray(value.coverage) ? value.coverage.filter((area): area is string => typeof area === "string" && !!area.trim() && area.length <= 120).slice(0, 100) : [],
-    sections: normalizeOrder(value.sections, SECTION_IDS, LOCKED_SECTIONS),
+    sections: normalizeOrder(value.sections, SECTION_IDS, LOCKED_SECTIONS, "settings"),
     shortcuts: normalizeOrder(value.shortcuts, SHORTCUT_IDS, []),
     categories: {
       product: normalizeCategories(categories.product, []),

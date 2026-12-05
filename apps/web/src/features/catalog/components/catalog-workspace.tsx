@@ -75,8 +75,8 @@ export function CatalogTabs({ active, pilot }: { active: "products" | "services"
   )
 }
 
-export function CatalogWorkspace({ kind, pilot, newItem = false }: { kind: CatalogKind; pilot: boolean; newItem?: boolean }) {
-  return pilot ? <PilotCatalog key={kind} kind={kind} newItem={newItem} /> : <CatalogPanel key={kind} kind={kind} newItem={newItem} remote={false} canEdit requiresPassword={false} />
+export function CatalogWorkspace({ kind, pilot, newItem = false, openItem }: { kind: CatalogKind; pilot: boolean; newItem?: boolean; openItem?: string }) {
+  return pilot ? <PilotCatalog key={kind} kind={kind} newItem={newItem} /> : <CatalogPanel key={kind} kind={kind} newItem={newItem} openItem={openItem} remote={false} canEdit requiresPassword={false} />
 }
 
 function CatalogSkeleton() {
@@ -105,7 +105,7 @@ function PilotCatalog({ kind, newItem }: { kind: CatalogKind; newItem: boolean }
   return <CatalogPanel key={profile.id + ":" + kind} kind={kind} newItem={newItem} remote canEdit={profile.permissions.includes("catalog.manage")} requiresPassword={profile.is_owner} />
 }
 
-function CatalogPanel({ kind, newItem, remote, canEdit, requiresPassword }: { kind: CatalogKind; newItem: boolean; remote: boolean; canEdit: boolean; requiresPassword: boolean }) {
+function CatalogPanel({ kind, newItem, openItem, remote, canEdit, requiresPassword }: { kind: CatalogKind; newItem: boolean; openItem?: string; remote: boolean; canEdit: boolean; requiresPassword: boolean }) {
   const { toast } = usePanel()
   const access = useAccess("catalog")
   const settings = useSettings()
@@ -118,7 +118,9 @@ function CatalogPanel({ kind, newItem, remote, canEdit, requiresPassword }: { ki
   const [viewChoice, setViewChoice] = useState<"table" | "cards" | null>(null)
   const narrow = useSyncExternalStore(subscribeNarrow, isNarrow, () => false)
   const view = viewChoice ?? (narrow ? "cards" : "table")
-  const [editor, setEditor] = useState<Editor | null>(() => newItem ? { kind: "item" } : null)
+  // A link from the record search names the item to open; the drawer opens as soon as the stored data holds it.
+  const [editorState, setEditor] = useState<Editor | null>(() => newItem ? { kind: "item" } : null)
+  const [openedId, setOpenedId] = useState<string | null>(openItem ?? null)
   const [editorSession, setEditorSession] = useState(0)
   const [notice, setNotice] = useState<Notice | null>(null)
   const [busy, setBusy] = useState(false)
@@ -143,6 +145,8 @@ function CatalogPanel({ kind, newItem, remote, canEdit, requiresPassword }: { ki
     return () => controller.abort()
   }, [remote, kind, page, filters, requestKey])
 
+  const pendingItem = openedId && !editorState && !remote ? preview.items.find(item => item.id === openedId) : undefined
+  const editor: Editor | null = editorState ?? (pendingItem ? { kind: "details", item: pendingItem } : null)
   const editingItemId = editor && "item" in editor ? editor.item?.id : undefined
   useEffect(() => {
     if (!remote || !editingItemId) return
@@ -172,7 +176,7 @@ function CatalogPanel({ kind, newItem, remote, canEdit, requiresPassword }: { ki
   const confirm = (password: string) => requiresPassword ? { current_password: password } : {}
   const patch = (update: (slice: PreviewSlice) => PreviewSlice) => { if (!remote) updatePreview(kind, update) }
 
-  function close() { setEditor(null) }
+  function close() { setEditor(null); setOpenedId(null) }
   function update() { setRefresh(value => value + 1) }
   function open(next: Editor) { setNotice(null); setEditor(next); setEditorSession(value => value + 1) }
   function success(message: string) { setEditor(null); setNotice(null); update(); toast("success", message) }

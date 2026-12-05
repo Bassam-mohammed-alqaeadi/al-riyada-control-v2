@@ -1,10 +1,11 @@
 "use client"
 
 // Customers: individuals, companies and government bodies, with their contact details and their requests and quotes.
-import { useState, type CSSProperties, type FormEvent } from "react"
+import { useCallback, useState, type CSSProperties, type FormEvent } from "react"
 import { Building2, Download, Landmark, Plus, Search, Trash2, User } from "lucide-react"
 import { PanelBadge, PanelButton, PanelDrawer, PanelEmpty, PanelField, PanelForm, PanelNote, PanelSelect, PanelTextarea } from "@/features/panel/ui"
 import { usePanel } from "@/features/panel/panel-provider"
+import { PanelPager, SortableTh, useTableView } from "@/features/panel/table-ui"
 import { useAccess } from "@/features/team/store"
 import { NoAccess } from "./sales-page"
 import { clearPreviewDemo, loadPreviewDemo } from "@/features/catalog/demo"
@@ -18,23 +19,37 @@ import { businessIsEmpty, customerKindLabels, quoteStatusLabels, requestStatusLa
 type Editor = { kind: "form"; customer?: Customer } | { kind: "details"; customer: Customer }
 const kinds: CustomerKind[] = ["individual", "company", "government"]
 
-export function CustomersPage() {
+export function CustomersPage({ open: openId }: { open?: string }) {
   const { toast } = usePanel()
   const access = useAccess("customers")
   const business = useBusiness()
   const [search, setSearch] = useState("")
   const [kind, setKind] = useState("")
-  const [editor, setEditor] = useState<Editor | null>(null)
+  // A link from the record search names the customer to open; the drawer opens as soon as the stored data holds him.
+  const [editorState, setEditor] = useState<Editor | null>(() => { const found = openId ? business.customers.find(customer => customer.id === openId) : undefined; return found ? { kind: "details", customer: found } : null })
+  const [dismissed, setDismissed] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
-  if (access === "none") return <NoAccess title="العملاء" />
-  const editable = access === "edit"
   const term = search.trim().toLowerCase()
   const customers = business.customers.filter(customer => (!kind || customer.kind === kind) && (!term || [customer.name, customer.phone, customer.area].some(value => value.toLowerCase().includes(term))))
-  const countOf = (type: CustomerKind) => business.customers.filter(customer => customer.kind === type).length
   const requestsOf = (customer: Customer) => business.requests.filter(request => request.customer_id === customer.id)
   const quotesOf = (customer: Customer) => business.quotes.filter(quote => quote.customer_id === customer.id)
-  function open(next: Editor) { setNotice(null); setConfirmDelete(false); setEditor(next) }
+  const customerValue = useCallback((customer: Customer, key: string) => {
+    if (key === "name") return customer.name
+    if (key === "kind") return customerKindLabels[customer.kind]
+    if (key === "area") return customer.area
+    if (key === "requests") return business.requests.filter(request => request.customer_id === customer.id).length
+    if (key === "quotes") return business.quotes.filter(quote => quote.customer_id === customer.id).length
+    return ""
+  }, [business])
+  const view = useTableView(customers, customerValue, kind + ":" + term)
+  if (access === "none") return <NoAccess title="العملاء" />
+  const editable = access === "edit"
+  const countOf = (type: CustomerKind) => business.customers.filter(customer => customer.kind === type).length
+  const pending = openId && !editorState && !dismissed ? business.customers.find(customer => customer.id === openId) : undefined
+  const editor: Editor | null = editorState ?? (pending ? { kind: "details", customer: pending } : null)
+  function open(next: Editor) { setNotice(null); setConfirmDelete(false); setDismissed(true); setEditor(next) }
+  function close() { setEditor(null); setDismissed(true) }
   function save(input: Omit<Customer, "id" | "created_at">, existing?: Customer) {
     const issue = validateCustomer(input, business.customers, existing?.id)
     if (issue) { setNotice(issue); return }
@@ -105,9 +120,9 @@ export function CustomersPage() {
             <div className="rp-table-wrap rp-only-wide">
               <table className="rp-table">
                 <caption className="rp-sr">العملاء</caption>
-                <thead><tr><th>العميل</th><th>النوع</th><th>المنطقة</th><th className="rp-num">الطلبات</th><th className="rp-num">عروض الأسعار</th><th><span className="rp-sr">الإجراءات</span></th></tr></thead>
+                <thead><tr><SortableTh label="العميل" sortKey="name" sort={view.sort} onToggle={view.toggle} /><SortableTh label="النوع" sortKey="kind" sort={view.sort} onToggle={view.toggle} /><SortableTh label="المنطقة" sortKey="area" sort={view.sort} onToggle={view.toggle} /><SortableTh label="الطلبات" sortKey="requests" sort={view.sort} onToggle={view.toggle} numeric /><SortableTh label="عروض الأسعار" sortKey="quotes" sort={view.sort} onToggle={view.toggle} numeric /><th><span className="rp-sr">الإجراءات</span></th></tr></thead>
                 <tbody>
-                  {customers.map(customer => (
+                  {view.rows.map(customer => (
                     <tr key={customer.id}>
                       <td><div className="rp-cell-main"><div><strong>{customer.name}</strong><small className="rp-num">{customer.phone}</small></div></div></td>
                       <td><PanelBadge tone={customer.kind === "government" ? "gold" : customer.kind === "company" ? "info" : undefined}>{customerKindLabels[customer.kind]}</PanelBadge></td>
@@ -126,7 +141,7 @@ export function CustomersPage() {
               </table>
             </div>
             <div className="rp-only-narrow">
-              {customers.map(customer => (
+              {view.rows.map(customer => (
                 <article key={customer.id} className="rp-card rp-record rp-record--plain">
                   <div className="rp-record-body">
                     <div className="rp-record-head"><span className="rp-num">{customer.phone}</span><PanelBadge tone={customer.kind === "government" ? "gold" : customer.kind === "company" ? "info" : undefined}>{customerKindLabels[customer.kind]}</PanelBadge></div>
@@ -146,6 +161,7 @@ export function CustomersPage() {
                 </article>
               ))}
             </div>
+            <PanelPager view={view} onPage={view.setPage} onSize={view.setSize} />
             </>
           )}
       </section>
@@ -153,11 +169,11 @@ export function CustomersPage() {
         open={!!editor}
         title={editor?.kind === "form" ? (editor.customer ? "تعديل بيانات العميل" : "عميل جديد") : "بيانات العميل"}
         subtitle="العملاء"
-        onClose={() => setEditor(null)}
+        onClose={close}
         footer={editor && (
           <>
             <span className="rp-spacer" />
-            <PanelButton variant="ghost" onClick={() => setEditor(null)}>{editor.kind === "form" ? "إلغاء" : "إغلاق"}</PanelButton>
+            <PanelButton variant="ghost" onClick={close}>{editor.kind === "form" ? "إلغاء" : "إغلاق"}</PanelButton>
             {editor.kind === "form" && <PanelButton type="submit" form="customer-form">حفظ العميل</PanelButton>}
           </>
         )}

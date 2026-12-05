@@ -15,6 +15,7 @@ import { businessIsEmpty } from "@/features/business/model"
 import { useSettings } from "@/features/settings/store"
 import { CATALOG_KINDS, statusSetting, visibleShortcuts, type ShortcutId } from "@/features/settings/model"
 import { accessFor, useTeam } from "@/features/team/store"
+import { AnalyticsSummary } from "@/features/analytics/components/analytics-summary"
 import { adminSections } from "../sections"
 
 const shortcutInfo: Record<ShortcutId, { label: string; href: string; icon: typeof Plus; needsEdit?: boolean }> = {
@@ -68,6 +69,7 @@ export function HomePage() {
     catalog: entries.length + " عنصر · " + published.length + " منشور",
     website: settings.website.heroTitle || settings.website.about ? "محتوى مخصص" : "محتوى افتراضي",
     team: team.members.length + " عضو",
+    analytics: "مخططات المبيعات والعملاء",
     settings: categoryCount + " تصنيف",
   }
   const sections = settings.sections.filter(section => section.visible && can(section.id)).map(section => adminSections.find(entry => entry.id === section.id)).filter((entry): entry is (typeof adminSections)[number] => Boolean(entry))
@@ -138,6 +140,7 @@ export function HomePage() {
                 </ul>
               )}
           </section>
+          <AnalyticsSummary />
           {can("catalog") && (
             <section className="rp-card rp-card-pad rp-section">
               <div className="rp-card-head">

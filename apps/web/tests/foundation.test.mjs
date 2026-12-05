@@ -96,7 +96,8 @@ test("panel settings fall back safely and keep only valid data",()=>{
  assert.equal(s.company.name,"شركة")
  assert.equal(s.company.currency,"YER")
  assert.equal(s.company.phone,d.company.phone)
- assert.equal(s.sections.length,9)
+ assert.equal(s.sections.length,10)
+ assert.equal(s.sections.find(x=>x.id==="analytics").visible,true)
  assert.equal(s.sections.find(x=>x.id==="activity").visible,true)
  assert.equal(s.sections.find(x=>x.id==="operations").visible,true)
  assert.equal(s.sections.find(x=>x.id==="sales").visible,false)
@@ -112,7 +113,7 @@ test("panel settings fall back safely and keep only valid data",()=>{
  assert.equal(s.website.social.facebook,"")
  assert.equal(s.website.pages.find(page=>page.id==="faq").visible,false)
  assert.equal(s.website.pages.find(page=>page.id==="home").visible,true)
- assert.equal(visibleSections(d).length,9)
+ assert.equal(visibleSections(d).length,10)
  assert.equal(statusSetting(s,"ready").label,"جاهز")
 })
 test("settings saved before the confirmed contacts are migrated without losing what the owner entered",()=>{
@@ -718,4 +719,206 @@ test("the question search matches the words of a question or of its answer",()=>
  assert.equal(matchesText("كيف أطلب خدمة أو منتجاً؟","منتج"),true)
  assert.equal(matchesText("كيف أطلب خدمة أو منتجاً؟","سعر"),false)
  assert.equal(matchesText("أي نص","  "),true)
+})
+
+// ---- M15: the figures behind the charts, the table helpers, the notifications and the search ----
+const at=(year,month,day)=>new Date(year,month-1,day,12).toISOString()
+const {dayKey,addDays,daysBetween,resolvePeriod,withinRange,placement,change,rate,quoteValue,dailySeries,countBy,sumBy,topBy,conversion,summarize,totalsToRows,MAX_RANGE_DAYS}=await load("../src/features/analytics/model.ts")
+test("a period is a whole number of calendar days and the period before it has the same length",()=>{
+ const now=new Date(2026,11,5,10,30)
+ const month=resolvePeriod("30d",now)
+ assert.deepEqual([month.from,month.to,month.days],["2026-11-06","2026-12-05",30])
+ assert.deepEqual([month.previousFrom,month.previousTo,daysBetween(month.previousFrom,month.previousTo)],["2026-10-07","2026-11-05",30])
+ assert.deepEqual([resolvePeriod("7d",now).from,resolvePeriod("90d",now).from],["2026-11-29","2026-09-07"])
+ assert.equal(addDays("2026-01-01",-1),"2025-12-31")
+ assert.equal(dayKey("bad"),"")
+ assert.equal(daysBetween("2026-12-05","2026-12-01"),0)
+ // A custom range is repaired, never refused.
+ const swapped=resolvePeriod("custom",now,{from:"2026-12-01",to:"2026-11-20"})
+ assert.deepEqual([swapped.from,swapped.to,swapped.days],["2026-11-20","2026-12-01",12])
+ assert.equal(resolvePeriod("custom",now,{from:"2026-12-01",to:"2027-03-01"}).to,"2026-12-05")
+ assert.equal(resolvePeriod("custom",now,{from:"2020-01-01",to:"2026-12-05"}).days,MAX_RANGE_DAYS)
+ assert.equal(resolvePeriod("custom",now,{from:"bad",to:""}).days,30)
+})
+test("placement, change and rate never invent a figure",()=>{
+ const period=resolvePeriod("30d",new Date(2026,11,5,12))
+ assert.equal(placement(at(2026,12,5),period),"current")
+ assert.equal(placement(at(2026,11,6),period),"current")
+ assert.equal(placement(at(2026,11,5),period),"previous")
+ assert.equal(placement(at(2026,10,7),period),"previous")
+ assert.equal(placement(at(2026,10,6),period),null)
+ assert.equal(placement("not a date",period),null)
+ assert.equal(withinRange(at(2026,12,5),{from:"2026-12-05",to:"2026-12-05"}),true)
+ assert.deepEqual(change(5,0),{value:5,previous:0,percent:null})
+ assert.deepEqual(change(15,10),{value:15,previous:10,percent:50})
+ assert.deepEqual(change(5,10),{value:5,previous:10,percent:-50})
+ assert.equal(rate(1,3),33.3)
+ assert.equal(rate(0,0),0)
+})
+test("the daily series keeps every day, with the same day of the previous period beside it",()=>{
+ const period=resolvePeriod("7d",new Date(2026,11,5,12))
+ const series=dailySeries([at(2026,12,5),at(2026,12,5),at(2026,12,1),at(2026,11,28),at(2026,10,1),"bad"],period)
+ assert.equal(series.length,7)
+ assert.deepEqual(series.map(point=>point.value),[0,0,1,0,0,0,2])
+ assert.deepEqual(series.map(point=>point.previous),[0,0,0,0,0,0,1])
+ assert.deepEqual([series[0].key,series[6].key],["2026-11-29","2026-12-05"])
+})
+test("breakdowns keep the chosen order, rank by figure and count their records",()=>{
+ const rows=[{k:"b",v:2},{k:"a",v:5},{k:"b",v:3},{k:"c",v:1}]
+ const labels={a:"أ",b:"ب",c:"ج"}
+ assert.deepEqual(countBy(rows,row=>row.k,key=>labels[key]??key,["c","a","b"]).map(total=>total.key),["c","a","b"])
+ assert.deepEqual(countBy(rows,row=>row.k,key=>labels[key]??key,["c","a"]).map(total=>[total.key,total.value,total.count]),[["c",1,1],["a",1,1],["b",2,2]])
+ assert.deepEqual(sumBy(rows,row=>row.k,row=>row.v,key=>labels[key]).map(total=>[total.key,total.value,total.count]),[["b",5,2],["a",5,1],["c",1,1]])
+ assert.deepEqual(topBy(rows,row=>row.k,row=>row.v,key=>labels[key],2).map(total=>total.key),["a","b"])
+ assert.deepEqual(topBy([],row=>row.k,row=>row.v,key=>key,0),[])
+ assert.deepEqual(totalsToRows([{key:"a",label:"أ",value:1,count:1}]),[["أ",1,1]])
+})
+test("the request funnel counts a later stage as having reached the earlier ones and leaves cancelled requests out",()=>{
+ const requests=[{status:"new"},{status:"reviewing"},{status:"quoted"},{status:"done"},{status:"done"},{status:"cancelled"}]
+ assert.deepEqual(conversion(requests,key=>key).map(stage=>[stage.key,stage.value,stage.rate]),[["new",5,100],["reviewing",4,80],["quoted",3,60],["done",2,40]])
+ assert.deepEqual(conversion([],key=>key).map(stage=>stage.rate),[0,0,0,0])
+})
+test("the headline figures compare the period with the one before it and quote values follow the lines",()=>{
+ const period=resolvePeriod("30d",new Date(2026,11,5,12))
+ const quote=(status,created_at,lines)=>({status,created_at,lines})
+ const business={
+  requests:[{status:"new",created_at:at(2026,12,1)},{status:"done",created_at:at(2026,12,2)},{status:"cancelled",created_at:at(2026,12,3)},{status:"done",created_at:at(2026,11,1)}],
+  quotes:[quote("approved",at(2026,12,1),[{qty:2,unit_price:"1500"},{qty:1,unit_price:"250.50"}]),quote("draft",at(2026,12,2),[{qty:1,unit_price:"100"}]),quote("sent",at(2026,11,1),[{qty:1,unit_price:"1000"}])],
+  customers:[{created_at:at(2026,12,1)},{created_at:at(2026,11,1)}],
+ }
+ const summary=summarize(business,period)
+ assert.deepEqual(summary.requests,{value:3,previous:1,percent:200})
+ assert.deepEqual(summary.quotes,{value:2,previous:1,percent:100})
+ assert.deepEqual(summary.quoteValue,{value:3350.5,previous:1000,percent:235})
+ assert.equal(summary.approvedValue,3250.5)
+ assert.equal(summary.doneRate,50)
+ assert.deepEqual(summary.newCustomers,{value:1,previous:1,percent:0})
+ assert.equal(quoteValue({lines:[{qty:3,unit_price:"0"}]}),0)
+ assert.equal(quoteValue({lines:[{qty:3,unit_price:"bad"}]}),0)
+})
+
+const {PAGE_SIZES,compareCells,sortRows,pageRows,toggleSort}=await load("../src/features/panel/table.ts")
+test("sorting compares numbers, ISO dates and Arabic text, and keeps empty cells at the bottom",()=>{
+ const rows=[{n:10,t:"ب",d:"2026-12-02",e:""},{n:2,t:"أ",d:"2026-11-30",e:"x"},{n:null,t:"ج",d:"2026-12-10",e:null}]
+ const value=(row,key)=>row[key]
+ assert.deepEqual(sortRows(rows,{key:"n",direction:"asc"},value).map(row=>row.n),[2,10,null])
+ assert.deepEqual(sortRows(rows,{key:"n",direction:"desc"},value).map(row=>row.n),[10,2,null])
+ assert.deepEqual(sortRows(rows,{key:"d",direction:"asc"},value).map(row=>row.d),["2026-11-30","2026-12-02","2026-12-10"])
+ assert.deepEqual(sortRows(rows,{key:"t",direction:"asc"},value).map(row=>row.t),["أ","ب","ج"])
+ assert.deepEqual(sortRows(rows,{key:"e",direction:"asc"},value).map(row=>row.e),["x","",null])
+ assert.deepEqual(sortRows(rows,null,value),rows)
+ assert.equal(sortRows(rows,{key:"n",direction:"asc"},value)===rows,false)
+ assert.equal(compareCells(3,10)<0,true)
+ assert.equal(compareCells(true,false)>0,true)
+})
+test("paging clamps the page into range and reports what is shown",()=>{
+ const rows=Array.from({length:23},(_,index)=>index+1)
+ const first=pageRows(rows,1,10)
+ assert.deepEqual([first.rows[0],first.rows.length,first.from,first.to,first.lastPage,first.total],[1,10,1,10,3,23])
+ const last=pageRows(rows,99,10)
+ assert.deepEqual([last.page,last.rows[0],last.rows.length,last.from,last.to],[3,21,3,21,23])
+ const empty=pageRows([],1,10)
+ assert.deepEqual([empty.rows.length,empty.from,empty.to,empty.lastPage],[0,0,0,1])
+ for(const size of [0,-5,1.5,NaN,1000])assert.equal(pageRows(rows,1,size).size,PAGE_SIZES[0])
+ assert.deepEqual(toggleSort(null,"a"),{key:"a",direction:"asc"})
+ assert.deepEqual(toggleSort({key:"a",direction:"asc"},"a"),{key:"a",direction:"desc"})
+ assert.deepEqual(toggleSort({key:"a",direction:"desc"},"a"),null)
+ assert.deepEqual(toggleSort({key:"a",direction:"asc"},"b"),{key:"b",direction:"asc"})
+})
+
+const {buildNotifications,mergeNotifications,unreadCount,markRead,markAllRead,dismiss,normalizeNotifications,decodeNotifications,relativeTime,defaultNotifications}=await load("../src/features/notifications/model.ts")
+const noticeRequest=(id,status,created_at)=>({id,reference:"RQ-00"+id,customer_name:"عميل "+id,status,created_at,lines:[{name:"خدمة",qty:1}]})
+const noticeQuote=(id,status,created_at,valid_until)=>({id,reference:"QT-00"+id,customer_name:"عميل "+id,status,created_at,valid_until,lines:[]})
+test("notifications list what the data calls for, most urgent first, and only for the sections the member may open",()=>{
+ const now=new Date(2026,11,5,12)
+ const business={customers:[],requests:[noticeRequest("1","new",at(2026,12,5)),noticeRequest("2","new",at(2026,12,3)),noticeRequest("3","reviewing",at(2026,12,4))],quotes:[noticeQuote("1","sent",at(2026,11,20),"2026-12-07"),noticeQuote("2","sent",at(2026,11,20),"2026-12-01"),noticeQuote("3","draft",at(2026,12,2),"2026-12-20"),noticeQuote("4","approved",at(2026,11,20),"2026-12-01")]}
+ const all=buildNotifications({business,unpublished:3,can:()=>true,now})
+ assert.deepEqual(all.map(entry=>entry.id),["request-1","request-2","expiry-2","expiry-1","quote-3","catalog-unpublished"])
+ assert.deepEqual(all.map(entry=>entry.tone),["gold","warn","danger","warn","info","neutral"])
+ assert.equal(all[0].href,"/admin/sales?tab=requests&open=RQ-001")
+ assert.equal(buildNotifications({business,unpublished:3,can:section=>section==="sales",now}).some(entry=>entry.kind==="catalog"),false)
+ assert.deepEqual(buildNotifications({business:{customers:[],requests:[],quotes:[]},unpublished:0,can:()=>true,now}),[])
+ assert.deepEqual(buildNotifications({business,unpublished:0,can:()=>false,now}),[])
+})
+test("the notification history keeps what was read, hides what was dismissed and does not change when nothing did",()=>{
+ const now=new Date(2026,11,5,12)
+ const current=[{id:"a",kind:"request",tone:"gold",title:"أ",text:"ن",href:"/admin/sales"},{id:"b",kind:"quote",tone:"info",title:"ب",text:"ن",href:"/admin/sales"}]
+ const first=mergeNotifications(defaultNotifications(),current,now)
+ assert.deepEqual(first.items.map(entry=>[entry.id,entry.read]),[["a",false],["b",false]])
+ assert.equal(mergeNotifications(first,current,now),first)
+ const read=markRead(first,"a")
+ assert.deepEqual(read.items.map(entry=>entry.read),[true,false])
+ assert.equal(markRead(read,"a"),read)
+ assert.equal(unreadCount(read,current),1)
+ assert.equal(unreadCount(read,[]),1)
+ const gone=dismiss(read,"b")
+ assert.deepEqual(gone.items.map(entry=>[entry.id,entry.read,entry.dismissed]),[["a",true,false],["b",false,true]])
+ assert.equal(dismiss(gone,"b"),gone)
+ assert.equal(unreadCount(gone,current),0)
+ assert.equal(unreadCount(gone,[current[0]]),0)
+ const allRead=markAllRead(gone)
+ assert.deepEqual(allRead.items.map(entry=>entry.read),[true,false])
+ assert.equal(markAllRead(allRead),allRead)
+ // A hidden notification comes back unread when what it says changes.
+ const back=mergeNotifications(gone,[current[0],{...current[1],title:"ب جديد"}],now)
+ assert.deepEqual(back.items.map(entry=>[entry.title,entry.read,entry.dismissed]),[["أ",true,false],["ب جديد",false,false]])
+ const changed=mergeNotifications(first,[{...current[1],title:"ب جديد"}],now)
+ assert.deepEqual(changed.items.map(entry=>[entry.title,entry.read]),[["ب جديد",false],["أ",false]])
+ assert.equal(mergeNotifications(changed,[{...current[1],title:"ب جديد"},current[0]],now),changed)
+ const kept=mergeNotifications(read,[{...current[0],title:"أ جديد"}],now)
+ assert.deepEqual(kept.items.map(entry=>[entry.title,entry.read]),[["أ",true],["ب",false]])
+ const again=mergeNotifications(changed,[current[0],{...current[1],title:"ب جديد"},{id:"c",kind:"catalog",tone:"neutral",title:"ج",text:"ن",href:"/admin/catalog"}],new Date(2026,11,4,12))
+ assert.deepEqual(again.items.map(entry=>[entry.id,entry.read]),[["a",false],["b",false],["c",false]])
+})
+test("a stored notification history drops anything that does not fit the record shape",()=>{
+ const stored={version:1,items:[
+  {id:"a",kind:"request",tone:"gold",title:"أ",text:"ن",href:"/admin/sales",at:"2026-12-01T10:00:00.000Z",read:true},
+  {id:"a",kind:"request",tone:"gold",title:"مكرر",text:"ن",href:"/admin/sales",at:"2026-12-01T10:00:00.000Z",read:false},
+  {id:"b",kind:"quote",tone:"info",title:"ب",text:"ن",href:"https://evil.example",at:"2026-12-01T10:00:00.000Z",read:false},
+  {id:"c",kind:"script",tone:"info",title:"ج",text:"ن",href:"/admin/sales",at:"2026-12-01T10:00:00.000Z",read:false},
+  {id:"d",kind:"quote",tone:"info",title:"د",text:"ن",href:"/admin/sales",at:"not a date",read:false},
+  {id:"e",kind:"catalog",tone:"neutral",title:"هـ",text:"ن",href:"/admin/catalog",at:"2026-12-02T10:00:00.000Z",read:false,dismissed:true},
+ ]}
+ const state=normalizeNotifications(stored)
+ assert.deepEqual(state.items.map(entry=>entry.id),["a","e"])
+ assert.equal(state.items[0].read,true)
+ assert.equal(state.items[0].dismissed,false)
+ assert.equal(state.items[1].dismissed,true)
+ assert.deepEqual(normalizeNotifications({version:2,items:[]}),defaultNotifications())
+ assert.deepEqual(normalizeNotifications(null),defaultNotifications())
+ assert.equal(decodeNotifications("{"),null)
+ assert.equal(decodeNotifications(JSON.stringify(stored)).items.length,2)
+})
+test("relative time reads naturally in Arabic",()=>{
+ const now=new Date(2026,11,5,12)
+ const ago=seconds=>new Date(now.getTime()-seconds*1000).toISOString()
+ const day=24*3600
+ assert.equal(relativeTime(ago(30),now),"الآن")
+ assert.equal(relativeTime(ago(60),now),"منذ دقيقة")
+ assert.equal(relativeTime(ago(120),now),"منذ دقيقتين")
+ assert.equal(relativeTime(ago(5*60),now),"منذ 5 دقائق")
+ assert.equal(relativeTime(ago(30*60),now),"منذ 30 دقيقة")
+ assert.equal(relativeTime(ago(3600),now),"منذ ساعة")
+ assert.equal(relativeTime(ago(3*3600),now),"منذ 3 ساعات")
+ assert.equal(relativeTime(ago(day),now),"منذ يوم")
+ assert.equal(relativeTime(ago(2*day),now),"منذ يومين")
+ assert.equal(relativeTime(ago(5*day),now),"منذ 5 أيام")
+ assert.equal(relativeTime(ago(14*day),now),"منذ أسبوعين")
+ assert.equal(relativeTime(ago(35*day),now),"منذ شهر")
+ assert.equal(relativeTime(ago(90*day),now),"منذ 3 أشهر")
+ assert.equal(relativeTime("bad",now),"الآن")
+})
+
+const {normalizeSearch:normalizeTerm,matchesSearch,compactSearch}=await load("../src/lib/search.ts")
+test("search ignores letter forms, diacritics and digit shapes, and matches every word in any order",()=>{
+ assert.equal(normalizeTerm("  أَلْإِبْرَةُ  "),"الابره")
+ assert.equal(matchesSearch("طلب جديد RQ-0001","rq-0001"),true)
+ assert.equal(matchesSearch("شركة الريادة","الرياده شركه"),true)
+ assert.equal(matchesSearch("شركة الريادة","الريادة للخدمات"),false)
+ assert.equal(matchesSearch("أي نص",""),true)
+ assert.equal(matchesSearch("خدمة ١٢٣","123"),true)
+ assert.equal(compactSearch("RQ-0001"),"rq0001")
+ assert.equal(compactSearch("778 499 884"),"778499884")
+ assert.equal(matchesSearch("+967 778 499 884","778499884"),false)
+ assert.equal(compactSearch("+967 778 499 884").includes(compactSearch("778 499 884")),true)
 })
