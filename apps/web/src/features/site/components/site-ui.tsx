@@ -2,13 +2,14 @@
 
 // Shared pieces of the public website. Everything shown here comes from the owner's settings and catalog; nothing
 // is hard-coded about the company. Plain elements styled by site.css; no component library is added.
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { ArrowLeft, BadgeCheck, Bug, Building2, Bird, Check, ChevronDown, Droplets, Home, Layers, MapPin, Package, Rat, Search, ShieldCheck, Sparkles, SprayCan, Star, Trees, Wrench, X, type LucideIcon } from "lucide-react"
+import { ArrowLeft, BadgeCheck, Bug, Building2, Bird, Check, ChevronDown, Droplets, Home, Layers, LayoutGrid, List, MapPin, Package, Rat, Search, ShieldCheck, Sparkles, SprayCan, Star, Trees, Wrench, X, type LucideIcon } from "lucide-react"
+import { useIndicator } from "@/lib/use-indicator"
 import { useSettings } from "@/features/settings/store"
 import { mediaThumb, type CatalogItem, type CatalogKind, type CatalogMedia } from "@/features/catalog/model"
-import { activePage, coverImage, excerpt, formatStatNumber, iconFor, insectsOnPage, kindCount, kindPlural, kindRoute, pageVisible, priceLabel, propertyRows, splitStatValue, type CategoryView, type ItemView, type SiteIcon } from "../model"
+import { CATALOG_SORTS, activePage, catalogSortLabels, coverImage, excerpt, formatStatNumber, iconFor, insectsOnPage, kindCount, kindPlural, kindRoute, pageVisible, priceLabel, propertyRows, splitStatValue, type CatalogSort, type CategoryView, type ItemView, type SiteIcon } from "../model"
 import { useReducedMotion } from "../use-reduced-motion"
 import { InsectLayer } from "./insect-layer"
 import type { WebsitePageId, WebsiteReview, WebsiteStat, WebsiteWhy } from "@/features/settings/model"
@@ -230,15 +231,29 @@ export function StepsList({ steps, compact }: { steps: { id: string; title: stri
   )
 }
 
+/** Questions that open one by one. Each question is a button and each answer a region, so the open state is
+ *  announced and the answer can be read in the page's own order; the answer grows and shrinks with its content. */
 export function FaqList({ items }: { items: { id: string; question: string; answer: string }[] }) {
+  const base = useId()
+  const [open, setOpen] = useState<string[]>([])
+  const toggle = (id: string) => setOpen(current => current.includes(id) ? current.filter(entry => entry !== id) : [...current, id])
   return (
     <div className="st-faq">
-      {items.map(entry => (
-        <details key={entry.id}>
-          <summary><span>{entry.question}</span><ChevronDown size={20} aria-hidden="true" /></summary>
-          <p>{entry.answer}</p>
-        </details>
-      ))}
+      {items.map(entry => {
+        const expanded = open.includes(entry.id)
+        return (
+          <div key={entry.id} className="st-faq-item" data-open={expanded || undefined}>
+            <h3>
+              <button type="button" className="st-faq-q" id={base + "-q-" + entry.id} aria-expanded={expanded} aria-controls={base + "-a-" + entry.id} onClick={() => toggle(entry.id)}>
+                <span>{entry.question}</span><ChevronDown size={20} aria-hidden="true" />
+              </button>
+            </h3>
+            <div className="st-faq-a" id={base + "-a-" + entry.id} role="region" aria-labelledby={base + "-q-" + entry.id}>
+              <div><p>{entry.answer}</p></div>
+            </div>
+          </div>
+        )
+      })}
     </div>
   )
 }
@@ -264,9 +279,12 @@ export function StatsStrip({ stats }: { stats: WebsiteStat[] }) {
   return <ul className="st-stats">{stats.map(stat => <li key={stat.id}><StatValue value={stat.value} count={count} /><span>{stat.label}</span></li>)}</ul>
 }
 
+/** A row of cards that fills the width whatever their number: four cards stand in one row, two in two columns. */
+const autoGrid = (count: number) => "st-grid " + (count === 1 ? "st-grid--1" : "st-grid--auto")
+
 export function ReviewsGrid({ reviews }: { reviews: WebsiteReview[] }) {
   return (
-    <div className="st-grid st-grid--3">
+    <div className={autoGrid(reviews.length)}>
       {reviews.map(review => (
         <article key={review.id} className="st-card st-review">
           <div className="st-stars" aria-label={"تقييم " + review.rating + " من 5"}>{[1, 2, 3, 4, 5].map(value => <Star key={value} size={16} aria-hidden="true" data-on={value <= review.rating ? "true" : "false"} />)}</div>
@@ -281,7 +299,7 @@ export function ReviewsGrid({ reviews }: { reviews: WebsiteReview[] }) {
 /** The owner's own reasons to choose the company. Hidden while the list is empty. */
 export function WhyGrid({ items }: { items: WebsiteWhy[] }) {
   return (
-    <div className="st-grid st-grid--3">
+    <div className={autoGrid(items.length)}>
       {items.map(entry => (
         <article key={entry.id} className="st-card st-why">
           <span className="st-why-icon" aria-hidden="true"><Check size={18} /></span>
@@ -315,6 +333,39 @@ export function CatalogSearch({ value, onChange, label }: { value: string; onCha
       <Search size={18} aria-hidden="true" />
       <input type="search" value={value} onChange={event => onChange(event.target.value)} placeholder={label} aria-label={label} />
       {value && <button type="button" onClick={() => onChange("")} aria-label="مسح البحث"><X size={16} aria-hidden="true" /></button>}
+    </div>
+  )
+}
+
+export type CatalogView = "categories" | "grid" | "list"
+const viewLabels: Record<CatalogView, string> = { categories: "تصنيفات", grid: "بطاقات", list: "قائمة" }
+const viewIcons: Record<CatalogView, ReactNode> = { categories: <Layers size={17} aria-hidden="true" />, grid: <LayoutGrid size={17} aria-hidden="true" />, list: <List size={17} aria-hidden="true" /> }
+
+/** Search, order and view for one catalog list. The order and the view are the visitor's own choice for this visit. */
+export function CatalogToolbar({ query, onQuery, label, sort, onSort, views, view, onView, count }: {
+  query: string; onQuery: (next: string) => void; label: string
+  sort: CatalogSort; onSort: (next: CatalogSort) => void
+  views?: readonly CatalogView[]; view?: CatalogView; onView?: (next: CatalogView) => void
+  count?: string
+}) {
+  const marker = useIndicator<HTMLDivElement>('[aria-pressed="true"]', view ?? "", { marker: "st-seg-indicator", prefix: "st" })
+  return (
+    <div className="st-toolbar">
+      <CatalogSearch value={query} onChange={onQuery} label={label} />
+      <div className="st-toolbar-tools">
+        <label className="st-sort">
+          <span>الترتيب</span>
+          <select value={sort} onChange={event => onSort(event.target.value as CatalogSort)}>
+            {CATALOG_SORTS.map(key => <option key={key} value={key}>{catalogSortLabels[key]}</option>)}
+          </select>
+        </label>
+        {views && view && onView && (
+          <div className="st-seg st-view" ref={marker} role="group" aria-label="طريقة العرض">
+            {views.map(option => <button key={option} type="button" aria-pressed={view === option} onClick={() => onView(option)}>{viewIcons[option]}{viewLabels[option]}</button>)}
+          </div>
+        )}
+      </div>
+      {count && <p className="st-toolbar-count" role="status">{count}</p>}
     </div>
   )
 }

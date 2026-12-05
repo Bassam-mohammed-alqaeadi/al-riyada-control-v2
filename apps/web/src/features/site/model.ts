@@ -114,6 +114,28 @@ export function itemViews(settings: PanelSettings, state: PreviewState, kind: Ca
   return publishedItems(state, kind).map(item => ({ kind, item, category: settings.categories[kind].find(category => category.id === item.type_id), media: visibleMedia(settings, item, itemMedia(state, kind, item.id)) }))
 }
 
+export type CatalogSort = "default" | "price-asc" | "price-desc" | "name"
+export const CATALOG_SORTS: CatalogSort[] = ["default", "price-asc", "price-desc", "name"]
+export const catalogSortLabels: Record<CatalogSort, string> = { default: "الافتراضي", "price-asc": "السعر: الأقل أولاً", "price-desc": "السعر: الأعلى أولاً", name: "الاسم (أ–ي)" }
+
+/** The views in the order the visitor asked for. An item without a fixed price keeps its place at the end of a price order. */
+export function sortViews(views: ItemView[], sort: CatalogSort): ItemView[] {
+  if (sort === "default") return views
+  const amount = (view: ItemView) => {
+    if (view.item.price_mode !== "fixed" || view.item.amount === null) return null
+    const value = Number(view.item.amount)
+    return Number.isFinite(value) ? value : null
+  }
+  return [...views].sort((first, second) => {
+    if (sort === "name") return first.item.name.localeCompare(second.item.name, "ar")
+    const a = amount(first), b = amount(second)
+    if (a === null && b === null) return 0
+    if (a === null) return 1
+    if (b === null) return -1
+    return sort === "price-asc" ? a - b : b - a
+  })
+}
+
 export function findItem(settings: PanelSettings, state: PreviewState, id: string): ItemView | undefined {
   for (const kind of KINDS) {
     const view = itemViews(settings, state, kind).find(entry => entry.item.id === id)

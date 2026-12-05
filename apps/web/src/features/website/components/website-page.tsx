@@ -10,6 +10,7 @@ import { usePanel } from "@/features/panel/panel-provider"
 import { useIndicator } from "@/features/panel/use-indicator"
 import { usePreviewState } from "@/features/catalog/use-preview"
 import { MediaManager } from "@/features/catalog/components/media-manager"
+import { HomeSectionsEditor } from "./home-sections"
 import { SITE_HERO_SLOT, clearSlotMedia, describeSlotMedia, linkSlotMedia, removeSlotMedia, reorderSlotMedia, siteCaseSlot, uploadSlotMedia } from "@/features/catalog/slot-media"
 import { slotMedia } from "@/features/site/model"
 import type { MediaKind } from "@/features/catalog/model"
@@ -196,6 +197,11 @@ export function WebsitePage({ tab }: { tab: WebsiteTab }) {
               <PanelField label="سطر الوعد (اختياري)" value={draft.promise} maxLength={160} disabled={!editable} placeholder="مثال: معاينة خلال 24 ساعة" onChange={event => patch({ promise: event.target.value })} hint="يظهر كشارة تحت العنوان. اكتب ما تلتزم به فعلاً." />
               <PanelField label="شريط الإعلان (اختياري)" value={draft.announcement} maxLength={160} disabled={!editable} placeholder="مثال: خدمة الطوارئ متاحة طوال الأسبوع" onChange={event => patch({ announcement: event.target.value })} />
               <label className="rp-check"><input type="checkbox" checked={draft.showPrices} disabled={!editable} onChange={event => patch({ showPrices: event.target.checked })} />إظهار الأسعار في صفحات المنتجات والخدمات</label>
+            </section>
+            <section className="rp-card rp-card-pad rp-section">
+              <div className="rp-card-head"><div><h2>أقسام الصفحة الرئيسية</h2><p>رتّب الأقسام التي تظهر تحت الواجهة، أو أخفِ ما لا تحتاجه. يُحفظ الترتيب مع بقية إعدادات الموقع.</p></div></div>
+              <HomeSectionsEditor value={draft.homeSections} onChange={homeSections => patch({ homeSections })} disabled={!editable} />
+              <PanelNote tone="info">الواجهة في أعلى الصفحة وشريط «جاهزون لخدمتك» في آخرها يبقيان دائماً. القسم الذي لا محتوى له لا يظهر للزائر حتى لو كان ظاهراً هنا.</PanelNote>
             </section>
             <section className="rp-card rp-card-pad rp-section">
               <div className="rp-card-head"><div><h2>خطوات الطلب</h2><p>تظهر في الصفحة الرئيسية وصفحة الخدمات. احذفها كلها إن لم ترغب في عرضها.</p></div>{editable && <PanelButton size="sm" variant="ghost" onClick={steps.add}><Plus size={15} />إضافة خطوة</PanelButton>}</div>

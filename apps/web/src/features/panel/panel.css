@@ -400,6 +400,18 @@
 .rp-site-list { display: grid; gap: 12px; }
 .rp-site-entry { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--rp-border); border-radius: var(--rp-radius-lg); background: var(--rp-surface-2); }
 .rp-site-entry .rp-row-actions { justify-content: flex-end; }
+/* One section of the public home page, as the owner arranges it: grip, name, switch, arrows. */
+.rp-section-row { grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 14px; }
+.rp-section-row[data-off="true"] .rp-section-row-text { opacity: .6; }
+.rp-section-row-text { display: grid; gap: 2px; min-width: 0; }
+.rp-section-row-text strong { font-size: var(--rp-fs-md); }
+.rp-section-row-text small { color: var(--rp-ink-3); font-size: var(--rp-fs-sm); }
+.rp-section-row .rp-switch { align-items: center; }
+.rp-section-row .rp-switch-text label { white-space: nowrap; }
+@media (max-width: 720px) {
+  .rp-section-row { grid-template-columns: auto minmax(0, 1fr); }
+  .rp-section-row .rp-switch, .rp-section-row .rp-row-actions { grid-column: 2; justify-content: flex-start; }
+}
 .rp-matrix { display: grid; gap: 8px; }
 .rp-matrix-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 8px 10px 8px 14px; border-radius: var(--rp-radius); background: var(--rp-surface-2); border: 1px solid var(--rp-border); }
 .rp-matrix-row strong { font-size: var(--rp-fs-base); font-weight: 600; }

@@ -5,6 +5,8 @@
 import { Suspense, lazy, type ReactNode } from "react"
 import type { SortableEntry, SortableListProps } from "./sortable"
 
+export type { DragHandle, ItemState, SortableEntry, SortableListProps } from "./sortable"
+
 const Lazy = lazy(() => import("./sortable").then(module => ({ default: module.SortableList })))
 
 export function SortableList<T extends SortableEntry>({ fallback, ...props }: SortableListProps<T> & { fallback: ReactNode }) {

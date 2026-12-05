@@ -85,7 +85,7 @@ test("uploaded media is proxied same-origin while external and preview sources p
 })
 
 const settings=await load("../src/features/settings/model.ts")
-const {defaultSettings,normalizeSettings,decodeSettings,nextCategoryKey,nextPropertyKey,nextItemCode,validateCategory,validateCompany,validateWebsite,categoryType,statusSetting,visibleSections,visibleShortcuts,moveSetting}=settings
+const {defaultSettings,normalizeSettings,decodeSettings,HOME_SECTION_IDS,nextCategoryKey,nextPropertyKey,nextItemCode,validateCategory,validateCompany,validateWebsite,categoryType,statusSetting,visibleSections,visibleShortcuts,moveSetting}=settings
 test("panel settings fall back safely and keep only valid data",()=>{
  const d=defaultSettings()
  assert.deepEqual(normalizeSettings(null),d)
@@ -314,10 +314,42 @@ test("website lists keep complete entries, honour stored empties and reject malf
  assert.ok(validateWebsite({...d.website,faq:[{id:"f",question:"س",answer:""}]}))
  assert.ok(validateWebsite({...d.website,reviews:[{id:"r",name:"عميل",text:"ممتاز",area:"",rating:0}]}))
 })
+test("home sections keep the owner's order and visibility and drop what they do not know",()=>{
+ const d=defaultSettings()
+ assert.deepEqual(d.website.homeSections,HOME_SECTION_IDS.map(id=>({id,visible:true})))
+ // Settings saved before the sections could be arranged start with every section in its default place.
+ assert.deepEqual(normalizeSettings({version:2}).website.homeSections,d.website.homeSections)
+ assert.deepEqual(normalizeSettings({version:2,website:{homeSections:"none"}}).website.homeSections,d.website.homeSections)
+ const stored=[{id:"faq",visible:true},{id:"bogus",visible:true},{id:"faq",visible:false},{id:"services",visible:false}]
+ const list=normalizeSettings({version:2,website:{homeSections:stored}}).website.homeSections
+ assert.equal(list.length,HOME_SECTION_IDS.length)
+ assert.deepEqual(list.slice(0,2),[{id:"faq",visible:true},{id:"services",visible:false}])
+ // A section added later takes its place at the end, and an unknown one is dropped.
+ assert.deepEqual(list.slice(2).map(entry=>entry.id),HOME_SECTION_IDS.filter(id=>id!=="faq"&&id!=="services"))
+ assert.ok(list.slice(2).every(entry=>entry.visible===true))
+ assert.equal(new Set(list.map(entry=>entry.id)).size,list.length)
+})
 
 const site=await load("../src/features/site/model.ts")
-const {sitePages,pageVisible,activePage,publishedItems,categoryViews,findCategoryView,itemViews,findItem,priceLabel,formatAmount,propertyRows,excerpt,iconFor,telHref,mailHref,mapHref,buildSiteRequest,requestText,stepIssue,stepIssues,kindCount,areaCount,normalizeSearch,matchesQuery,visibleMedia,heroMedia,caseViews,slotMedia,SITE_HERO_SLOT,siteCaseSlot}=site
+const {sitePages,pageVisible,activePage,publishedItems,categoryViews,findCategoryView,itemViews,findItem,sortViews,priceLabel,formatAmount,propertyRows,excerpt,iconFor,telHref,mailHref,mapHref,buildSiteRequest,requestText,stepIssue,stepIssues,kindCount,areaCount,normalizeSearch,matchesQuery,visibleMedia,heroMedia,caseViews,slotMedia,SITE_HERO_SLOT,siteCaseSlot}=site
 const siteItem=(id,type_id,status,extra={})=>({id,type_id,code:"X-1",name:"عنصر",name_en:null,category:null,description:null,description_en:null,price_mode:"quote",amount:null,currency_code:"YER",status,published_at:null,published_by:null,attributes:{},revision:1,media_count:0,...extra})
+test("the visitor's order for a catalog list is stable and keeps unpriced items at the end",()=>{
+ const view=(id,name,amount)=>({kind:"product",item:siteItem(id,"c1","published",amount===null?{}:{price_mode:"fixed",amount,name}),category:undefined,media:[]})
+ const a=view("a","تفاح","30"),b=view("b","برتقال","10"),c=view("c","موز","20"),q=view("q","عسل",null),n=view("n","جوز","abc")
+ const views=[a,b,c,q,n]
+ assert.deepEqual(sortViews(views,"default"),views)
+ assert.deepEqual(sortViews(views,"default").map(entry=>entry.item.id),["a","b","c","q","n"])
+ const asc=sortViews(views,"price-asc").map(entry=>entry.item.id)
+ const desc=sortViews(views,"price-desc").map(entry=>entry.item.id)
+ assert.deepEqual(asc.slice(0,3),["b","c","a"])
+ assert.deepEqual(desc.slice(0,3),["a","c","b"])
+ // An item without a fixed price (or with an unreadable one) keeps its place at the end, in its own order.
+ assert.deepEqual(asc.slice(3),["q","n"])
+ assert.deepEqual(desc.slice(3),["q","n"])
+ const byName=sortViews(views,"name").map(entry=>entry.item.name)
+ assert.deepEqual([...byName].sort((first,second)=>first.localeCompare(second,"ar")),byName)
+ assert.deepEqual(sortViews([], "price-asc"),[])
+})
 const demo=await load("../src/features/demo/content.ts")
 const {DEMO_WORD,DEMO_PREFIX,DEMO_TEAM_PREFIX,DEMO_ACTIVITY_PREFIX,applyDemoSettings,stripDemoSettings,demoActivity,demoTeam,isDemoMember,isDemoActivity,settingsArePristine}=demo
 test("demo content is labelled, fills only what is empty and is removed only when unchanged",()=>{

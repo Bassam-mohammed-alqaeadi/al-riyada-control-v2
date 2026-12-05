@@ -135,4 +135,4 @@ The panel pages carry about 6 KB more than in the first M15 delivery. The home p
 
 ## Next
 
-The public site, to the same standard, then M16: the server. The contract review of ADR-0019 and the hosting decision of ADR-0014 come first.
+The public site, to the same standard, is in [SITE-REDESIGN](SITE-REDESIGN.md). After both are accepted: M16, the server. The contract review of ADR-0019 and the hosting decision of ADR-0014 come first.

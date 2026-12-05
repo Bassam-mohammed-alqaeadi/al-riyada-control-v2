@@ -29,6 +29,8 @@ export type WebsiteReview = { id: string; name: string; area: string; text: stri
 export type WebsiteCase = { id: string; title: string; text: string }
 // How the insects move in the background of the hero: nothing at all, a few slow ones, or more and faster.
 export type InsectMode = "off" | "calm" | "active"
+// The sections of the public home page below the hero. The owner decides which of them appear and in what order.
+export type HomeSectionId = "services" | "guide" | "why" | "products" | "bundles" | "trust" | "reviews" | "coverage" | "faq"
 export type Website = {
   heroTitle: string
   heroSubtitle: string
@@ -38,6 +40,7 @@ export type Website = {
   safety: string
   guarantee: string
   pages: { id: WebsitePageId; visible: boolean }[]
+  homeSections: { id: HomeSectionId; visible: boolean }[]
   showPrices: boolean
   seoTitle: string
   seoDescription: string
@@ -91,6 +94,19 @@ export const LOCKED_SECTIONS: SectionId[] = ["home", "settings"]
 export const SHORTCUT_IDS: ShortcutId[] = ["add-product", "add-service", "add-bundle", "categories", "company", "coverage"]
 export const WEBSITE_PAGE_IDS: WebsitePageId[] = ["home", "about", "products", "services", "bundles", "faq", "contact", "works"]
 export const LOCKED_PAGES: WebsitePageId[] = ["home", "contact"]
+export const HOME_SECTION_IDS: HomeSectionId[] = ["services", "guide", "why", "products", "bundles", "trust", "reviews", "coverage", "faq"]
+// What each section of the home page shows, for the owner who arranges them in the panel.
+export const homeSectionLabels: Record<HomeSectionId, { title: string; text: string }> = {
+  services: { title: "الخدمات", text: "بطاقات أنواع الخدمة، وروابطها السريعة في أعلى الصفحة." },
+  guide: { title: "مساعد اختيار الخدمة", text: "ثلاثة أسئلة تقود الزائر إلى الخدمة الأقرب. يحتاج خدمات منشورة." },
+  why: { title: "لماذا نحن", text: "الأسباب التي كتبتها الشركة. لا يظهر إن كانت القائمة فارغة." },
+  products: { title: "المنتجات", text: "أول أربعة منتجات منشورة." },
+  bundles: { title: "الباقات والعقود", text: "أول ثلاث باقات منشورة." },
+  trust: { title: "السلامة والضمان", text: "نص السلامة والمواد ونص الضمان. لا يظهر إن كانا فارغين." },
+  reviews: { title: "آراء العملاء", text: "تقييمات العملاء كما أدخلتها الشركة. لا يظهر إن كانت القائمة فارغة." },
+  coverage: { title: "مناطق التغطية", text: "المناطق التي تغطيها الشركة وفاحص التغطية. لا يظهر بلا مناطق." },
+  faq: { title: "الأسئلة الشائعة", text: "أول خمسة أسئلة. لا يظهر إن كانت القائمة فارغة." },
+}
 export const SETTINGS_TABS = [
   { id: "categories", label: "التصنيفات" },
   { id: "company", label: "الشركة" },
@@ -148,6 +164,7 @@ export function defaultSettings(): PanelSettings {
       safety: "",
       guarantee: "",
       pages: WEBSITE_PAGE_IDS.map(id => ({ id, visible: true })),
+      homeSections: HOME_SECTION_IDS.map(id => ({ id, visible: true })),
       showPrices: true,
       seoTitle: "",
       seoDescription: "",
@@ -314,6 +331,7 @@ export function normalizeSettings(value: unknown): PanelSettings {
       safety: bounded(website.safety, 600),
       guarantee: bounded(website.guarantee, 600),
       pages: normalizeOrder(website.pages, WEBSITE_PAGE_IDS, LOCKED_PAGES),
+      homeSections: normalizeOrder(website.homeSections, HOME_SECTION_IDS, []),
       showPrices: website.showPrices !== false,
       seoTitle: bounded(website.seoTitle, 70),
       seoDescription: bounded(website.seoDescription, 160),
