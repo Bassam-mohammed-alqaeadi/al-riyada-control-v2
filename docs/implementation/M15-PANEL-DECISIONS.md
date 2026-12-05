@@ -1,6 +1,6 @@
 # M15 — The panel that decides: analytics, notifications, tables and record search
 
-Status: applied in the design preview, pending owner acceptance. On 2026-12-05 the owner asked for a second gap review ([REV-003](../reviews/REV-003-PRODUCT-GAP-REVIEW-2026-12-05.md)) and then ordered the agent to act as the platform's full, independent developer and to carry out REV-003's milestones M15 to M18 to professional quality, accuracy, high performance and modern design, each delivered and tested before the next. REV-003 rated the panel's decision layer at 1.5 of 5: no charts, no sorting, no paging, no record search, and notifications that could not be read. This milestone is the first of the four.
+Status: applied in the design preview, pending owner acceptance. On 2026-12-05 the owner asked for a second gap review ([REV-003](../reviews/REV-003-PRODUCT-GAP-REVIEW-2026-12-05.md)) and then ordered the agent to act as the platform's full, independent developer and to carry out REV-003's milestones M15 to M18 to professional quality, accuracy, high performance and modern design, each delivered and tested before the next. REV-003 rated the panel's decision layer at 1.5 of 5: no charts, no sorting, no paging, no record search, and notifications that could not be read. This milestone is the first of the four. The owner rejected this delivery on 2026-12-05; the panel was redesigned afterwards and is described in [M15-PANEL-REDESIGN](M15-PANEL-REDESIGN.md), which supersedes the parts of this document that concern tables, pop-ups, the home page and the notifications list.
 
 ## What the owner decided
 
@@ -79,7 +79,7 @@ Rules that hold for the section:
 
 - `features/analytics/model.ts`: `resolvePeriod`, `summarize`, `conversion`, `dailySeries`, `countBy`, `sumBy`, `topBy`, `quoteValue`, `dayKey`, `addDays`, `daysBetween`, `withinRange`, `placement`, `change`, `rate`, `totalsToRows`. The components are `charts.tsx`, `funnel.tsx`, `analytics-page.tsx`, `analytics-summary.tsx` and `analytics-lazy.tsx`.
 - `features/notifications/model.ts` and `store.ts`: `NotificationItem` (with `read` and `dismissed`), `buildNotifications`, `mergeNotifications`, `unreadCount`, `markRead`, `markAllRead`, `dismiss`, `normalizeNotifications`, `relativeTime`. The history keeps up to 100 items; the bell lists up to 12.
-- `features/panel/table.ts` and `table-ui.tsx`: `compareCells`, `sortRows`, `pageRows`, `toggleSort`, `PAGE_SIZES`, and the `useTableView` hook with `SortableTh` and `PanelPager`.
+- `features/panel/table.ts` and `table-ui.tsx`: `compareCells`, `sortRows`, `pageRows`, `toggleSort`, `PAGE_SIZES`, and the `useTableView` hook with `PanelPager` (`SortableTh` was replaced by the shared table in the redesign).
 - `lib/search.ts`: `normalizeSearch`, `matchesSearch`, `compactSearch`. `lib/use-reduced-motion.ts` and `lib/use-near-viewport.ts`.
 - `features/settings/model.ts`: `SectionId` has ten sections (`analytics` added). `features/team/model.ts`: `accessFor("analytics")`.
 - `features/panel/panel.css`: the bell and its list, palette groups and empty state, sortable headers, the pager, the analytics toolbar, figures and charts, and the phone rules.

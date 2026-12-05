@@ -2,12 +2,17 @@
 
 // Sales: customer requests and price quotes. In the design preview the data is temporary and stays in the browser;
 // the backend connection for this section comes after the owner approves the structure.
-import { useCallback, useState, type CSSProperties, type FormEvent } from "react"
+import { useCallback, useMemo, useState, type CSSProperties, type FormEvent } from "react"
 import Link from "next/link"
 import { ClipboardList, Download, FileText, MessageCircle, Plus, Printer, Search, Trash2 } from "lucide-react"
-import { PanelBadge, PanelButton, PanelDrawer, PanelEmpty, PanelField, PanelForm, PanelNote, PanelSelect, PanelTextarea } from "@/features/panel/ui"
+import { PanelBadge, PanelButton, PanelEmpty, PanelField, PanelForm, PanelModal, PanelNote, PanelSelect, PanelTextarea } from "@/features/panel/ui"
 import { usePanel } from "@/features/panel/panel-provider"
-import { PanelPager, SortableTh, useTableView } from "@/features/panel/table-ui"
+import { PanelPager, useTableView } from "@/features/panel/table-ui"
+import { PanelColumnMenu, useColumns, type PanelColumn } from "@/features/panel/columns"
+import { PanelTable } from "@/features/panel/data-table"
+import { PanelSide, PanelSplit } from "@/features/panel/side"
+import { PanelCount } from "@/features/panel/motion"
+import { useIndicator } from "@/features/panel/use-indicator"
 import { formatDate, formatDateLtr } from "@/lib/format"
 import { datedName, downloadCsv } from "@/lib/download"
 import { printQuote } from "@/lib/print"
@@ -26,6 +31,23 @@ const quoteTone = (status: QuoteStatus) => status === "draft" ? "warn" : status 
 const shortDate = (value: string) => Number.isNaN(Date.parse(value)) ? "—" : formatDate(value, { dateStyle: "medium" })
 // The date column is a left-to-right numeric cell, so it uses the variant without right-to-left marks.
 const shortDateLtr = (value: string) => Number.isNaN(Date.parse(value)) ? "—" : formatDateLtr(value, { dateStyle: "medium" })
+const customerCell = (customer: string, phone: string) => <div className="rp-cell-main"><div><strong>{customer}</strong><small className="rp-num">{phone}</small></div></div>
+const REQUEST_COLUMNS: PanelColumn<SaleRequest>[] = [
+  { key: "reference", label: "المرجع", numeric: true, sortable: true, priority: 1, card: "meta", render: request => <span className="rp-num">{request.reference}</span> },
+  { key: "customer", label: "العميل", sortable: true, priority: 1, card: "title", render: request => customerCell(request.customer_name, request.phone) },
+  { key: "channel", label: "المصدر", sortable: true, priority: 3, card: "meta", render: request => channelLabels[request.channel] },
+  { key: "items", label: "العناصر", sortable: true, priority: 2, card: "meta", render: request => request.lines.length === 1 ? request.lines[0].name + " × " + request.lines[0].qty : request.lines.length + " عناصر" },
+  { key: "status", label: "الحالة", sortable: true, priority: 1, card: "badge", render: request => <PanelBadge tone={requestTone(request.status)}>{requestStatusLabels[request.status]}</PanelBadge> },
+  { key: "date", label: "التاريخ", numeric: true, sortable: true, priority: 2, card: "meta", render: request => <span className="rp-num">{shortDateLtr(request.created_at)}</span> },
+]
+const QUOTE_COLUMNS: PanelColumn<Quote>[] = [
+  { key: "reference", label: "المرجع", numeric: true, sortable: true, priority: 1, card: "meta", render: quote => <span className="rp-num">{quote.reference}</span> },
+  { key: "customer", label: "العميل", sortable: true, priority: 1, card: "title", render: quote => customerCell(quote.customer_name, quote.phone) },
+  { key: "lines", label: "البنود", sortable: true, priority: 3, card: "meta", render: quote => quote.lines.length === 1 ? quote.lines[0].description : quote.lines.length + " بنود" },
+  { key: "total", label: "الإجمالي", numeric: true, sortable: true, priority: 1, card: "meta", render: () => null },
+  { key: "status", label: "الحالة", sortable: true, priority: 1, card: "badge", render: quote => <PanelBadge tone={quoteTone(quote.status)}>{quoteStatusLabels[quote.status]}</PanelBadge> },
+  { key: "valid", label: "صالح حتى", numeric: true, sortable: true, priority: 2, card: "meta", render: quote => <span className="rp-num">{quote.valid_until || "—"}</span> },
+]
 
 export function NoAccess({ title }: { title: string }) {
   return <PanelEmpty icon={<ClipboardList size={30} />} title={"لا تملك صلاحية الوصول إلى «" + title + "»"} description="تواصل مع مالك اللوحة لمنحك صلاحية العرض." />
@@ -55,6 +77,9 @@ function SalesWorkspace({ tab, reference, newQuote }: { tab: "requests" | "quote
   })
   const [notice, setNotice] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  // The panel beside the list can be widened to the whole width; a form always takes it.
+  const [wide, setWide] = useState(false)
+  const tabsMarker = useIndicator<HTMLElement>('[aria-current="page"]', tab)
   const term = search.trim().toLowerCase()
   const requests = business.requests.filter(request => (!status || request.status === status) && (!term || [request.reference, request.customer_name, request.phone, ...request.lines.map(line => line.name)].some(value => value.toLowerCase().includes(term))))
   const quotes = business.quotes.filter(quote => (!status || quote.status === status) && (!term || [quote.reference, quote.customer_name, quote.phone, ...quote.lines.map(line => line.description)].some(value => value.toLowerCase().includes(term))))
@@ -63,6 +88,8 @@ function SalesWorkspace({ tab, reference, newQuote }: { tab: "requests" | "quote
   const quoteValue = useCallback((quote: Quote, key: string) => key === "reference" ? quote.reference : key === "customer" ? quote.customer_name : key === "lines" ? quote.lines.length : key === "total" ? quoteTotal(quote) : key === "status" ? QUOTE_STATUSES.indexOf(quote.status) : key === "valid" ? quote.valid_until : "", [])
   const requestView = useTableView(requests, requestValue, tab + ":" + status + ":" + term)
   const quoteView = useTableView(quotes, quoteValue, tab + ":" + status + ":" + term)
+  const requestColumns = useColumns("sales-requests", REQUEST_COLUMNS)
+  const quoteColumns = useColumns("sales-quotes", useMemo<PanelColumn<Quote>[]>(() => QUOTE_COLUMNS.map(column => column.key === "total" ? { ...column, render: quote => <span className="rp-price rp-num">{money(quoteTotal(quote), currency)}</span> } : column), [currency]))
   if (access === "none") return <NoAccess title="المبيعات" />
   const editable = access === "edit"
   const company = settings.company.name
@@ -159,6 +186,16 @@ function SalesWorkspace({ tab, reference, newQuote }: { tab: "requests" | "quote
   const quoteMessage = (quote: Quote) => "مرحباً " + quote.customer_name + "، نرسل لكم عرض السعر رقم " + quote.reference + " من " + company + ". الإجمالي: " + money(quoteTotal(quote), currency) + (quote.valid_until ? ". صالح حتى " + quote.valid_until : "") + "."
   const liveRequest = editor && "request" in editor && editor.request ? business.requests.find(request => request.id === editor.request!.id) ?? editor.request : undefined
   const liveQuote = editor && "quote" in editor && editor.quote ? business.quotes.find(quote => quote.id === editor.quote!.id) ?? editor.quote : undefined
+  const isForm = editor?.kind === "request" || editor?.kind === "quote"
+  // The record the panel shows, among the rows on the page: the previous and next buttons walk through them.
+  const list = editor?.kind === "request-details" ? requestView.rows : editor?.kind === "quote-details" ? quoteView.rows : []
+  const index = editor?.kind === "request-details" ? list.findIndex(request => request.id === liveRequest?.id) : editor?.kind === "quote-details" ? list.findIndex(quote => quote.id === liveQuote?.id) : -1
+  const position = index >= 0 ? { index, total: list.length } : undefined
+  function step(direction: -1 | 1) {
+    const next = list[index + direction]
+    if (!next) return
+    open(editor?.kind === "request-details" ? { kind: "request-details", request: next as SaleRequest } : { kind: "quote-details", quote: next as Quote })
+  }
 
   return (
     <>
@@ -179,150 +216,39 @@ function SalesWorkspace({ tab, reference, newQuote }: { tab: "requests" | "quote
           : <PanelButton size="sm" variant="ghost" onClick={clearPreviewDemo}><Trash2 size={15} />مسح بيانات المعاينة</PanelButton>}
       >بيانات هذا القسم محفوظة في هذا المتصفح ولا تُرسل إلى أي خادم. جرّب تسجيل طلب وإنشاء عرض سعر وتغيير الحالات.</PanelNote>
       <div className="rp-minis">
-        <div className="rp-card rp-mini"><span><ClipboardList size={20} /></span><div><small>طلبات جديدة</small><strong className="rp-num">{counts.newRequests}</strong></div></div>
-        <div className="rp-card rp-mini" style={{ "--rp-mini-soft": "var(--rp-info-soft)", "--rp-mini-ink": "var(--rp-info)" } as CSSProperties}><span><Search size={20} /></span><div><small>قيد المراجعة</small><strong className="rp-num">{counts.reviewing}</strong></div></div>
-        <div className="rp-card rp-mini" style={{ "--rp-mini-soft": "var(--rp-warn-soft)", "--rp-mini-ink": "var(--rp-warn)" } as CSSProperties}><span><FileText size={20} /></span><div><small>عروض لم تُرسل</small><strong className="rp-num">{counts.draftQuotes}</strong></div></div>
-        <div className="rp-card rp-mini" style={{ "--rp-mini-soft": "var(--rp-success-soft)", "--rp-mini-ink": "var(--rp-success)" } as CSSProperties}><span><MessageCircle size={20} /></span><div><small>عروض معتمدة</small><strong className="rp-num">{counts.approvedQuotes}</strong></div></div>
+        <div className="rp-card rp-mini"><span><ClipboardList size={20} /></span><div><small>طلبات جديدة</small><strong><PanelCount value={counts.newRequests} /></strong></div></div>
+        <div className="rp-card rp-mini" style={{ "--rp-mini-soft": "var(--rp-info-soft)", "--rp-mini-ink": "var(--rp-info)" } as CSSProperties}><span><Search size={20} /></span><div><small>قيد المراجعة</small><strong><PanelCount value={counts.reviewing} delay={60} /></strong></div></div>
+        <div className="rp-card rp-mini" style={{ "--rp-mini-soft": "var(--rp-warn-soft)", "--rp-mini-ink": "var(--rp-warn)" } as CSSProperties}><span><FileText size={20} /></span><div><small>عروض لم تُرسل</small><strong><PanelCount value={counts.draftQuotes} delay={120} /></strong></div></div>
+        <div className="rp-card rp-mini" style={{ "--rp-mini-soft": "var(--rp-success-soft)", "--rp-mini-ink": "var(--rp-success)" } as CSSProperties}><span><MessageCircle size={20} /></span><div><small>عروض معتمدة</small><strong><PanelCount value={counts.approvedQuotes} delay={180} /></strong></div></div>
       </div>
-      <nav className="rp-tabs" aria-label="أقسام المبيعات">
+      <nav ref={tabsMarker} className="rp-tabs" aria-label="أقسام المبيعات">
         <Link href="/admin/sales?tab=requests" aria-current={tab === "requests" ? "page" : undefined}>الطلبات<b className="rp-num">{business.requests.length}</b></Link>
         <Link href="/admin/sales?tab=quotes" aria-current={tab === "quotes" ? "page" : undefined}>عروض الأسعار<b className="rp-num">{business.quotes.length}</b></Link>
       </nav>
-      <section className="rp-card rp-card-pad rp-section">
-        <div className="rp-toolbar">
-          <label className="rp-search">
-            <Search size={17} aria-hidden="true" />
-            <input value={search} maxLength={100} onChange={event => setSearch(event.target.value)} placeholder={tab === "requests" ? "ابحث برقم الطلب أو اسم العميل أو العنصر" : "ابحث برقم العرض أو اسم العميل أو البند"} aria-label="البحث" />
-          </label>
-          <select className="rp-select" aria-label="تصفية بالحالة" value={status} onChange={event => setStatus(event.target.value)}>
-            <option value="">كل الحالات</option>
-            {tab === "requests" ? REQUEST_STATUSES.map(key => <option key={key} value={key}>{requestStatusLabels[key]}</option>) : QUOTE_STATUSES.map(key => <option key={key} value={key}>{quoteStatusLabels[key]}</option>)}
-          </select>
-          {(search || status) && <PanelButton variant="ghost" onClick={() => { setSearch(""); setStatus("") }}>مسح</PanelButton>}
-          {(tab === "requests" ? requests.length : quotes.length) > 0 && <PanelButton variant="ghost" onClick={exportCsv}><Download size={16} />تصدير CSV</PanelButton>}
-        </div>
-        {tab === "requests"
-          ? requests.length === 0
-            ? <PanelEmpty icon={<ClipboardList size={30} />} title={business.requests.length ? "لا توجد طلبات مطابقة" : "لا توجد طلبات بعد"} description={business.requests.length ? "جرّب تعديل البحث أو التصفية." : "سجّل أول طلب، أو انتظر وصول الطلبات من الموقع الإلكتروني عند إطلاقه."} action={editable && !business.requests.length ? <PanelButton onClick={() => open({ kind: "request" })}><Plus size={16} />تسجيل طلب</PanelButton> : undefined} />
-            : (
+      <PanelSplit
+        open={!!editor}
+        wide={isForm || wide}
+        side={(
+          <PanelSide
+            open={!!editor}
+            title={editor?.kind === "request" ? (editor.request ? "تعديل الطلب" : "تسجيل طلب") : editor?.kind === "quote" ? (editor.quote ? "تعديل عرض السعر" : "عرض سعر جديد") : editor?.kind === "request-details" ? "تفاصيل الطلب" : "تفاصيل عرض السعر"}
+            subtitle="المبيعات"
+            onClose={() => setEditor(null)}
+            wide={isForm || wide}
+            onToggleWide={isForm ? undefined : () => setWide(current => !current)}
+            position={position}
+            onPrevious={() => step(-1)}
+            onNext={() => step(1)}
+            contentKey={editor ? editor.kind + ":" + (("request" in editor && editor.request?.id) || ("quote" in editor && editor.quote?.id) || "new") : "closed"}
+            footer={editor && (
               <>
-              <div className="rp-table-wrap rp-only-wide">
-                <table className="rp-table">
-                  <caption className="rp-sr">طلبات العملاء</caption>
-                  <thead><tr><SortableTh label="المرجع" sortKey="reference" sort={requestView.sort} onToggle={requestView.toggle} numeric /><SortableTh label="العميل" sortKey="customer" sort={requestView.sort} onToggle={requestView.toggle} /><SortableTh label="المصدر" sortKey="channel" sort={requestView.sort} onToggle={requestView.toggle} /><SortableTh label="العناصر" sortKey="items" sort={requestView.sort} onToggle={requestView.toggle} /><SortableTh label="الحالة" sortKey="status" sort={requestView.sort} onToggle={requestView.toggle} /><SortableTh label="التاريخ" sortKey="date" sort={requestView.sort} onToggle={requestView.toggle} numeric /><th><span className="rp-sr">الإجراءات</span></th></tr></thead>
-                  <tbody>
-                    {requestView.rows.map(request => (
-                      <tr key={request.id}>
-                        <td className="rp-num">{request.reference}</td>
-                        <td><div className="rp-cell-main"><div><strong>{request.customer_name}</strong><small className="rp-num">{request.phone}</small></div></div></td>
-                        <td>{channelLabels[request.channel]}</td>
-                        <td>{request.lines.length === 1 ? request.lines[0].name + " × " + request.lines[0].qty : request.lines.length + " عناصر"}</td>
-                        <td><PanelBadge tone={requestTone(request.status)}>{requestStatusLabels[request.status]}</PanelBadge></td>
-                        <td className="rp-num">{shortDateLtr(request.created_at)}</td>
-                        <td>
-                          <div className="rp-row-actions">
-                            <PanelButton size="sm" variant="ghost" onClick={() => open({ kind: "request-details", request })}>عرض</PanelButton>
-                            {editable && <PanelButton size="sm" variant="soft" onClick={() => open({ kind: "quote", from: request })}>عرض سعر</PanelButton>}
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <div className="rp-only-narrow">
-                {requestView.rows.map(request => (
-                  <article key={request.id} className="rp-card rp-record rp-record--plain">
-                    <div className="rp-record-body">
-                      <div className="rp-record-head"><span className="rp-num">{request.reference}</span><PanelBadge tone={requestTone(request.status)}>{requestStatusLabels[request.status]}</PanelBadge></div>
-                      <h3>{request.customer_name}</h3>
-                      <dl className="rp-record-meta">
-                        <div><dt>الهاتف</dt><dd className="rp-num">{request.phone}</dd></div>
-                        <div><dt>المصدر</dt><dd>{channelLabels[request.channel]}</dd></div>
-                        <div><dt>العناصر</dt><dd>{request.lines.length === 1 ? request.lines[0].name + " × " + request.lines[0].qty : request.lines.length + " عناصر"}</dd></div>
-                        <div><dt>التاريخ</dt><dd>{shortDate(request.created_at)}</dd></div>
-                      </dl>
-                      <div className="rp-record-foot">
-                        <div className="rp-row-actions">
-                          <PanelButton size="sm" variant="ghost" onClick={() => open({ kind: "request-details", request })}>عرض</PanelButton>
-                          {editable && <PanelButton size="sm" variant="soft" onClick={() => open({ kind: "quote", from: request })}>عرض سعر</PanelButton>}
-                        </div>
-                      </div>
-                    </div>
-                  </article>
-                ))}
-              </div>
-              <PanelPager view={requestView} onPage={requestView.setPage} onSize={requestView.setSize} />
-              </>
-            )
-          : quotes.length === 0
-            ? <PanelEmpty icon={<FileText size={30} />} title={business.quotes.length ? "لا توجد عروض مطابقة" : "لا توجد عروض أسعار بعد"} description={business.quotes.length ? "جرّب تعديل البحث أو التصفية." : "أنشئ عرض سعر من طلب قائم، أو مباشرة لعميل جديد."} action={editable && !business.quotes.length ? <PanelButton onClick={() => open({ kind: "quote" })}><Plus size={16} />عرض سعر جديد</PanelButton> : undefined} />
-            : (
-              <>
-              <div className="rp-table-wrap rp-only-wide">
-                <table className="rp-table">
-                  <caption className="rp-sr">عروض الأسعار</caption>
-                  <thead><tr><SortableTh label="المرجع" sortKey="reference" sort={quoteView.sort} onToggle={quoteView.toggle} numeric /><SortableTh label="العميل" sortKey="customer" sort={quoteView.sort} onToggle={quoteView.toggle} /><SortableTh label="البنود" sortKey="lines" sort={quoteView.sort} onToggle={quoteView.toggle} /><SortableTh label="الإجمالي" sortKey="total" sort={quoteView.sort} onToggle={quoteView.toggle} numeric /><SortableTh label="الحالة" sortKey="status" sort={quoteView.sort} onToggle={quoteView.toggle} /><SortableTh label="صالح حتى" sortKey="valid" sort={quoteView.sort} onToggle={quoteView.toggle} numeric /><th><span className="rp-sr">الإجراءات</span></th></tr></thead>
-                  <tbody>
-                    {quoteView.rows.map(quote => (
-                      <tr key={quote.id}>
-                        <td className="rp-num">{quote.reference}</td>
-                        <td><div className="rp-cell-main"><div><strong>{quote.customer_name}</strong><small className="rp-num">{quote.phone}</small></div></div></td>
-                        <td>{quote.lines.length === 1 ? quote.lines[0].description : quote.lines.length + " بنود"}</td>
-                        <td className="rp-num"><span className="rp-price rp-num">{money(quoteTotal(quote), currency)}</span></td>
-                        <td><PanelBadge tone={quoteTone(quote.status)}>{quoteStatusLabels[quote.status]}</PanelBadge></td>
-                        <td className="rp-num">{quote.valid_until || "—"}</td>
-                        <td>
-                          <div className="rp-row-actions">
-                            <PanelButton size="sm" variant="ghost" onClick={() => open({ kind: "quote-details", quote })}>عرض</PanelButton>
-                            {editable && <PanelButton size="sm" variant="soft" onClick={() => open({ kind: "quote", quote })}>تعديل</PanelButton>}
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <div className="rp-only-narrow">
-                {quoteView.rows.map(quote => (
-                  <article key={quote.id} className="rp-card rp-record rp-record--plain">
-                    <div className="rp-record-body">
-                      <div className="rp-record-head"><span className="rp-num">{quote.reference}</span><PanelBadge tone={quoteTone(quote.status)}>{quoteStatusLabels[quote.status]}</PanelBadge></div>
-                      <h3>{quote.customer_name}</h3>
-                      <dl className="rp-record-meta">
-                        <div><dt>الهاتف</dt><dd className="rp-num">{quote.phone}</dd></div>
-                        <div><dt>الإجمالي</dt><dd><span className="rp-price rp-num">{money(quoteTotal(quote), currency)}</span></dd></div>
-                        <div><dt>البنود</dt><dd>{quote.lines.length === 1 ? quote.lines[0].description : quote.lines.length + " بنود"}</dd></div>
-                        <div><dt>صالح حتى</dt><dd>{quote.valid_until || "—"}</dd></div>
-                      </dl>
-                      <div className="rp-record-foot">
-                        <div className="rp-row-actions">
-                          <PanelButton size="sm" variant="ghost" onClick={() => open({ kind: "quote-details", quote })}>عرض</PanelButton>
-                          {editable && <PanelButton size="sm" variant="soft" onClick={() => open({ kind: "quote", quote })}>تعديل</PanelButton>}
-                        </div>
-                      </div>
-                    </div>
-                  </article>
-                ))}
-              </div>
-              <PanelPager view={quoteView} onPage={quoteView.setPage} onSize={quoteView.setSize} />
+                <span className="rp-spacer" />
+                <PanelButton variant="ghost" onClick={() => setEditor(null)}>{editor.kind === "request" || editor.kind === "quote" ? "إلغاء" : "إغلاق"}</PanelButton>
+                {editor.kind === "request" && <PanelButton type="submit" form="request-form">حفظ الطلب</PanelButton>}
+                {editor.kind === "quote" && <PanelButton type="submit" form="quote-form">حفظ عرض السعر</PanelButton>}
               </>
             )}
-      </section>
-      <PanelDrawer
-        open={!!editor}
-        title={editor?.kind === "request" ? (editor.request ? "تعديل الطلب" : "تسجيل طلب") : editor?.kind === "quote" ? (editor.quote ? "تعديل عرض السعر" : "عرض سعر جديد") : editor?.kind === "request-details" ? "تفاصيل الطلب" : "تفاصيل عرض السعر"}
-        subtitle="المبيعات"
-        onClose={() => setEditor(null)}
-        footer={editor && (
-          <>
-            <span className="rp-spacer" />
-            <PanelButton variant="ghost" onClick={() => setEditor(null)}>{editor.kind === "request" || editor.kind === "quote" ? "إلغاء" : "إغلاق"}</PanelButton>
-            {editor.kind === "request" && <PanelButton type="submit" form="request-form">حفظ الطلب</PanelButton>}
-            {editor.kind === "quote" && <PanelButton type="submit" form="quote-form">حفظ عرض السعر</PanelButton>}
-          </>
-        )}
-      >
+          >
         {notice && <PanelNote tone="danger" action={<PanelButton size="sm" variant="ghost" onClick={() => setNotice(null)}>إخفاء</PanelButton>}>{notice}</PanelNote>}
         {editor?.kind === "request" && <RequestForm key={editor.request?.id ?? "new"} request={editor.request} customers={business.customers} onSave={input => saveRequest(input, editor.request)} />}
         {editor?.kind === "quote" && <QuoteForm key={editor.quote?.id ?? editor.from?.id ?? "new"} quote={editor.quote} from={editor.from} currency={currency} onSave={input => saveQuote(input, editor.quote, editor.from)} />}
@@ -355,9 +281,7 @@ function SalesWorkspace({ tab, reference, newQuote }: { tab: "requests" | "quote
                   {whatsappUrl(liveRequest.phone, requestMessage(liveRequest)) && <a className="rp-btn rp-btn-soft" href={whatsappUrl(liveRequest.phone, requestMessage(liveRequest))!} target="_blank" rel="noreferrer noopener"><MessageCircle size={16} />تواصل عبر واتساب</a>}
                   <PanelButton variant="ghost" onClick={() => open({ kind: "request", request: liveRequest })}>تعديل</PanelButton>
                 </div>
-                {confirmDelete
-                  ? <div className="rp-cat-confirm"><p>هل تريد حذف الطلب {liveRequest.reference}؟</p><div className="rp-row-actions"><PanelButton size="sm" variant="ghost" onClick={() => setConfirmDelete(false)}>إلغاء</PanelButton><PanelButton size="sm" variant="danger" onClick={() => removeRequest(liveRequest)}>حذف الطلب</PanelButton></div></div>
-                  : <PanelButton size="sm" variant="danger" onClick={() => setConfirmDelete(true)}><Trash2 size={15} />حذف الطلب</PanelButton>}
+                <PanelButton size="sm" variant="danger" onClick={() => setConfirmDelete(true)}><Trash2 size={15} />حذف الطلب</PanelButton>
               </section>
             )}
             {business.quotes.some(quote => quote.request_id === liveRequest.id) && (
@@ -410,14 +334,111 @@ function SalesWorkspace({ tab, reference, newQuote }: { tab: "requests" | "quote
                   {whatsappUrl(liveQuote.phone, quoteMessage(liveQuote)) && <a className="rp-btn rp-btn-soft" href={whatsappUrl(liveQuote.phone, quoteMessage(liveQuote))!} target="_blank" rel="noreferrer noopener"><MessageCircle size={16} />إرسال عبر واتساب</a>}
                   <PanelButton variant="ghost" onClick={() => open({ kind: "quote", quote: liveQuote })}>تعديل</PanelButton>
                 </div>
-                {confirmDelete
-                  ? <div className="rp-cat-confirm"><p>هل تريد حذف عرض السعر {liveQuote.reference}؟</p><div className="rp-row-actions"><PanelButton size="sm" variant="ghost" onClick={() => setConfirmDelete(false)}>إلغاء</PanelButton><PanelButton size="sm" variant="danger" onClick={() => removeQuote(liveQuote)}>حذف العرض</PanelButton></div></div>
-                  : <PanelButton size="sm" variant="danger" onClick={() => setConfirmDelete(true)}><Trash2 size={15} />حذف العرض</PanelButton>}
+                <PanelButton size="sm" variant="danger" onClick={() => setConfirmDelete(true)}><Trash2 size={15} />حذف العرض</PanelButton>
               </section>
             )}
           </>
         )}
-      </PanelDrawer>
+          </PanelSide>
+        )}
+      >
+        <section className="rp-card rp-table-card">
+          <div className="rp-table-toolbar">
+            <label className="rp-search">
+              <Search size={17} aria-hidden="true" />
+              <input value={search} maxLength={100} onChange={event => setSearch(event.target.value)} placeholder={tab === "requests" ? "ابحث برقم الطلب أو اسم العميل أو العنصر" : "ابحث برقم العرض أو اسم العميل أو البند"} aria-label="البحث" />
+            </label>
+            <select className="rp-select" aria-label="تصفية بالحالة" value={status} onChange={event => setStatus(event.target.value)}>
+              <option value="">كل الحالات</option>
+              {tab === "requests" ? REQUEST_STATUSES.map(key => <option key={key} value={key}>{requestStatusLabels[key]}</option>) : QUOTE_STATUSES.map(key => <option key={key} value={key}>{quoteStatusLabels[key]}</option>)}
+            </select>
+            {(search || status) && <PanelButton variant="ghost" onClick={() => { setSearch(""); setStatus("") }}>مسح</PanelButton>}
+            <div className="rp-toolbar-end">
+              {tab === "requests" ? <PanelColumnMenu table="sales-requests" columns={REQUEST_COLUMNS} /> : <PanelColumnMenu table="sales-quotes" columns={QUOTE_COLUMNS} />}
+              {(tab === "requests" ? requests.length : quotes.length) > 0 && <PanelButton variant="ghost" onClick={exportCsv}><Download size={16} />تصدير CSV</PanelButton>}
+            </div>
+          </div>
+          {tab === "requests"
+            ? requests.length === 0
+              ? <div className="rp-card-pad"><PanelEmpty icon={<ClipboardList size={30} />} title={business.requests.length ? "لا توجد طلبات مطابقة" : "لا توجد طلبات بعد"} description={business.requests.length ? "جرّب تعديل البحث أو التصفية." : "سجّل أول طلب، أو انتظر وصول الطلبات من الموقع الإلكتروني عند إطلاقه."} action={editable && !business.requests.length ? <PanelButton onClick={() => open({ kind: "request" })}><Plus size={16} />تسجيل طلب</PanelButton> : undefined} /></div>
+              : (
+                <>
+                  <PanelTable
+                    caption="طلبات العملاء"
+                    rows={requestView.rows}
+                    columns={requestColumns.visible}
+                    rowKey={request => request.id}
+                    rowLabel={request => request.reference}
+                    sort={requestView.sort}
+                    onToggleSort={requestView.toggle}
+                    activeKey={liveRequest?.id}
+                    onOpen={request => open({ kind: "request-details", request })}
+                    actions={request => (
+                      <>
+                        <PanelButton size="sm" variant="ghost" onClick={() => open({ kind: "request-details", request })}>عرض</PanelButton>
+                        {editable && <PanelButton size="sm" variant="soft" onClick={() => open({ kind: "quote", from: request })}>عرض سعر</PanelButton>}
+                      </>
+                    )}
+                  />
+                  <PanelPager view={requestView} onPage={requestView.setPage} onSize={requestView.setSize} />
+                </>
+              )
+            : quotes.length === 0
+              ? <div className="rp-card-pad"><PanelEmpty icon={<FileText size={30} />} title={business.quotes.length ? "لا توجد عروض مطابقة" : "لا توجد عروض أسعار بعد"} description={business.quotes.length ? "جرّب تعديل البحث أو التصفية." : "أنشئ عرض سعر من طلب قائم، أو مباشرة لعميل جديد."} action={editable && !business.quotes.length ? <PanelButton onClick={() => open({ kind: "quote" })}><Plus size={16} />عرض سعر جديد</PanelButton> : undefined} /></div>
+              : (
+                <>
+                  <PanelTable
+                    caption="عروض الأسعار"
+                    rows={quoteView.rows}
+                    columns={quoteColumns.visible}
+                    rowKey={quote => quote.id}
+                    rowLabel={quote => quote.reference}
+                    sort={quoteView.sort}
+                    onToggleSort={quoteView.toggle}
+                    activeKey={liveQuote?.id}
+                    onOpen={quote => open({ kind: "quote-details", quote })}
+                    actions={quote => (
+                      <>
+                        <PanelButton size="sm" variant="ghost" onClick={() => open({ kind: "quote-details", quote })}>عرض</PanelButton>
+                        {editable && <PanelButton size="sm" variant="soft" onClick={() => open({ kind: "quote", quote })}>تعديل</PanelButton>}
+                      </>
+                    )}
+                  />
+                  <PanelPager view={quoteView} onPage={quoteView.setPage} onSize={quoteView.setSize} />
+                </>
+              )}
+        </section>
+      </PanelSplit>
+      <PanelModal
+        open={confirmDelete && !!liveRequest}
+        size="sm"
+        title="حذف الطلب"
+        onClose={() => setConfirmDelete(false)}
+        footer={(
+          <>
+            <span className="rp-spacer" />
+            <PanelButton variant="ghost" onClick={() => setConfirmDelete(false)}>إلغاء</PanelButton>
+            <PanelButton variant="danger" onClick={() => { setConfirmDelete(false); if (liveRequest) removeRequest(liveRequest) }}>حذف الطلب</PanelButton>
+          </>
+        )}
+      >
+        <p>هل تريد حذف الطلب {liveRequest?.reference}؟ تُحذف بيانات الطلب، وتبقى عروض الأسعار المرتبطة به محفوظة بدون ربط.</p>
+      </PanelModal>
+      <PanelModal
+        open={confirmDelete && !!liveQuote}
+        size="sm"
+        title="حذف عرض السعر"
+        onClose={() => setConfirmDelete(false)}
+        footer={(
+          <>
+            <span className="rp-spacer" />
+            <PanelButton variant="ghost" onClick={() => setConfirmDelete(false)}>إلغاء</PanelButton>
+            <PanelButton variant="danger" onClick={() => { setConfirmDelete(false); if (liveQuote) removeQuote(liveQuote) }}>حذف العرض</PanelButton>
+          </>
+        )}
+      >
+        <p>هل تريد حذف عرض السعر {liveQuote?.reference}؟ لا يمكن التراجع عن الحذف.</p>
+      </PanelModal>
     </>
   )
 }

@@ -7,6 +7,7 @@ import { useMemo } from "react"
 import { CalendarClock, ClipboardList, FileText, History, MessageCircle } from "lucide-react"
 import { PanelBadge, PanelButton, PanelEmpty, PanelNote, PanelSelect } from "@/features/panel/ui"
 import { usePanel } from "@/features/panel/panel-provider"
+import { PanelCount } from "@/features/panel/motion"
 import { recordActivity, useActivity } from "@/features/activity/store"
 import { useAccess } from "@/features/team/store"
 import { useSettings } from "@/features/settings/store"
@@ -58,10 +59,10 @@ export function OperationsPage() {
         </PanelNote>
       )}
       <div className="rp-minis">
-        <div className="rp-card rp-mini"><span><ClipboardList size={20} /></span><div><small>طلبات جديدة</small><strong className="rp-num">{grouped.new.length}</strong></div></div>
-        <div className="rp-card rp-mini"><span><CalendarClock size={20} /></span><div><small>قيد المراجعة</small><strong className="rp-num">{grouped.reviewing.length}</strong></div></div>
-        <div className="rp-card rp-mini"><span><FileText size={20} /></span><div><small>عروض مُرسلة</small><strong className="rp-num">{grouped.quoted.length}</strong></div></div>
-        <div className="rp-card rp-mini"><span><MessageCircle size={20} /></span><div><small>مكتمل</small><strong className="rp-num">{grouped.done.length}</strong></div></div>
+        <div className="rp-card rp-mini"><span><ClipboardList size={20} /></span><div><small>طلبات جديدة</small><strong className="rp-num"><PanelCount value={grouped.new.length} delay={0} /></strong></div></div>
+        <div className="rp-card rp-mini"><span><CalendarClock size={20} /></span><div><small>قيد المراجعة</small><strong className="rp-num"><PanelCount value={grouped.reviewing.length} delay={60} /></strong></div></div>
+        <div className="rp-card rp-mini"><span><FileText size={20} /></span><div><small>عروض مُرسلة</small><strong className="rp-num"><PanelCount value={grouped.quoted.length} delay={120} /></strong></div></div>
+        <div className="rp-card rp-mini"><span><MessageCircle size={20} /></span><div><small>مكتمل</small><strong className="rp-num"><PanelCount value={grouped.done.length} delay={180} /></strong></div></div>
       </div>
       <section className="rp-section" aria-label="لوحة متابعة الطلبات">
         <div className="rp-board">

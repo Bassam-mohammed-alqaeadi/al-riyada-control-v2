@@ -7,6 +7,7 @@ import Link from "next/link"
 import { ArrowDown, ArrowUp, ExternalLink, Globe, Plus, Trash2 } from "lucide-react"
 import { PanelBadge, PanelButton, PanelEmpty, PanelField, PanelForm, PanelNote, PanelSelect, PanelSwitch, PanelTextarea } from "@/features/panel/ui"
 import { usePanel } from "@/features/panel/panel-provider"
+import { useIndicator } from "@/features/panel/use-indicator"
 import { usePreviewState } from "@/features/catalog/use-preview"
 import { MediaManager } from "@/features/catalog/components/media-manager"
 import { SITE_HERO_SLOT, clearSlotMedia, describeSlotMedia, linkSlotMedia, removeSlotMedia, reorderSlotMedia, siteCaseSlot, uploadSlotMedia } from "@/features/catalog/slot-media"
@@ -38,6 +39,8 @@ export function WebsitePage({ tab }: { tab: WebsiteTab }) {
   const [draft, setDraft] = useState<Website>(settings.website)
   const [error, setError] = useState<string | null>(null)
   const [mediaBusy, setMediaBusy] = useState(false)
+  const tabsMarker = useIndicator<HTMLElement>('[aria-current="page"]', tab)
+  const insectsMarker = useIndicator<HTMLDivElement>('[aria-pressed="true"]', draft.insects)
   const [mediaError, setMediaError] = useState<string | null>(null)
   // Settings replaced from outside the form (demo data, backup restore, clearing) replace the form's content too.
   if (base !== settings.website) { setBase(settings.website); setDraft(settings.website) }
@@ -142,7 +145,7 @@ export function WebsitePage({ tab }: { tab: WebsiteTab }) {
         </div>
       </div>
       <PanelNote tone="gold" title="معاينة تفاعلية مؤقتة">هذه الإعدادات تُحفظ في المتصفح، ويقرأها الموقع في وضع المعاينة. عند إطلاق الموقع وربط الخادم ستُقرأ منه مباشرة.</PanelNote>
-      <nav className="rp-tabs" aria-label="أقسام الموقع الإلكتروني">
+      <nav ref={tabsMarker} className="rp-tabs" aria-label="أقسام الموقع الإلكتروني">
         {WEBSITE_TABS.map(item => <Link key={item.id} href={"/admin/website?tab=" + item.id} aria-current={tab === item.id ? "page" : undefined}>{item.label}</Link>)}
       </nav>
       <PanelForm className="rp-page" onSubmit={submit}>
@@ -374,7 +377,7 @@ export function WebsitePage({ tab }: { tab: WebsiteTab }) {
             </section>
             <section className="rp-card rp-card-pad rp-section">
               <div className="rp-card-head"><div><h2>حركة الحشرات</h2><p>ظلال حشرات صغيرة شبه شفافة تتحرك ببطء في خلفية الواجهة. لا تعترض النقر، وتتوقف عند تفضيل تقليل الحركة.</p></div></div>
-              <div className="rp-seg" role="group" aria-label="حركة الحشرات">
+              <div ref={insectsMarker} className="rp-seg" role="group" aria-label="حركة الحشرات">
                 {INSECT_MODES.map(mode => <button key={mode} type="button" aria-pressed={draft.insects === mode} disabled={!editable} onClick={() => patch({ insects: mode })}>{insectModeLabels[mode]}</button>)}
               </div>
               <div className="rp-checks rp-checks--grid">

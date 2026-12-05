@@ -850,7 +850,9 @@ test("the notification history keeps what was read, hides what was dismissed and
  assert.deepEqual(read.items.map(entry=>entry.read),[true,false])
  assert.equal(markRead(read,"a"),read)
  assert.equal(unreadCount(read,current),1)
- assert.equal(unreadCount(read,[]),1)
+ // What is only in the history no longer counts: the bell shows the unread rows of the current list.
+ assert.equal(unreadCount(read,[]),0)
+ assert.equal(unreadCount(read,[current[0]]),0)
  const gone=dismiss(read,"b")
  assert.deepEqual(gone.items.map(entry=>[entry.id,entry.read,entry.dismissed]),[["a",true,false],["b",false,true]])
  assert.equal(dismiss(gone,"b"),gone)
@@ -921,4 +923,41 @@ test("search ignores letter forms, diacritics and digit shapes, and matches ever
  assert.equal(compactSearch("778 499 884"),"778499884")
  assert.equal(matchesSearch("+967 778 499 884","778499884"),false)
  assert.equal(compactSearch("+967 778 499 884").includes(compactSearch("778 499 884")),true)
+})
+
+// ---- M16: a panel the owner arranges — the order and visibility of cards and columns ----
+const {arrange,defaultArrangement,emptyArrangement,isDefaultArrangement,withHidden,withMoved}=await load("../src/features/panel/arrangement.ts")
+test("an arrangement keeps the identifiers it does not know and never hides a locked one",()=>{
+ const items=[{id:"a"},{id:"b"},{id:"c"},{id:"d"}]
+ const arranged=arrange(items,item=>item.id,{order:["c","unknown","a"],hidden:["b","c"]},item=>item.id==="c")
+ assert.deepEqual(arranged.map(entry=>entry.id),["c","a","b","d"])
+ assert.deepEqual(arranged.map(entry=>entry.hidden),[false,false,true,false])
+ assert.deepEqual(arranged.map(entry=>entry.locked),[true,false,false,false])
+ assert.deepEqual(arrange(items,item=>item.id,undefined).map(entry=>entry.id),["a","b","c","d"])
+})
+test("moving and hiding an identifier keep the rest of the arrangement",()=>{
+ const ids=["a","b","c"]
+ assert.deepEqual(withMoved(emptyArrangement,ids,"c",0).order,["c","a","b"])
+ assert.deepEqual(withMoved(emptyArrangement,ids,"a",1).order,["b","a","c"])
+ assert.deepEqual(withMoved({order:["c","a","b"],hidden:["b"]},ids,"a",2),{order:["c","b","a"],hidden:["b"]})
+ assert.deepEqual(withMoved(emptyArrangement,ids,"a",99).order,["b","c","a"])
+ assert.equal(withMoved(emptyArrangement,ids,"unknown",0),emptyArrangement)
+ assert.deepEqual(withHidden({order:["a"],hidden:["b"]},"c",true),{order:["a"],hidden:["b","c"]})
+ assert.deepEqual(withHidden({order:["a"],hidden:["b","c"]},"b",false),{order:["a"],hidden:["c"]})
+ assert.deepEqual(defaultArrangement(ids),{order:["a","b","c"],hidden:[]})
+ assert.equal(isDefaultArrangement(undefined,ids),true)
+ assert.equal(isDefaultArrangement(emptyArrangement,ids),true)
+ assert.equal(isDefaultArrangement({order:["b","a","c"],hidden:[]},ids),false)
+ assert.equal(isDefaultArrangement({order:[],hidden:["a"]},ids),false)
+ assert.equal(isDefaultArrangement({order:[],hidden:["unknown"]},ids),true)
+})
+test("preferences keep the arrangement of cards and columns within their limits",()=>{
+ const value=normalizePreferences({home:{order:["a","a","b",5,"x".repeat(60)],hidden:["b"]},tables:{good:{order:["c"],hidden:[]},"BAD KEY":{order:["x"]},empty:{order:[],hidden:[]}},sideWidth:5000})
+ assert.deepEqual(value.home,{order:["a","b"],hidden:["b"]})
+ assert.deepEqual(Object.keys(value.tables),["good"])
+ assert.equal(value.sideWidth,760)
+ assert.equal(normalizePreferences({sideWidth:"wide"}).sideWidth,480)
+ assert.equal(normalizePreferences({sideWidth:10}).sideWidth,360)
+ assert.equal(Object.keys(normalizePreferences({tables:[]}).tables).length,0)
+ assert.deepEqual(normalizePreferences({home:"none"}).home,{order:[],hidden:[]})
 })

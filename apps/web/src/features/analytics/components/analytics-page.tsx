@@ -6,6 +6,8 @@ import { useMemo, useState } from "react"
 import { ArrowDownRight, ArrowUpRight, BarChart3, ClipboardList, Download, FileText, Minus, UserPlus } from "lucide-react"
 import { PanelButton, PanelEmpty, PanelSwitch } from "@/features/panel/ui"
 import { usePanel } from "@/features/panel/panel-provider"
+import { PanelCount } from "@/features/panel/motion"
+import { useIndicator } from "@/features/panel/use-indicator"
 import { useBusiness } from "@/features/business/use-business"
 import { QUOTE_STATUSES, REQUEST_STATUSES, customerKindLabels, money, quoteStatusLabels, requestStatusLabels } from "@/features/business/model"
 import { recordActivity, useActivity } from "@/features/activity/store"
@@ -33,13 +35,13 @@ const kindColor = (colors: Colors) => ({ individual: colors.blue, company: color
 const sectionColor = (colors: Colors) => ({ sales: colors.gold, customers: colors.blue, catalog: colors.violet, website: colors.green, team: colors.amber, settings: colors.ink3, site: colors.red, data: colors.ink3 } as Record<string, string>)
 const list = (totals: readonly Total[]) => totals.map(total => total.label + " " + total.value).join("، ")
 
-function Kpi({ label, value, change, compare, icon: Icon, compact }: { label: string; value: string; change: Change; compare: boolean; icon: typeof ClipboardList; compact?: boolean }) {
+function Kpi({ label, amount, format, change, compare, icon: Icon, compact, delay = 0 }: { label: string; amount: number; format: (value: number) => string; change: Change; compare: boolean; icon: typeof ClipboardList; compact?: boolean; delay?: number }) {
   const tone = !compare || change.percent === null || change.percent === 0 ? "neutral" : change.percent > 0 ? "up" : "down"
   const Trend = tone === "up" ? ArrowUpRight : tone === "down" ? ArrowDownRight : Minus
   return (
     <div className="rp-card rp-kpi">
       <div className="rp-kpi-top"><span>{label}</span><span className="rp-kpi-icon" aria-hidden="true"><Icon size={18} /></span></div>
-      <strong className={"rp-num" + (compact ? " rp-kpi-money" : "")}>{value}</strong>
+      <strong className={compact ? "rp-kpi-money" : undefined}><PanelCount value={amount} format={format} delay={delay} /></strong>
       <div className="rp-kpi-foot" data-tone={tone}>
         <Trend size={14} aria-hidden="true" />
         {!compare
@@ -72,6 +74,7 @@ function AnalyticsBoard() {
   const [custom, setCustom] = useState<{ from: string; to: string }>({ from: "", to: "" })
   const [compare, setCompare] = useState(true)
   const [now] = useState(() => new Date())
+  const periodMarker = useIndicator<HTMLDivElement>('[aria-pressed="true"]', preset)
   const today = dayKey(now)
   const period = useMemo(() => resolvePeriod(preset, now, custom), [preset, now, custom])
   const can = (section: PermissionSection) => accessFor(team, section) !== "none"
@@ -140,7 +143,7 @@ function AnalyticsBoard() {
         <div className="rp-page-actions"><PanelButton variant="ghost" onClick={exportCsv}><Download size={16} />تصدير CSV</PanelButton></div>
       </div>
       <section className="rp-card rp-card-pad rp-analytics-toolbar" aria-label="الفترة">
-        <div className="rp-seg" role="group" aria-label="اختر الفترة">
+        <div ref={periodMarker} className="rp-seg" role="group" aria-label="اختر الفترة">
           {presets.map(entry => (
             <button key={entry.id} type="button" aria-pressed={preset === entry.id} onClick={() => { if (entry.id === "custom") setCustom({ from: period.from, to: period.to }); setPreset(entry.id) }}>{entry.label}</button>
           ))}
@@ -156,10 +159,10 @@ function AnalyticsBoard() {
       </section>
       {(can("sales") || can("customers")) && (
         <div className="rp-kpis">
-          {can("sales") && <Kpi label="الطلبات" value={formatNumber(summary.requests.value)} change={summary.requests} compare={compare} icon={ClipboardList} />}
-          {can("sales") && <Kpi label="عروض الأسعار" value={formatNumber(summary.quotes.value)} change={summary.quotes} compare={compare} icon={FileText} />}
-          {can("sales") && <Kpi label="قيمة العروض" value={money(summary.quoteValue.value, currency)} change={summary.quoteValue} compare={compare} icon={BarChart3} compact />}
-          {can("customers") && <Kpi label="عملاء جدد" value={formatNumber(summary.newCustomers.value)} change={summary.newCustomers} compare={compare} icon={UserPlus} />}
+          {can("sales") && <Kpi label="الطلبات" amount={summary.requests.value} format={formatNumber} change={summary.requests} compare={compare} icon={ClipboardList} />}
+          {can("sales") && <Kpi label="عروض الأسعار" amount={summary.quotes.value} format={formatNumber} change={summary.quotes} compare={compare} icon={FileText} delay={60} />}
+          {can("sales") && <Kpi label="قيمة العروض" amount={summary.quoteValue.value} format={value => money(value, currency)} change={summary.quoteValue} compare={compare} icon={BarChart3} compact delay={120} />}
+          {can("customers") && <Kpi label="عملاء جدد" amount={summary.newCustomers.value} format={formatNumber} change={summary.newCustomers} compare={compare} icon={UserPlus} delay={180} />}
         </div>
       )}
       <div className="rp-charts">

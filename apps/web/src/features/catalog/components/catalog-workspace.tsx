@@ -5,8 +5,13 @@
 import { useEffect, useMemo, useState, useSyncExternalStore, type CSSProperties, type FormEvent } from "react"
 import Link from "next/link"
 import { CheckCircle2, Download, FolderTree, Image as ImageIcon, Layers, LayoutGrid, List, Lock, Package, Plus, RefreshCw, Search, Trash2, UploadCloud } from "lucide-react"
-import { PanelBadge, PanelButton, PanelDrawer, PanelEmpty, PanelField, PanelForm, PanelNote, PanelSelect, PanelSwitch, PanelTextarea } from "@/features/panel/ui"
+import { PanelBadge, PanelButton, PanelEmpty, PanelField, PanelForm, PanelNote, PanelSelect, PanelSwitch, PanelTextarea } from "@/features/panel/ui"
 import { usePanel } from "@/features/panel/panel-provider"
+import { PanelColumnMenu, useColumns, type PanelColumn } from "@/features/panel/columns"
+import { PanelTable } from "@/features/panel/data-table"
+import { PanelSide, PanelSplit } from "@/features/panel/side"
+import { PanelCount } from "@/features/panel/motion"
+import { useIndicator } from "@/features/panel/use-indicator"
 import { formatDate } from "@/lib/format"
 import { datedName, downloadCsv } from "@/lib/download"
 import { createPortal } from "react-dom"
@@ -63,8 +68,9 @@ function Price({ item }: { item: CatalogItem }) {
 
 export function CatalogTabs({ active, pilot }: { active: "products" | "services" | "bundles"; pilot: boolean }) {
   const preview = usePreviewState()
+  const marker = useIndicator<HTMLElement>('[aria-current="page"]', active)
   return (
-    <nav className="rp-tabs" aria-label="أقسام الكتالوج">
+    <nav ref={marker} className="rp-tabs" aria-label="أقسام الكتالوج">
       {tabs.map(tab => (
         <Link key={tab.id} href={"/admin/catalog?tab=" + tab.id} aria-current={active === tab.id ? "page" : undefined}>
           {kindLabels[tab.kind]}
@@ -129,6 +135,11 @@ function CatalogPanel({ kind, newItem, openItem, remote, canEdit, requiresPasswo
   const [mediaReset, setMediaReset] = useState(0)
   const [selected, setSelected] = useState<string[]>([])
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false)
+  // The panel beside the list can be widened to the whole width; a form always takes it.
+  const [wide, setWide] = useState(false)
+  // Inside the panel of the categories: which category is being edited, or "new", or none (the list).
+  const [categoryEdit, setCategoryEdit] = useState<Category | "new" | null>(null)
+  const viewMarker = useIndicator<HTMLDivElement>('[aria-pressed="true"]', view)
   const source = useCategories(kind, remote, refresh)
   const categories = source.categories
   const editable = canEdit && access === "edit"
@@ -176,7 +187,7 @@ function CatalogPanel({ kind, newItem, openItem, remote, canEdit, requiresPasswo
   const confirm = (password: string) => requiresPassword ? { current_password: password } : {}
   const patch = (update: (slice: PreviewSlice) => PreviewSlice) => { if (!remote) updatePreview(kind, update) }
 
-  function close() { setEditor(null); setOpenedId(null) }
+  function close() { setEditor(null); setOpenedId(null); setCategoryEdit(null) }
   function update() { setRefresh(value => value + 1) }
   function open(next: Editor) { setNotice(null); setEditor(next); setEditorSession(value => value + 1) }
   function success(message: string) { setEditor(null); setNotice(null); update(); toast("success", message) }
@@ -373,7 +384,43 @@ function CatalogPanel({ kind, newItem, openItem, remote, canEdit, requiresPasswo
   const hasFilters = Boolean(filters.q || filters.status || filters.category)
   const publishedHere = loaded?.items.filter(item => item.status === "published").length ?? 0
   const editorItem = editor && "item" in editor ? editor.item : undefined
-  const editorTitle = editor?.kind === "categories" ? "تصنيفات " + kindLabels[kind] : editor?.kind === "details" ? "تفاصيل ال" + kindSingular[kind] : editorItem ? "تعديل ال" + kindSingular[kind] : "إضافة " + kindSingular[kind]
+  const editorTitle = editor?.kind === "categories" ? (categoryEdit === "new" ? "تصنيف جديد" : categoryEdit ? "تعديل التصنيف" : "تصنيفات " + kindLabels[kind]) : editor?.kind === "details" ? "تفاصيل ال" + kindSingular[kind] : editorItem ? "تعديل ال" + kindSingular[kind] : "إضافة " + kindSingular[kind]
+  const isForm = editor?.kind === "item" || editor?.kind === "categories"
+  // The item the panel shows, among the items on the page: the previous and next buttons walk through them.
+  const openIndex = editor?.kind === "details" && loaded ? loaded.items.findIndex(item => item.id === editor.item.id) : -1
+  const position = openIndex >= 0 ? { index: openIndex, total: loaded?.items.length ?? 0 } : undefined
+  function step(direction: -1 | 1) {
+    const next = loaded?.items[openIndex + direction]
+    if (next) open({ kind: "details", item: next })
+  }
+  const tableColumns: PanelColumn<CatalogItem>[] = [
+    {
+      key: "item", label: "العنصر", priority: 1, card: "title", locked: true,
+      render: item => {
+        const cover = coverOf(item)
+        const highlights = categoryOf(item)?.fields.filter(field => field.showInList && valueLabel(item.attributes[field.key], field) !== "—") ?? []
+        return (
+          <div className="rp-cell-main">
+            <span className="rp-thumb">
+              {cover
+                // eslint-disable-next-line @next/next/no-img-element
+                ? <img src={cover} alt="" loading="lazy" />
+                : <Package size={20} aria-hidden="true" />}
+            </span>
+            <div>
+              <strong>{item.name}</strong>
+              {highlights.length > 0 && <div className="rp-tags">{highlights.map(field => <span key={field.key} className="rp-tag">{valueLabel(item.attributes[field.key], field)}</span>)}</div>}
+            </div>
+          </div>
+        )
+      },
+    },
+    { key: "category", label: "التصنيف", priority: 2, card: "meta", render: item => categoryOf(item)?.name ?? "—" },
+    { key: "price", label: "السعر", numeric: true, priority: 1, card: "meta", render: item => <Price item={item} /> },
+    { key: "media", label: "الصور", numeric: true, priority: 3, card: "meta", render: item => <span className="rp-num">{mediaCount(item)}</span> },
+    { key: "status", label: "الحالة", priority: 1, card: "badge", render: item => <PanelBadge tone={statusSetting(settings, item.status).tone}>{statusSetting(settings, item.status).label}</PanelBadge> },
+  ]
+  const columns = useColumns("catalog-" + kind, tableColumns)
   const counts = useMemo(() => Object.fromEntries(categories.map(category => [category.id, preview.items.filter(item => item.type_id === category.id).length])), [categories, preview.items])
   const statusOptions = settings.statuses.filter(status => status.available)
   const categoryOf = (item: CatalogItem) => categories.find(category => category.id === item.type_id)
@@ -395,28 +442,109 @@ function CatalogPanel({ kind, newItem, openItem, remote, canEdit, requiresPasswo
         )}
       {kind === "bundle" && <PanelNote tone="info">الباقة عنصر مستقل بسعره وخصائصه. ربط الخدمات المكوّنة لها وكمياتها سيأتي مع قواعد الباقات؛ لا بيع أو حجز حالياً.</PanelNote>}
       <div className="rp-minis">
-        <div className="rp-card rp-mini"><span><Package size={20} /></span><div><small>{"إجمالي " + kindLabels[kind]}</small><strong className="rp-num">{loaded?.total ?? "—"}</strong></div></div>
-        <div className="rp-card rp-mini" style={{ "--rp-mini-soft": "var(--rp-success-soft)", "--rp-mini-ink": "var(--rp-success)" } as CSSProperties}><span><CheckCircle2 size={20} /></span><div><small>{statusSetting(settings, "published").label}</small><strong className="rp-num">{loaded ? publishedHere : "—"}</strong></div></div>
-        <div className="rp-card rp-mini" style={{ "--rp-mini-soft": "var(--rp-warn-soft)", "--rp-mini-ink": "var(--rp-warn)" } as CSSProperties}><span><Layers size={20} /></span><div><small>غير منشور</small><strong className="rp-num">{loaded ? loaded.items.length - publishedHere : "—"}</strong></div></div>
-        <div className="rp-card rp-mini" style={{ "--rp-mini-soft": "var(--rp-info-soft)", "--rp-mini-ink": "var(--rp-info)" } as CSSProperties}><span><FolderTree size={20} /></span><div><small>التصنيفات</small><strong className="rp-num">{source.loading ? "…" : categories.length}</strong></div></div>
+        <div className="rp-card rp-mini"><span><Package size={20} /></span><div><small>{"إجمالي " + kindLabels[kind]}</small><strong>{loaded ? <PanelCount value={loaded.total} /> : <span className="rp-num">—</span>}</strong></div></div>
+        <div className="rp-card rp-mini" style={{ "--rp-mini-soft": "var(--rp-success-soft)", "--rp-mini-ink": "var(--rp-success)" } as CSSProperties}><span><CheckCircle2 size={20} /></span><div><small>{statusSetting(settings, "published").label}</small><strong>{loaded ? <PanelCount value={publishedHere} delay={60} /> : <span className="rp-num">—</span>}</strong></div></div>
+        <div className="rp-card rp-mini" style={{ "--rp-mini-soft": "var(--rp-warn-soft)", "--rp-mini-ink": "var(--rp-warn)" } as CSSProperties}><span><Layers size={20} /></span><div><small>غير منشور</small><strong>{loaded ? <PanelCount value={loaded.items.length - publishedHere} delay={120} /> : <span className="rp-num">—</span>}</strong></div></div>
+        <div className="rp-card rp-mini" style={{ "--rp-mini-soft": "var(--rp-info-soft)", "--rp-mini-ink": "var(--rp-info)" } as CSSProperties}><span><FolderTree size={20} /></span><div><small>التصنيفات</small><strong>{source.loading ? <span className="rp-num">…</span> : <PanelCount value={categories.length} delay={180} />}</strong></div></div>
       </div>
-      <section className="rp-card rp-card-pad rp-section">
-        <div className="rp-card-head">
-          <div><h2>{kindLabels[kind]}</h2><p>{"أضف " + kindSingular[kind] + " ضمن تصنيفه، وحدد سعره وصوره وحالة نشره."}</p></div>
-          {editable && loaded && (
-            <div className="rp-page-actions">
-              <PanelButton variant="ghost" disabled={busy} onClick={() => open({ kind: "categories" })}><FolderTree size={16} />التصنيفات</PanelButton>
-              <PanelButton disabled={busy} onClick={start}><Plus size={16} />{"إضافة " + kindSingular[kind]}</PanelButton>
+      <PanelSplit
+        open={!!editor && !!loaded}
+        wide={isForm || wide}
+        side={(
+          <PanelSide
+            open={!!editor && !!loaded}
+            title={editorTitle}
+            subtitle={"كتالوج " + kindLabels[kind]}
+            onClose={close}
+            wide={isForm || wide}
+            onToggleWide={isForm ? undefined : () => setWide(current => !current)}
+            position={position}
+            onPrevious={() => step(-1)}
+            onNext={() => step(1)}
+            contentKey={editor ? editor.kind + ":" + ((editor.kind === "details" && editor.item.id) || (editorItem?.id ?? "new")) + ":" + (editor.kind === "categories" ? (categoryEdit === "new" ? "new" : categoryEdit?.id ?? "list") : "") : "closed"}
+            footer={editor && (
+              <>
+                <span className="rp-spacer" />
+                {editor.kind === "categories" && categoryEdit
+                  ? (
+                    <>
+                      <PanelButton variant="ghost" disabled={busy} onClick={() => setCategoryEdit(null)}>العودة إلى التصنيفات</PanelButton>
+                      <PanelButton type="submit" form="category-editor-form">حفظ التصنيف</PanelButton>
+                    </>
+                  )
+                  : (
+                    <>
+                      <PanelButton variant="ghost" disabled={busy} onClick={close}>{editor.kind === "details" || editor.kind === "categories" ? "إغلاق" : "إلغاء"}</PanelButton>
+                      {editor.kind === "item" && <PanelButton type="submit" form="catalog-item-form" disabled={busy}>{busy ? "جاري الحفظ…" : editorItem ? "حفظ التعديلات" : "حفظ ال" + kindSingular[kind]}</PanelButton>}
+                    </>
+                  )}
+              </>
+            )}
+          >
+            {editor && loaded && (
+              editor.kind === "categories"
+                ? categoryEdit
+                  ? (
+                    <CategoryEditorForm
+                      key={categoryEdit === "new" ? "new" : categoryEdit.id}
+                      formId="category-editor-form"
+                      kind={kind}
+                      category={categoryEdit === "new" ? undefined : categoryEdit}
+                      onSaved={(category, saved) => {
+                        setCategoryEdit(null)
+                        const message = saved ? "تم حفظ التصنيف «" + category.name + "»." : "تم حفظ التصنيف «" + category.name + "» لهذه الجلسة فقط؛ المتصفح لا يسمح بالتخزين الدائم."
+                        toast("success", message)
+                        if (!remote) recordActivity("catalog", "تعديل تصنيفات " + kindLabels[kind], message)
+                      }}
+                    />
+                  )
+                  : <CategoryManager kind={kind} canEdit={editable} counts={remote ? {} : counts} onChanged={message => { toast("success", message); if (!remote) recordActivity("catalog", "تعديل تصنيفات " + kindLabels[kind], message) }} editing={null} onEdit={next => setCategoryEdit(next ? next.category ?? "new" : null)} />
+                : (
+                  <CatalogEditor
+                    key={editor.kind + (editorItem?.id ?? "new") + ":" + editorSession}
+                    editor={editor}
+                    kind={kind}
+                    categories={categories}
+                    settings={settings}
+                    currency={loaded.currency}
+                    statusOptions={statusOptions}
+                    suggestedCode={nextItemCode(kind, loaded.items)}
+                    busy={busy}
+                    remote={remote}
+                    canEdit={editable}
+                    requiresPassword={requiresPassword}
+                    media={media}
+                    mediaLoading={mediaLoading}
+                    mediaError={mediaError}
+                    mediaReset={mediaReset}
+                    notice={notice}
+                    onDismiss={() => setNotice(null)}
+                    actions={actions}
+                  />
+                )
+            )}
+          </PanelSide>
+        )}
+      >
+      <section className={"rp-card" + (view === "table" ? " rp-table-card" : " rp-card-pad rp-section")}>
+        <div className={view === "table" ? "rp-table-toolbar" : "rp-toolbar"}>
+          <div className="rp-card-head">
+            <div><h2>{kindLabels[kind]}</h2><p>{"أضف " + kindSingular[kind] + " ضمن تصنيفه، وحدد سعره وصوره وحالة نشره."}</p></div>
+            {editable && loaded && (
+              <div className="rp-page-actions">
+                <PanelButton variant="ghost" disabled={busy} onClick={() => open({ kind: "categories" })}><FolderTree size={16} />التصنيفات</PanelButton>
+                <PanelButton disabled={busy} onClick={start}><Plus size={16} />{"إضافة " + kindSingular[kind]}</PanelButton>
+              </div>
+            )}
+          </div>
+          {loaded && loaded.total > 0 && (
+            <div className="rp-toolbar-end">
+              <span className="rp-muted">{"تصدير " + kindLabels[kind] + " إلى ملف يفتح في Excel."}</span>
+              <PanelButton size="sm" variant="ghost" onClick={exportCsv}><Download size={15} />تصدير CSV</PanelButton>
             </div>
           )}
         </div>
-        {loaded && loaded.total > 0 && (
-          <div className="rp-toolbar">
-            <span className="rp-muted">{"تصدير " + kindLabels[kind] + " إلى ملف يفتح في Excel."}</span>
-            <PanelButton size="sm" variant="ghost" onClick={exportCsv}><Download size={15} />تصدير CSV</PanelButton>
-          </div>
-        )}
-        <form className="rp-toolbar" onSubmit={event => { event.preventDefault(); filter({ ...filters, q: search }) }}>
+        <form className={view === "table" ? "rp-table-toolbar" : "rp-toolbar"} onSubmit={event => { event.preventDefault(); filter({ ...filters, q: search }) }}>
           <label className="rp-search">
             <Search size={17} aria-hidden="true" />
             <input value={search} maxLength={100} onChange={event => { setSearch(event.target.value); filter({ ...filters, q: event.target.value }) }} placeholder={"ابحث في " + kindLabels[kind]} aria-label={"البحث في " + kindLabels[kind]} />
@@ -433,12 +561,15 @@ function CatalogPanel({ kind, newItem, openItem, remote, canEdit, requiresPasswo
             <option value="newest">الأحدث إضافة</option>
             <option value="name">الاسم</option>
           </select>
-          <div className="rp-seg" role="group" aria-label="طريقة العرض">
+          <div ref={viewMarker} className="rp-seg" role="group" aria-label="طريقة العرض">
             <button type="button" aria-pressed={view === "table"} onClick={() => setViewChoice("table")}><List size={16} />جدول</button>
             <button type="button" aria-pressed={view === "cards"} onClick={() => setViewChoice("cards")}><LayoutGrid size={16} />بطاقات</button>
           </div>
           {hasFilters && <PanelButton variant="ghost" disabled={busy} onClick={() => { setSearch(""); filter(defaultFilters) }}>مسح</PanelButton>}
           {remote && <PanelButton variant="ghost" icon disabled={busy} aria-label="تحديث القائمة" onClick={() => { close(); update() }}><RefreshCw size={16} /></PanelButton>}
+          <div className="rp-toolbar-end">
+            {view === "table" && <PanelColumnMenu table={"catalog-" + kind} columns={tableColumns} />}
+          </div>
         </form>
         {!remote && selected.length > 0 && (
           <div className="rp-bulk" role="group" aria-label="إجراءات على العناصر المحددة">
@@ -452,11 +583,11 @@ function CatalogPanel({ kind, newItem, openItem, remote, canEdit, requiresPasswo
           </div>
         )}
         {error
-          ? <PanelNote tone="danger" action={<PanelButton size="sm" variant="ghost" onClick={update}>إعادة المحاولة</PanelButton>}>{error}</PanelNote>
+          ? <div className="rp-card-pad"><PanelNote tone="danger" action={<PanelButton size="sm" variant="ghost" onClick={update}>إعادة المحاولة</PanelButton>}>{error}</PanelNote></div>
           : source.error
-            ? <PanelNote tone="danger" action={<PanelButton size="sm" variant="ghost" onClick={update}>إعادة المحاولة</PanelButton>}>{source.error}</PanelNote>
+            ? <div className="rp-card-pad"><PanelNote tone="danger" action={<PanelButton size="sm" variant="ghost" onClick={update}>إعادة المحاولة</PanelButton>}>{source.error}</PanelNote></div>
             : !loaded || source.loading
-              ? <p role="status" className="rp-muted">جاري تحميل الكتالوج…</p>
+              ? <p role="status" className="rp-muted rp-card-pad">جاري تحميل الكتالوج…</p>
               : categories.length === 0
                 ? (
                   <PanelEmpty
@@ -479,49 +610,23 @@ function CatalogPanel({ kind, newItem, openItem, remote, canEdit, requiresPasswo
                   )
                   : view === "table"
                     ? (
-                      <div className="rp-table-wrap">
-                        <table className="rp-table">
-                          <caption className="rp-sr">{kindLabels[kind]}</caption>
-                          <thead><tr>{!remote && <th className="rp-pick"><input type="checkbox" aria-label="تحديد كل عناصر الصفحة" checked={loaded.items.length > 0 && loaded.items.every(item => selected.includes(item.id))} onChange={event => setSelected(event.target.checked ? loaded.items.map(item => item.id) : [])} /></th>}<th>العنصر</th><th>التصنيف</th><th className="rp-num">السعر</th><th className="rp-num">الصور</th><th>الحالة</th><th><span className="rp-sr">الإجراءات</span></th></tr></thead>
-                          <tbody>
-                            {loaded.items.map(item => {
-                              const cover = coverOf(item)
-                              const category = categoryOf(item)
-                              const highlights = category?.fields.filter(field => field.showInList && valueLabel(item.attributes[field.key], field) !== "—") ?? []
-                              return (
-                                <tr key={item.id}>
-                                  {!remote && <td className="rp-pick"><input type="checkbox" aria-label={"تحديد " + item.name} checked={selected.includes(item.id)} onChange={() => toggleSelected(item.id)} /></td>}
-                                  <td>
-                                    <div className="rp-cell-main">
-                                      <span className="rp-thumb">
-                                        {cover
-                                          // eslint-disable-next-line @next/next/no-img-element
-                                          ? <img src={cover} alt="" loading="lazy" />
-                                          : <Package size={20} aria-hidden="true" />}
-                                      </span>
-                                      <div>
-                                        <strong>{item.name}</strong>
-                                        {highlights.length > 0 && <div className="rp-tags">{highlights.map(field => <span key={field.key} className="rp-tag">{valueLabel(item.attributes[field.key], field)}</span>)}</div>}
-                                      </div>
-                                    </div>
-                                  </td>
-                                  <td>{category?.name ?? "—"}</td>
-                                  <td className="rp-num"><Price item={item} /></td>
-                                  <td className="rp-num">{mediaCount(item)}</td>
-                                  <td><PanelBadge tone={statusSetting(settings, item.status).tone}>{statusSetting(settings, item.status).label}</PanelBadge></td>
-                                  <td>
-                                    <div className="rp-row-actions">
-                                      <PanelButton size="sm" variant="ghost" disabled={busy} onClick={() => open({ kind: "details", item })}>عرض</PanelButton>
-                                      {editable && <PanelButton size="sm" variant="soft" disabled={busy} onClick={() => open({ kind: "item", item })}>تعديل</PanelButton>}
-                                      {editable && !remote && <PanelButton size="sm" variant="ghost" disabled={busy} onClick={() => duplicate(item)}>نسخ</PanelButton>}
-                                    </div>
-                                  </td>
-                                </tr>
-                              )
-                            })}
-                          </tbody>
-                        </table>
-                      </div>
+                      <PanelTable
+                        caption={kindLabels[kind]}
+                        rows={loaded.items}
+                        columns={columns.visible}
+                        rowKey={item => item.id}
+                        rowLabel={item => item.name}
+                        activeKey={editor?.kind === "details" ? editor.item.id : undefined}
+                        onOpen={item => open({ kind: "details", item })}
+                        selection={remote ? undefined : { selected, onToggle: toggleSelected, onToggleAll: checked => setSelected(checked ? loaded.items.map(item => item.id) : []) }}
+                        actions={item => (
+                          <>
+                            <PanelButton size="sm" variant="ghost" disabled={busy} onClick={() => open({ kind: "details", item })}>عرض</PanelButton>
+                            {editable && <PanelButton size="sm" variant="soft" disabled={busy} onClick={() => open({ kind: "item", item })}>تعديل</PanelButton>}
+                            {editable && !remote && <PanelButton size="sm" variant="ghost" disabled={busy} onClick={() => duplicate(item)}>نسخ</PanelButton>}
+                          </>
+                        )}
+                      />
                     )
                     : (
                       <div className="rp-grid">
@@ -530,7 +635,7 @@ function CatalogPanel({ kind, newItem, openItem, remote, canEdit, requiresPasswo
                           const count = mediaCount(item)
                           const category = categoryOf(item)
                           return (
-                            <article key={item.id} className="rp-card rp-record">
+                            <article key={item.id} className="rp-card rp-record" data-active={editor?.kind === "details" && editor.item.id === item.id ? true : undefined}>
                               <div className="rp-record-cover">
                                 {cover
                                   // eslint-disable-next-line @next/next/no-img-element
@@ -568,47 +673,7 @@ function CatalogPanel({ kind, newItem, openItem, remote, canEdit, requiresPasswo
           </div>
         )}
       </section>
-      <PanelDrawer
-        open={!!editor && !!loaded}
-        title={editorTitle}
-        subtitle={"كتالوج " + kindLabels[kind]}
-        onClose={close}
-        footer={editor && (
-          <>
-            <span className="rp-spacer" />
-            <PanelButton variant="ghost" disabled={busy} onClick={close}>{editor.kind === "details" || editor.kind === "categories" ? "إغلاق" : "إلغاء"}</PanelButton>
-            {editor.kind === "item" && <PanelButton type="submit" form="catalog-item-form" disabled={busy}>{busy ? "جاري الحفظ…" : editorItem ? "حفظ التعديلات" : "حفظ ال" + kindSingular[kind]}</PanelButton>}
-          </>
-        )}
-      >
-        {editor && loaded && (
-          editor.kind === "categories"
-            ? <CategoryManager kind={kind} canEdit={editable} counts={remote ? {} : counts} onChanged={message => { toast("success", message); if (!remote) recordActivity("catalog", "تعديل تصنيفات " + kindLabels[kind], message) }} />
-            : (
-              <CatalogEditor
-                key={editor.kind + (editorItem?.id ?? "new") + ":" + editorSession}
-                editor={editor}
-                kind={kind}
-                categories={categories}
-                settings={settings}
-                currency={loaded.currency}
-                statusOptions={statusOptions}
-                suggestedCode={nextItemCode(kind, loaded.items)}
-                busy={busy}
-                remote={remote}
-                canEdit={editable}
-                requiresPassword={requiresPassword}
-                media={media}
-                mediaLoading={mediaLoading}
-                mediaError={mediaError}
-                mediaReset={mediaReset}
-                notice={notice}
-                onDismiss={() => setNotice(null)}
-                actions={actions}
-              />
-            )
-        )}
-      </PanelDrawer>
+      </PanelSplit>
     </>
   )
 }
@@ -801,11 +866,14 @@ function ItemEditor({ formId, kind, item, remote, categories, settings, busy, cu
     </PanelForm>
     {/* The new-category sheet is portalled next to the item form, so its form is not nested inside the item form. */}
     {!item && portal && createPortal(
-        <PanelDrawer
+        <PanelSide
           open={creating}
+          modal
           title="تصنيف جديد"
           subtitle={kindLabels[kind]}
           onClose={() => setCreating(false)}
+          wide
+          contentKey="new-category"
           footer={(
             <>
               <span className="rp-spacer" />
@@ -815,7 +883,7 @@ function ItemEditor({ formId, kind, item, remote, categories, settings, busy, cu
           )}
         >
           {creating && <CategoryEditorForm formId="new-category-form" kind={kind} onSaved={created => { setCreating(false); setCategoryId(created.id); setAttrs({}); onChange() }} />}
-        </PanelDrawer>,
+        </PanelSide>,
         portal,
       )}
     </>

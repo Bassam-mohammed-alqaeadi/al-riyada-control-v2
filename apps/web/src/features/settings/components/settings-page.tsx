@@ -7,6 +7,7 @@ import Link from "next/link"
 import { ArrowDown, ArrowUp, Download, MapPin, Monitor, Moon, Plus, RotateCcw, Settings2, Sun, Trash2, Upload } from "lucide-react"
 import { PanelBadge, PanelButton, PanelEmpty, PanelField, PanelForm, PanelNote, PanelSelect, PanelTextarea } from "@/features/panel/ui"
 import { usePanel } from "@/features/panel/panel-provider"
+import { useIndicator } from "@/features/panel/use-indicator"
 import { usePreferences, updatePreferences } from "@/lib/preferences/store"
 import type { Preferences } from "@/lib/preferences/definition"
 import { adminHome, adminSections } from "@/features/admin/sections"
@@ -28,10 +29,11 @@ const tones: BadgeTone[] = ["neutral", "warn", "info", "success", "danger", "gol
 const saved = (ok: boolean) => ok ? "تم حفظ الإعدادات." : "تم الحفظ لهذه الجلسة فقط؛ المتصفح لا يسمح بالتخزين الدائم."
 
 function Choice({ label, value, options, onChange }: { label: string; value: string; options: { value: string; label: string; icon?: typeof Sun }[]; onChange: (value: string) => void }) {
+  const marker = useIndicator<HTMLDivElement>('[aria-pressed="true"]', value)
   return (
     <div className="rp-field">
       <span>{label}</span>
-      <div className="rp-seg" role="group" aria-label={label}>
+      <div ref={marker} className="rp-seg" role="group" aria-label={label}>
         {options.map(option => {
           const Icon = option.icon
           return <button key={option.value} type="button" aria-pressed={value === option.value} onClick={() => onChange(option.value)}>{Icon && <Icon size={16} />}{option.label}</button>
@@ -61,6 +63,8 @@ export function SettingsPage({ tab, pilot }: { tab: SettingsTab; pilot: boolean 
   const [restore, setRestore] = useState<Backup | null>(null)
   const [restoreError, setRestoreError] = useState<string | null>(null)
   const backupInput = useRef<HTMLInputElement>(null)
+  const tabsMarker = useIndicator<HTMLElement>('[aria-current="page"]', tab)
+  const kindMarker = useIndicator<HTMLDivElement>('[aria-pressed="true"]', kind)
   const business = useBusiness()
   const team = useTeam()
   const activity = useActivity()
@@ -145,18 +149,18 @@ export function SettingsPage({ tab, pilot }: { tab: SettingsTab; pilot: boolean 
         <div><h1>الإعدادات</h1><p>كل ما يمكن تغييره دون برمجة: التصنيفات، الشركة، التغطية، أقسام اللوحة، الحالات، البيانات، والعرض.</p></div>
         <div className="rp-page-actions"><PanelBadge tone="info">تُحفظ في هذا المتصفح</PanelBadge></div>
       </div>
-      <nav className="rp-tabs" aria-label="أقسام الإعدادات">
+      <nav ref={tabsMarker} className="rp-tabs" aria-label="أقسام الإعدادات">
         {SETTINGS_TABS.map(item => <Link key={item.id} href={"/admin/settings?tab=" + item.id} aria-current={tab === item.id ? "page" : undefined}>{item.label}</Link>)}
       </nav>
       {tab === "categories" && (
-        <section className="rp-card rp-card-pad rp-section">
-          <div className="rp-seg" role="group" aria-label="نوع الكتالوج">
+        <>
+          <div ref={kindMarker} className="rp-seg" role="group" aria-label="نوع الكتالوج">
             {CATALOG_KINDS.map(option => <button key={option} type="button" aria-pressed={kind === option} onClick={() => setKind(option)}>{kindLabels[option]}</button>)}
           </div>
           {pilot
-            ? <PanelNote tone="info" title="التجربة المحلية">في وضع التجربة تُقرأ التصنيفات من قاعدة التجربة ولا تُعدَّل من هنا. إضافة التصنيفات وتعديلها من الإعدادات ستُربط بعد اعتماد الهيكل الجديد.</PanelNote>
+            ? <section className="rp-card rp-card-pad rp-section"><PanelNote tone="info" title="التجربة المحلية">في وضع التجربة تُقرأ التصنيفات من قاعدة التجربة ولا تُعدَّل من هنا. إضافة التصنيفات وتعديلها من الإعدادات ستُربط بعد اعتماد الهيكل الجديد.</PanelNote></section>
             : <CategoryManager kind={kind} canEdit={editable} counts={counts} onChanged={message => { toast("success", message); recordActivity("settings", "تعديل تصنيفات " + kindLabels[kind], message) }} />}
-        </section>
+        </>
       )}
       {tab === "company" && (
         <PanelForm className="rp-card rp-card-pad rp-section" onSubmit={saveCompany}>

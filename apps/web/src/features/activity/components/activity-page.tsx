@@ -3,12 +3,14 @@
 // The activity log: what was done in the panel, by whom and when. In the design preview it is stored in this browser.
 import { useMemo, useState } from "react"
 import { Download, History, Search, Trash2 } from "lucide-react"
-import { PanelBadge, PanelButton, PanelEmpty, PanelNote } from "@/features/panel/ui"
+import { PanelBadge, PanelButton, PanelEmpty, PanelModal, PanelNote } from "@/features/panel/ui"
+import { PanelColumnMenu, useColumns, type PanelColumn } from "@/features/panel/columns"
+import { PanelTable } from "@/features/panel/data-table"
 import { usePanel } from "@/features/panel/panel-provider"
 import { useAccess } from "@/features/team/store"
 import { downloadCsv, datedName } from "@/lib/download"
 import { formatDate, formatDateLtr } from "@/lib/format"
-import { ACTIVITY_SECTIONS, activitySectionLabels, filterActivity, groupByDay, type ActivitySection } from "../model"
+import { ACTIVITY_SECTIONS, activitySectionLabels, filterActivity, groupByDay, type ActivityEntry, type ActivitySection } from "../model"
 import { clearActivity, useActivity } from "../store"
 
 const sectionTone: Record<ActivitySection, "success" | "info" | "warn" | "danger" | "gold" | "neutral"> = {
@@ -22,6 +24,14 @@ const sectionTone: Record<ActivitySection, "success" | "info" | "warn" | "danger
   data: "neutral",
 }
 
+const LOG_COLUMNS: PanelColumn<ActivityEntry>[] = [
+  { key: "time", label: "الوقت", numeric: true, priority: 2, card: "meta", render: entry => <span className="rp-nowrap">{formatDateLtr(entry.at, { timeStyle: "short" })}</span> },
+  { key: "actor", label: "المنفّذ", priority: 2, card: "meta", render: entry => entry.actor },
+  { key: "section", label: "القسم", priority: 1, card: "badge", render: entry => <PanelBadge tone={sectionTone[entry.section]}>{activitySectionLabels[entry.section]}</PanelBadge> },
+  { key: "action", label: "العملية", priority: 1, card: "title", render: entry => <strong>{entry.action}</strong> },
+  { key: "summary", label: "التفاصيل", priority: 3, card: "meta", render: entry => entry.summary || "—" },
+]
+
 export function ActivityPage() {
   const { toast } = usePanel()
   const access = useAccess("activity")
@@ -33,6 +43,7 @@ export function ActivityPage() {
   const actors = useMemo(() => Array.from(new Set(entries.map(entry => entry.actor))).sort((first, second) => first.localeCompare(second, "ar")), [entries])
   const visible = useMemo(() => filterActivity(entries, query, section, actor), [entries, query, section, actor])
   const groups = useMemo(() => groupByDay(visible), [visible])
+  const columns = useColumns("activity", LOG_COLUMNS)
   if (access === "none") return <PanelEmpty icon={<History size={30} />} title="لا تملك صلاحية الوصول إلى «سجل النشاط»" description="تواصل مع مالك اللوحة لمنحك صلاحية العرض." />
   const filtered = Boolean(query.trim() || section || actor)
 
@@ -59,9 +70,7 @@ export function ActivityPage() {
         {entries.length > 0 && (
           <div className="rp-page-actions">
             <PanelButton variant="ghost" onClick={exportCsv}><Download size={16} />تصدير CSV</PanelButton>
-            {access === "edit" && (confirmClear
-              ? <><PanelButton variant="ghost" onClick={() => setConfirmClear(false)}>إلغاء</PanelButton><PanelButton variant="danger" onClick={clear}><Trash2 size={16} />تأكيد المسح</PanelButton></>
-              : <PanelButton variant="ghost" onClick={() => setConfirmClear(true)}><Trash2 size={16} />مسح السجل</PanelButton>)}
+            {access === "edit" && <PanelButton variant="ghost" onClick={() => setConfirmClear(true)}><Trash2 size={16} />مسح السجل</PanelButton>}
           </div>
         )}
       </div>
@@ -84,6 +93,7 @@ export function ActivityPage() {
             {actors.map(entry => <option key={entry} value={entry}>{entry}</option>)}
           </select>
           {filtered && <PanelButton variant="ghost" onClick={() => { setQuery(""); setSection(""); setActor("") }}>مسح التصفية</PanelButton>}
+          <div className="rp-toolbar-end"><PanelColumnMenu table="activity" columns={LOG_COLUMNS} /></div>
         </div>
         {entries.length === 0
           ? <PanelEmpty icon={<History size={30} />} title="لا توجد عمليات بعد" description="أي إضافة أو تعديل أو حذف تقوم به في اللوحة يُسجَّل هنا تلقائياً." />
@@ -92,26 +102,25 @@ export function ActivityPage() {
             : groups.map(group => (
               <div key={group.key} className="rp-day">
                 <h3 className="rp-day-head">{group.label}<span className="rp-num">{group.entries.length}</span></h3>
-                <div className="rp-table-wrap">
-                  <table className="rp-table rp-table--compact">
-                    <caption className="rp-sr">{"عمليات " + group.label}</caption>
-                    <thead><tr><th className="rp-num">الوقت</th><th>المنفّذ</th><th>القسم</th><th>العملية</th><th>التفاصيل</th></tr></thead>
-                    <tbody>
-                      {group.entries.map(entry => (
-                        <tr key={entry.id}>
-                          <td className="rp-num rp-nowrap">{formatDateLtr(entry.at, { timeStyle: "short" })}</td>
-                          <td>{entry.actor}</td>
-                          <td><PanelBadge tone={sectionTone[entry.section]}>{activitySectionLabels[entry.section]}</PanelBadge></td>
-                          <td><strong>{entry.action}</strong></td>
-                          <td>{entry.summary || "—"}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                <PanelTable caption={"عمليات " + group.label} rows={group.entries} columns={columns.visible} rowKey={entry => entry.id} compact />
               </div>
             ))}
       </section>
+      <PanelModal
+        open={confirmClear}
+        size="sm"
+        title="مسح سجل النشاط"
+        onClose={() => setConfirmClear(false)}
+        footer={(
+          <>
+            <span className="rp-spacer" />
+            <PanelButton variant="ghost" onClick={() => setConfirmClear(false)}>إلغاء</PanelButton>
+            <PanelButton variant="danger" onClick={clear}><Trash2 size={16} />مسح السجل</PanelButton>
+          </>
+        )}
+      >
+        <p>هل تريد مسح كل العمليات المسجلة ({entries.length})؟ لا يمكن التراجع عن المسح.</p>
+      </PanelModal>
     </>
   )
 }

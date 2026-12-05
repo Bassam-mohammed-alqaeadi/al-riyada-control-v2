@@ -165,39 +165,33 @@ export function PanelBadge({ tone, children }: { tone?: "success" | "info" | "wa
   return <span className="rp-badge" data-tone={tone === "neutral" ? undefined : tone}>{children}</span>
 }
 
-// Modal side sheet. The native dialog owns focus management, Escape and the backdrop.
-export function PanelDrawer({ open, title, subtitle, onClose, footer, children }: { open: boolean; title: string; subtitle?: string; onClose: () => void; footer?: ReactNode; children: ReactNode }) {
+// A centred modal for a task that must be finished or dismissed, a confirmation above all. The native dialog owns
+// focus management, Escape and the backdrop; Escape goes through the parent, so the parent stays the one who decides.
+export function PanelModal({ open, title, onClose, footer, children, size = "md" }: { open: boolean; title: string; onClose: () => void; footer?: ReactNode; children: ReactNode; size?: "md" | "sm" }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const closeHandler = useRef(onClose)
   useEffect(() => { closeHandler.current = onClose })
   useEffect(() => {
     const element = dialog.current
     if (!element) return
-    if (open && !element.open) {
-      element.showModal()
-      // Start in the field the sheet marks for it; otherwise on the sheet itself, not on its close button.
-      const preferred = element.querySelector<HTMLElement>("[data-autofocus]")
-      preferred?.focus()
-      if (document.activeElement !== preferred) element.focus()
-    } else if (!open && element.open) element.close()
+    if (open && !element.open) element.showModal()
+    else if (!open && element.open) element.close()
   }, [open])
-  // A native listener on this dialog only: React events travel through the React tree, so a sheet opened from inside
-  // another drawer would otherwise close the drawer above it when the sheet closes.
   useEffect(() => {
     const element = dialog.current
     if (!element) return
-    const handler = (event: Event) => { if (event.target === element) closeHandler.current() }
-    element.addEventListener("close", handler)
-    return () => element.removeEventListener("close", handler)
+    const onCancel = (event: Event) => { event.preventDefault(); closeHandler.current() }
+    element.addEventListener("cancel", onCancel)
+    return () => element.removeEventListener("cancel", onCancel)
   }, [])
   return (
-    <dialog ref={dialog} className="rp-drawer" aria-label={title} tabIndex={-1}>
-      <header className="rp-drawer-head">
-        <div><h2>{title}</h2>{subtitle && <p>{subtitle}</p>}</div>
-        <PanelButton variant="ghost" size="sm" icon aria-label="إغلاق" onClick={() => dialog.current?.close()}><X size={18} /></PanelButton>
+    <dialog ref={dialog} className="rp-modal" data-size={size === "sm" ? "sm" : undefined} aria-label={title} tabIndex={-1}>
+      <header className="rp-modal-head">
+        <h2>{title}</h2>
+        <PanelButton variant="ghost" size="sm" icon aria-label="إغلاق" onClick={onClose}><X size={18} /></PanelButton>
       </header>
-      <div className="rp-drawer-body">{children}</div>
-      {footer && <div className="rp-drawer-foot">{footer}</div>}
+      <div className="rp-modal-body">{children}</div>
+      {footer && <div className="rp-modal-foot">{footer}</div>}
     </dialog>
   )
 }

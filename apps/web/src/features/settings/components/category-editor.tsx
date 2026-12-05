@@ -4,7 +4,8 @@
 // Identifiers are generated here; the owner only writes names.
 import { useState, type FormEvent } from "react"
 import { ArrowDown, ArrowUp, FolderPlus, Plus, Trash2 } from "lucide-react"
-import { PanelButton, PanelDrawer, PanelEmpty, PanelField, PanelForm, PanelNote, PanelSelect, PanelTextarea } from "@/features/panel/ui"
+import { PanelButton, PanelEmpty, PanelField, PanelForm, PanelNote, PanelSelect, PanelTextarea } from "@/features/panel/ui"
+import { PanelSide, PanelSplit } from "@/features/panel/side"
 import { fieldKindLabels, kindLabels, kindSingular, type CatalogField, type CatalogKind } from "@/features/catalog/model"
 import { MAX_OPTIONS, MAX_PROPERTIES, nextPropertyKey, type Category } from "../model"
 import { saveCategory, deleteCategory } from "../actions"
@@ -106,10 +107,17 @@ export function CategoryEditorForm({ formId, kind, category, onSaved }: { formId
   )
 }
 
-export function CategoryManager({ kind, canEdit, counts = {}, onChanged }: { kind: CatalogKind; canEdit: boolean; counts?: Record<string, number>; onChanged?: (message: string) => void }) {
+export function CategoryManager({ kind, canEdit, counts = {}, onChanged, editing: controlled, onEdit }: {
+  kind: CatalogKind; canEdit: boolean; counts?: Record<string, number>; onChanged?: (message: string) => void
+  /** The category being edited, when the parent shows the editor in its own side panel instead of here. */
+  editing?: { category?: Category } | null
+  onEdit?: (next: { category?: Category } | null) => void
+}) {
   const settings = useSettings()
   const categories = settings.categories[kind]
-  const [editing, setEditing] = useState<{ category?: Category } | null>(null)
+  const [own, setOwn] = useState<{ category?: Category } | null>(null)
+  const editing = onEdit ? controlled ?? null : own
+  const setEditing = (next: { category?: Category } | null) => { if (onEdit) onEdit(next); else setOwn(next) }
   const [removing, setRemoving] = useState<string | null>(null)
   const [moveTo, setMoveTo] = useState("")
   const [error, setError] = useState<string | null>(null)
@@ -123,7 +131,7 @@ export function CategoryManager({ kind, canEdit, counts = {}, onChanged }: { kin
     setRemoving(null); setMoveTo(""); setError(null)
     onChanged?.("تم حذف التصنيف «" + category.name + "».")
   }
-  return (
+  const list = (
     <>
       <div className="rp-card-head">
         <div><h2>تصنيفات {kindLabels[kind]}</h2><p>كل تصنيف يحدد الخصائص التي تظهر عند إضافة {kindSingular[kind]}.</p></div>
@@ -174,29 +182,42 @@ export function CategoryManager({ kind, canEdit, counts = {}, onChanged }: { kin
             })}
           </ul>
         )}
-      <PanelDrawer
-        open={!!editing}
-        title={editing?.category ? "تعديل التصنيف" : "تصنيف جديد"}
-        subtitle={kindLabels[kind]}
-        onClose={() => setEditing(null)}
-        footer={(
-          <>
-            <span className="rp-spacer" />
-            <PanelButton variant="ghost" onClick={() => setEditing(null)}>إلغاء</PanelButton>
-            <PanelButton type="submit" form="category-editor-form">حفظ التصنيف</PanelButton>
-          </>
-        )}
-      >
-        {editing && (
-          <CategoryEditorForm
-            key={editing.category?.id ?? "new"}
-            formId="category-editor-form"
-            kind={kind}
-            category={editing.category}
-            onSaved={(category, saved) => { setEditing(null); onChanged?.(saved ? "تم حفظ التصنيف «" + category.name + "»." : "تم حفظ التصنيف «" + category.name + "» لهذه الجلسة فقط؛ المتصفح لا يسمح بالتخزين الدائم.") }}
-          />
-        )}
-      </PanelDrawer>
     </>
+  )
+  // Inside another panel (the catalog) the parent shows the editor in that panel; here the list and the editor stand side by side.
+  if (onEdit) return list
+  return (
+    <PanelSplit
+      open={!!editing}
+      wide={!!editing}
+      side={(
+        <PanelSide
+          open={!!editing}
+          title={editing?.category ? "تعديل التصنيف" : "تصنيف جديد"}
+          subtitle={kindLabels[kind]}
+          onClose={() => setEditing(null)}
+          contentKey={editing?.category?.id ?? "new"}
+          footer={(
+            <>
+              <span className="rp-spacer" />
+              <PanelButton variant="ghost" onClick={() => setEditing(null)}>إلغاء</PanelButton>
+              <PanelButton type="submit" form="category-editor-form">حفظ التصنيف</PanelButton>
+            </>
+          )}
+        >
+          {editing && (
+            <CategoryEditorForm
+              key={editing.category?.id ?? "new"}
+              formId="category-editor-form"
+              kind={kind}
+              category={editing.category}
+              onSaved={(category, saved) => { setEditing(null); onChanged?.(saved ? "تم حفظ التصنيف «" + category.name + "»." : "تم حفظ التصنيف «" + category.name + "» لهذه الجلسة فقط؛ المتصفح لا يسمح بالتخزين الدائم.") }}
+            />
+          )}
+        </PanelSide>
+      )}
+    >
+      <section className="rp-card rp-card-pad rp-section">{list}</section>
+    </PanelSplit>
   )
 }

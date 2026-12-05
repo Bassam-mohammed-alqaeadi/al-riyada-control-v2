@@ -119,10 +119,14 @@ export function mergeNotifications(state: NotificationState, current: readonly C
   return { version: NOTIFICATIONS_VERSION, items }
 }
 
-/** How many notifications the member has not read and has not hidden: those already recorded, and those not recorded yet. */
+/**
+ * How many of the notifications that need attention now the member has not read and has not hidden. The number is
+ * the one the bell shows, so it always equals the unread rows of the current list; what is only in the history
+ * (a request that was deleted, a quote that was answered) no longer counts.
+ */
 export function unreadCount(state: NotificationState, current: readonly CurrentNotification[]): number {
-  const known = new Set(state.items.map(item => item.id))
-  return state.items.filter(item => !item.read && !item.dismissed).length + current.filter(entry => !known.has(entry.id)).length
+  const known = new Map(state.items.map(item => [item.id, item]))
+  return current.filter(entry => { const item = known.get(entry.id); return item ? !item.read && !item.dismissed : true }).length
 }
 
 export function markRead(state: NotificationState, id: string): NotificationState {

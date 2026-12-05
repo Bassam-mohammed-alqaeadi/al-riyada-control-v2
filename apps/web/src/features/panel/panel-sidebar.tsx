@@ -8,6 +8,7 @@ import { adminHome, adminSections, type AdminSection } from "@/features/admin/se
 import { useSettings } from "@/features/settings/store"
 import { accessFor, useTeam } from "@/features/team/store"
 import { usePanel } from "./panel-provider"
+import { useIndicator } from "./use-indicator"
 
 // The sidebar lists the sections the owner chose to show, in his order, and hides what the current viewer may not open.
 export function PanelSidebar() {
@@ -16,6 +17,8 @@ export function PanelSidebar() {
   const settings = useSettings()
   const team = useTeam()
   const close = mobileOpen ? () => setMobileOpen(false) : undefined
+  // One marker slides from the previous section to the current one.
+  const nav = useIndicator<HTMLElement>('[aria-current="page"]', pathname)
   const HomeIcon = adminHome.icon
   const sections = settings.sections
     .filter(section => section.visible && accessFor(team, section.id) !== "none")
@@ -29,9 +32,9 @@ export function PanelSidebar() {
           <span className="rp-brand-mark"><Image src="/brand/company-logo.webp" alt="" width={40} height={40} loading="eager" unoptimized /></span>
           <span className="rp-brand-copy"><strong>{settings.company.name}</strong><small>{settings.company.tagline}</small></span>
         </Link>
-        <nav className="rp-nav" aria-label="أقسام لوحة التحكم">
+        <nav ref={nav} className="rp-nav" aria-label="أقسام لوحة التحكم">
           <div className="rp-nav-group">
-            <Link href={adminHome.href} className="rp-nav-item" aria-current={pathname === adminHome.href ? "page" : undefined} title={adminHome.label} onClick={close}>
+            <Link href={adminHome.href} className="rp-nav-item" aria-current={pathname === adminHome.href ? "page" : undefined} data-label={adminHome.label} onClick={close}>
               <HomeIcon size={19} strokeWidth={1.9} aria-hidden="true" />
               <span className="rp-nav-label">{adminHome.label}</span>
             </Link>
@@ -39,7 +42,7 @@ export function PanelSidebar() {
               const Icon = section.icon
               const active = pathname === section.href || pathname.startsWith(section.href + "/")
               return (
-                <Link key={section.id} href={section.href} className="rp-nav-item" aria-current={active ? "page" : undefined} title={section.label} onClick={close}>
+                <Link key={section.id} href={section.href} className="rp-nav-item" aria-current={active ? "page" : undefined} data-label={section.label} onClick={close}>
                   <Icon size={19} strokeWidth={1.9} aria-hidden="true" />
                   <span className="rp-nav-label">{section.label}</span>
                 </Link>
@@ -47,7 +50,7 @@ export function PanelSidebar() {
             })}
           </div>
         </nav>
-        <div className="rp-side-foot">
+        <div className="rp-sidebar-foot">
           <Link href="/" className="rp-side-link" onClick={close} title="معاينة الموقع الإلكتروني">
             <ExternalLink size={17} aria-hidden="true" />
             <span>معاينة الموقع</span>

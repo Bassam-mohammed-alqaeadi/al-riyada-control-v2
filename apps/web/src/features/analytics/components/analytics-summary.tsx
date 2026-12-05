@@ -31,7 +31,7 @@ export function AnalyticsSummary() {
   const trendText = `الطلبات عبر الزمن: ${summary.requests.value} طلباً في 30 يوماً، مقابل ${summary.requests.previous} في الفترة السابقة.`
   const stageText = "مسار الطلبات: " + stages.map(stage => stage.label + " " + stage.value).join("، ") + "."
   return (
-    <section className="rp-card rp-card-pad rp-section rp-analytics-summary">
+    <section className="rp-card rp-card-pad rp-section">
       <div className="rp-card-head">
         <div><h2>كيف تسير الأعمال</h2><p>آخر 30 يوماً: {summary.requests.value} طلباً و{summary.quotes.value} عرض سعر.</p></div>
         <Link href="/admin/analytics" className="rp-btn rp-btn-ghost rp-btn-sm">كل التحليلات<ArrowUpLeft size={15} /></Link>

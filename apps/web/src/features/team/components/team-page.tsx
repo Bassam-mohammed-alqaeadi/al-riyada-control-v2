@@ -3,9 +3,11 @@
 // Team: the owner plus staff, and what each staff member may do in each section.
 import { useState, type FormEvent } from "react"
 import { Eye, Plus, ShieldCheck, Trash2, UserCog, UserPlus } from "lucide-react"
-import { PanelBadge, PanelButton, PanelDrawer, PanelEmpty, PanelField, PanelForm, PanelNote } from "@/features/panel/ui"
+import { PanelBadge, PanelButton, PanelEmpty, PanelField, PanelForm, PanelNote } from "@/features/panel/ui"
 import { usePanel } from "@/features/panel/panel-provider"
+import { useIndicator } from "@/features/panel/use-indicator"
 import { recordActivity } from "@/features/activity/store"
+import { PanelSide, PanelSplit } from "@/features/panel/side"
 import { useAccess, useTeam, mutateTeam } from "../store"
 import { ACCESS_LEVELS, PERMISSION_SECTIONS, accessLabels, permissionLabels, validateMember, viewerName, type AccessLevel, type PermissionSection, type TeamMember } from "../model"
 
@@ -52,6 +54,30 @@ export function TeamPage() {
       </div>
       <PanelNote tone="gold" title="معاينة الصلاحيات">الصلاحيات هنا تُحفظ في المتصفح للمعاينة. اضغط «معاينة ما يراه» لترى اللوحة كما يراها العضو. عند ربط الخادم ستُطبَّق على الحسابات الفعلية.</PanelNote>
       {viewing && <PanelNote tone="info" title={"تعاين اللوحة الآن كما يراها «" + viewing + "»"} action={<PanelButton size="sm" variant="soft" onClick={() => mutateTeam(current => ({ ...current, viewer: null }))}>العودة إلى عرض المالك</PanelButton>}>الأقسام غير المسموحة تختفي من القائمة، والأقسام المسموحة للعرض فقط لا تظهر فيها أزرار التعديل.</PanelNote>}
+      <PanelSplit
+        open={!!editor}
+        wide
+        side={(
+          <PanelSide
+            open={!!editor}
+            wide
+            title={editor?.member ? "تعديل بيانات العضو وصلاحياته" : "عضو جديد"}
+            subtitle="الفريق"
+            onClose={() => setEditor(null)}
+            contentKey={editor?.member?.id ?? "new"}
+            footer={(
+              <>
+                <span className="rp-spacer" />
+                <PanelButton variant="ghost" onClick={() => setEditor(null)}>إلغاء</PanelButton>
+                <PanelButton type="submit" form="member-form">حفظ العضو</PanelButton>
+              </>
+            )}
+          >
+            {notice && <PanelNote tone="danger" action={<PanelButton size="sm" variant="ghost" onClick={() => setNotice(null)}>إخفاء</PanelButton>}>{notice}</PanelNote>}
+            {editor && <MemberForm key={editor.member?.id ?? "new"} member={editor.member} onSave={input => save(input, editor.member)} />}
+          </PanelSide>
+        )}
+      >
       <section className="rp-card rp-card-pad rp-section">
         <div className="rp-card-head"><div><h2>أعضاء الفريق</h2><p>{team.members.length === 0 ? "لم تضف أي عضو بعد." : team.members.length + " أعضاء"}</p></div></div>
         <ul className="rp-cat-list">
@@ -96,7 +122,7 @@ export function TeamPage() {
         <section className="rp-card rp-card-pad rp-section">
           <div className="rp-card-head"><div><h2>ملخص الصلاحيات</h2><p>ما يستطيع كل عضو فعله في كل قسم، في نظرة واحدة.</p></div></div>
           <div className="rp-table-wrap">
-            <table className="rp-table rp-table--compact rp-matrix-table">
+            <table className="rp-table rp-table--compact">
               <caption className="rp-sr">ملخص صلاحيات الفريق</caption>
               <thead><tr><th>العضو</th>{PERMISSION_SECTIONS.map(section => <th key={section}>{permissionLabels[section]}</th>)}</tr></thead>
               <tbody>
@@ -116,23 +142,17 @@ export function TeamPage() {
           <p className="rp-muted">سجل النشاط يتبع صلاحية «الفريق».</p>
         </section>
       )}
-      <PanelDrawer
-        open={!!editor}
-        title={editor?.member ? "تعديل بيانات العضو وصلاحياته" : "عضو جديد"}
-        subtitle="الفريق"
-        onClose={() => setEditor(null)}
-        footer={(
-          <>
-            <span className="rp-spacer" />
-            <PanelButton variant="ghost" onClick={() => setEditor(null)}>إلغاء</PanelButton>
-            <PanelButton type="submit" form="member-form">حفظ العضو</PanelButton>
-          </>
-        )}
-      >
-        {notice && <PanelNote tone="danger" action={<PanelButton size="sm" variant="ghost" onClick={() => setNotice(null)}>إخفاء</PanelButton>}>{notice}</PanelNote>}
-        {editor && <MemberForm key={editor.member?.id ?? "new"} member={editor.member} onSave={input => save(input, editor.member)} />}
-      </PanelDrawer>
+      </PanelSplit>
     </>
+  )
+}
+
+function AccessChoice({ section, value, onChange }: { section: PermissionSection; value: AccessLevel; onChange: (level: AccessLevel) => void }) {
+  const marker = useIndicator<HTMLDivElement>('[aria-pressed="true"]', value)
+  return (
+    <div ref={marker} className="rp-seg" role="group" aria-label={"صلاحية " + permissionLabels[section]}>
+      {ACCESS_LEVELS.map(level => <button key={level} type="button" aria-pressed={value === level} onClick={() => onChange(level)}>{accessLabels[level]}</button>)}
+    </div>
   )
 }
 
@@ -166,9 +186,7 @@ function MemberForm({ member, onSave }: { member?: TeamMember; onSave: (input: O
           {PERMISSION_SECTIONS.map(section => (
             <div key={section} className="rp-matrix-row">
               <strong>{permissionLabels[section]}</strong>
-              <div className="rp-seg" role="group" aria-label={"صلاحية " + permissionLabels[section]}>
-                {ACCESS_LEVELS.map(level => <button key={level} type="button" aria-pressed={access[section] === level} onClick={() => setAccess(current => ({ ...current, [section]: level }))}>{accessLabels[level]}</button>)}
-              </div>
+              <AccessChoice section={section} value={access[section]} onChange={level => setAccess(current => ({ ...current, [section]: level }))} />
             </div>
           ))}
         </div>
