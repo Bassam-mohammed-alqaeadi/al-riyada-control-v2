@@ -9,6 +9,7 @@ import { usePreviewState } from "@/features/catalog/use-preview"
 import { CATALOG_KINDS } from "@/features/settings/model"
 import { accessFor, useTeam } from "@/features/team/store"
 import { PanelMenu, useMenuClose } from "@/features/panel/menu"
+import { PanelButton, PanelModal } from "@/features/panel/ui"
 import { useIndicator } from "@/features/panel/use-indicator"
 import { buildNotifications, relativeTime, unreadCount, type NotificationItem, type NotificationKind } from "../model"
 import { clearNotifications, dismissNotification, markAllNotificationsRead, markNotificationRead, syncNotifications, useNotifications } from "../store"
@@ -50,33 +51,49 @@ export function NotificationsMenu() {
     : state.items.map(item => ({ ...item, current: currentIds.has(item.id) }))
 
   return (
-    <PanelMenu
-      label="الإشعارات"
-      menuClassName="rp-card rp-notifications"
-      trigger={(
-        <button type="button" className="rp-icon-btn rp-bell" aria-label={unread ? "الإشعارات: " + unread + " غير مقروءة" : "الإشعارات"}>
-          <Bell size={18} />
-          {unread > 0 && <span className="rp-bell-count rp-num" aria-hidden="true">{unread > 99 ? "99+" : unread}</span>}
-        </button>
-      )}
-    >
-      <NotificationsList
-        tab={tab}
-        onTab={setTab}
-        rows={rows}
-        currentCount={current.length}
-        unread={unread}
-        historyCount={state.items.length}
-        now={now}
-        confirmClear={confirmClear}
-        onConfirmClear={setConfirmClear}
-      />
-    </PanelMenu>
+    <>
+      <PanelMenu
+        label="الإشعارات"
+        menuClassName="rp-card rp-notifications"
+        trigger={(
+          <button type="button" className="rp-icon-btn rp-bell" aria-label={unread ? "الإشعارات: " + unread + " غير مقروءة" : "الإشعارات"}>
+            <Bell size={18} />
+            {unread > 0 && <span className="rp-bell-count rp-num" aria-hidden="true">{unread > 99 ? "99+" : unread}</span>}
+          </button>
+        )}
+      >
+        <NotificationsList
+          tab={tab}
+          onTab={setTab}
+          rows={rows}
+          currentCount={current.length}
+          unread={unread}
+          historyCount={state.items.length}
+          now={now}
+          onConfirmClear={setConfirmClear}
+        />
+      </PanelMenu>
+      <PanelModal
+        open={confirmClear}
+        size="sm"
+        title="مسح سجل الإشعارات"
+        onClose={() => setConfirmClear(false)}
+        footer={(
+          <>
+            <span className="rp-spacer" />
+            <PanelButton variant="ghost" onClick={() => setConfirmClear(false)}>إلغاء</PanelButton>
+            <PanelButton variant="danger" onClick={() => { clearNotifications(); setConfirmClear(false) }}>مسح السجل</PanelButton>
+          </>
+        )}
+      >
+        <p>يُمسح السجل من هذا المتصفح فقط.</p>
+      </PanelModal>
+    </>
   )
 }
 
 // The list itself lives inside the menu, so it can close the menu after a choice.
-function NotificationsList({ tab, onTab, rows, currentCount, unread, historyCount, now, confirmClear, onConfirmClear }: {
+function NotificationsList({ tab, onTab, rows, currentCount, unread, historyCount, now, onConfirmClear }: {
   tab: "current" | "history"
   onTab: (tab: "current" | "history") => void
   rows: Row[]
@@ -84,7 +101,6 @@ function NotificationsList({ tab, onTab, rows, currentCount, unread, historyCoun
   unread: number
   historyCount: number
   now: number
-  confirmClear: boolean
   onConfirmClear: (confirm: boolean) => void
 }) {
   const close = useMenuClose()
@@ -126,15 +142,7 @@ function NotificationsList({ tab, onTab, rows, currentCount, unread, historyCoun
           </ul>
         )}
       {tab === "history" && historyCount > 0 && (
-        confirmClear
-          ? (
-            <div className="rp-notifications-confirm">
-              <span>يُمسح السجل من هذا المتصفح فقط.</span>
-              <button type="button" className="rp-link-btn" onClick={() => { clearNotifications(); onConfirmClear(false) }}>مسح السجل</button>
-              <button type="button" className="rp-link-btn" onClick={() => onConfirmClear(false)}>إلغاء</button>
-            </div>
-          )
-          : <button type="button" className="rp-link-btn" onClick={() => onConfirmClear(true)}>مسح السجل</button>
+        <button type="button" className="rp-link-btn" onClick={() => onConfirmClear(true)}>مسح السجل</button>
       )}
     </>
   )

@@ -73,7 +73,7 @@ export function printQuote(quote: PrintableQuote): boolean {
 ${quote.notes ? `<p class="note">${escape(quote.notes)}</p>` : ""}
 ${quote.company.taxNote ? `<p class="note">${escape(quote.company.taxNote)}</p>` : ""}
 ${quote.company.terms ? `<p class="note">${escape(quote.company.terms)}</p>` : ""}
-<footer>صادر من لوحة التحكم الخاصة بـ ${escape(quote.company.name)}.</footer>
+<footer>صادر من لوحة التحكم الخاصة بـ ${escape(quote.company.name)} — نسخة للطباعة، ولم تُرسل إلى العميل من هنا.</footer>
 </body>
 </html>`)
   win.document.close()

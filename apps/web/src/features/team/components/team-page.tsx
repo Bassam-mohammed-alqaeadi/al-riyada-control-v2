@@ -3,7 +3,7 @@
 // Team: the owner plus staff, and what each staff member may do in each section.
 import { useState, type FormEvent } from "react"
 import { Eye, Plus, ShieldCheck, Trash2, UserCog, UserPlus } from "lucide-react"
-import { PanelBadge, PanelButton, PanelEmpty, PanelField, PanelForm, PanelNote } from "@/features/panel/ui"
+import { PanelBadge, PanelButton, PanelEmpty, PanelField, PanelForm, PanelModal, PanelNote } from "@/features/panel/ui"
 import { usePanel } from "@/features/panel/panel-provider"
 import { useIndicator } from "@/features/panel/use-indicator"
 import { recordActivity } from "@/features/activity/store"
@@ -24,6 +24,7 @@ export function TeamPage() {
   if (access === "none") return <PanelEmpty icon={<UserCog size={30} />} title="لا تملك صلاحية الوصول إلى «الفريق»" description="تواصل مع مالك اللوحة لمنحك صلاحية العرض." />
   const editable = access === "edit"
   const viewing = viewerName(team)
+  const deleting = team.members.find(member => member.id === confirmDelete) ?? null
   function save(input: Omit<TeamMember, "id">, existing?: TeamMember) {
     const issue = validateMember(input, team.members, existing?.id)
     if (issue) { setNotice(issue); return }
@@ -104,13 +105,7 @@ export function TeamPage() {
                   <PanelButton size="sm" variant={team.viewer === member.id ? "primary" : "ghost"} disabled={!member.active} onClick={() => previewAs(member)}><Eye size={15} />{team.viewer === member.id ? "إيقاف المعاينة" : "معاينة ما يراه"}</PanelButton>
                   <PanelButton size="sm" variant="ghost" onClick={() => { setNotice(null); setEditor({ kind: "form", member }) }}>تعديل</PanelButton>
                   <PanelButton size="sm" variant="ghost" onClick={() => toggleActive(member)}>{member.active ? "إيقاف" : "تفعيل"}</PanelButton>
-                  <PanelButton size="sm" variant="danger" icon aria-label={"حذف " + member.name} onClick={() => setConfirmDelete(confirmDelete === member.id ? null : member.id)}><Trash2 size={15} /></PanelButton>
-                </div>
-              )}
-              {confirmDelete === member.id && (
-                <div className="rp-cat-confirm">
-                  <p>هل تريد حذف «{member.name}» من الفريق؟</p>
-                  <div className="rp-row-actions"><PanelButton size="sm" variant="ghost" onClick={() => setConfirmDelete(null)}>إلغاء</PanelButton><PanelButton size="sm" variant="danger" onClick={() => remove(member)}>حذف العضو</PanelButton></div>
+                  <PanelButton size="sm" variant="danger" icon aria-label={"حذف " + member.name} onClick={() => setConfirmDelete(member.id)}><Trash2 size={15} /></PanelButton>
                 </div>
               )}
             </li>
@@ -143,6 +138,21 @@ export function TeamPage() {
         </section>
       )}
       </PanelSplit>
+      <PanelModal
+        open={!!deleting}
+        size="sm"
+        title="حذف العضو"
+        onClose={() => setConfirmDelete(null)}
+        footer={(
+          <>
+            <span className="rp-spacer" />
+            <PanelButton variant="ghost" onClick={() => setConfirmDelete(null)}>إلغاء</PanelButton>
+            <PanelButton variant="danger" onClick={() => { if (deleting) remove(deleting) }}>حذف العضو</PanelButton>
+          </>
+        )}
+      >
+        <p>هل تريد حذف «{deleting?.name}» من الفريق؟</p>
+      </PanelModal>
     </>
   )
 }

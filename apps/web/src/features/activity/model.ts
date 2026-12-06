@@ -73,6 +73,30 @@ export function filterActivity(entries: ActivityEntry[], query: string, section:
   })
 }
 
+const localDayKey = (value: string): string => {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ""
+  return date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0") + "-" + String(date.getDate()).padStart(2, "0")
+}
+
+/**
+ * Entries whose local calendar day falls inside the range, both ends included. A null range keeps every entry;
+ * an end that is not a calendar day is ignored, so a half-filled custom range never hides the whole log.
+ */
+export function filterActivityRange(entries: ActivityEntry[], range: { from: string; to: string } | null): ActivityEntry[] {
+  if (!range) return [...entries]
+  const from = /^\d{4}-\d{2}-\d{2}$/.test(range.from) ? range.from : ""
+  const to = /^\d{4}-\d{2}-\d{2}$/.test(range.to) ? range.to : ""
+  if (!from && !to) return [...entries]
+  return entries.filter(entry => {
+    const day = localDayKey(entry.at)
+    if (!day) return false
+    if (from && day < from) return false
+    if (to && day > to) return false
+    return true
+  })
+}
+
 /** Groups entries by calendar day, newest day first, keeping the order inside each day. */
 export function groupByDay(entries: ActivityEntry[], now: Date = new Date()): { key: string; label: string; entries: ActivityEntry[] }[] {
   const dayKey = (date: Date) => date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0") + "-" + String(date.getDate()).padStart(2, "0")

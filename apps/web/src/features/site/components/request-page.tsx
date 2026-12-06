@@ -8,6 +8,7 @@ import { ArrowLeft, ArrowRight, Check, CheckCircle2, MessageCircle, Minus, Plus 
 import type { CatalogKind } from "@/features/catalog/model"
 import { useSettings } from "@/features/settings/store"
 import { usePreviewState } from "@/features/catalog/use-preview"
+import { usePreviewReady } from "@/features/preview/persist"
 import { businessSnapshot, updateBusiness } from "@/features/business/preview-store"
 import { recordActivity } from "@/features/activity/store"
 import { money, nextReference, validateRequest, whatsappUrl, type SaleRequest } from "@/features/business/model"
@@ -29,6 +30,7 @@ export function SiteRequest(props: SiteRequestProps) {
 function SiteRequestForm({ initialItem, initialArea, initialQty }: SiteRequestProps) {
   const settings = useSettings()
   const state = usePreviewState()
+  const ready = usePreviewReady()
   const initial = initialItem ? findItem(settings, state, initialItem) : undefined
   const [step, setStep] = useState(1)
   const [tabChoice, setTabChoice] = useState<CatalogKind | null>(null)
@@ -100,16 +102,31 @@ function SiteRequestForm({ initialItem, initialArea, initialQty }: SiteRequestPr
     setStep(4)
   }
 
+  // Until what was stored in this browser is loaded, the list of published items is empty for the wrong reason;
+  // the form waits instead of telling the visitor that nothing is published.
+  if (!ready) {
+    return (
+      <>
+        <SitePageHead title="اطلب خدمة" text="ثلاث خطوات قصيرة، ثم يظهر رقم مرجعي لطلبك." />
+        <section className="st-section st-section--tight">
+          <div className="st-wrap st-narrow">
+            <p role="status" className="st-muted">جاري تحميل البيانات…</p>
+          </div>
+        </section>
+      </>
+    )
+  }
+
   if (step === 4 && result) {
     const whatsapp = settings.company.whatsapp ? whatsappUrl(settings.company.whatsapp, requestText(result, settings.company.name)) : null
     return (
       <>
-        <SitePageHead title="تم إرسال طلبك" />
+        <SitePageHead title="تم حفظ طلبك" />
         <section className="st-section st-section--tight">
           <div className="st-wrap st-narrow">
             <div className="st-card st-done" role="status">
               <span className="st-done-icon"><CheckCircle2 size={36} aria-hidden="true" /></span>
-              <h2>استلمنا طلبك</h2>
+              <h2>حُفظ طلبك</h2>
               <p>رقم طلبك <strong className="st-ref st-num">{result.reference}</strong>. احتفظ به عند التواصل مع {settings.company.name}.</p>
               <ul className="st-done-lines">{result.lines.map(line => <li key={line.name}><span>{line.name}</span><b className="st-num">× {line.qty}</b></li>)}</ul>
               <div className="st-done-actions">
@@ -117,7 +134,7 @@ function SiteRequestForm({ initialItem, initialArea, initialQty }: SiteRequestPr
                 {settings.website.showTracking && <Link href={trackHref(result.reference)} className="st-btn st-btn-ghost st-btn-lg">تتبّع حالة الطلب</Link>}
                 <Link href="/" className="st-btn st-btn-ghost st-btn-lg">العودة إلى الرئيسية</Link>
               </div>
-              <p className="st-muted">في وضع المعاينة يُحفظ الطلب في هذا المتصفح فقط، ويظهر في «المبيعات» في لوحة التحكم. لم يُرسل إلى أي خادم.</p>
+              <p className="st-muted">حُفظ في هذا المتصفح فقط — لم يُرسل إلى أي خادم. ويظهر في «المبيعات» في لوحة التحكم على هذا الجهاز.</p>
             </div>
           </div>
         </section>

@@ -10,7 +10,7 @@ async function load(path){
 const {normalizePreferences,decodePreferences,defaults}=await load("../src/lib/preferences/definition.ts")
 const {sanitizeRecentRoutes,rememberRoute}=await load("../src/lib/recent-searches.ts")
 const {parseFormDefinition,validateValues,initialValues}=await load("../src/lib/dynamic-ui/validation.ts")
-const {normalizeActivity,decodeActivity,filterActivity,groupByDay,MAX_ACTIVITY}=await load("../src/features/activity/model.ts")
+const {normalizeActivity,decodeActivity,filterActivity,filterActivityRange,groupByDay,MAX_ACTIVITY}=await load("../src/features/activity/model.ts")
 const {formatDate,formatDateLtr}=await load("../src/lib/format.ts")
 const {sanitizePreviewState}=await load("../src/features/catalog/preview-store.ts")
 const {sanitizeBusinessState}=await load("../src/features/business/preview-store.ts")
@@ -521,6 +521,35 @@ test("activity log keeps only well-formed entries, filters and groups them",()=>
  assert.equal(groups.length,1)
  assert.equal(groups[0].label,"اليوم")
  assert.equal(groups[0].entries.length,2)
+})
+// --- TRACK 4: catalog table sort + activity date range ---
+test("catalog table sort orders by name and price, keeps unpriced items at the bottom, and orders by status",()=>{
+ const items=[
+  {id:"1",name:"ب",price_mode:"fixed",amount:"200",status:"published"},
+  {id:"2",name:"أ",price_mode:"quote",amount:null,status:"draft"},
+  {id:"3",name:"ج",price_mode:"fixed",amount:"50",status:"archived"},
+ ]
+ const order=["draft","ready","published","archived"]
+ const value=(item,key)=>key==="item"?item.name:key==="price"?(item.price_mode==="fixed"&&item.amount?Number(item.amount):null):key==="status"?order.indexOf(item.status):""
+ assert.deepEqual(sortRows(items,{key:"item",direction:"asc"},value).map(item=>item.id),["2","1","3"])
+ assert.deepEqual(sortRows(items,{key:"price",direction:"asc"},value).map(item=>item.id),["3","1","2"])
+ assert.deepEqual(sortRows(items,{key:"price",direction:"desc"},value).map(item=>item.id),["1","3","2"])
+ assert.deepEqual(sortRows(items,{key:"status",direction:"asc"},value).map(item=>item.id),["2","1","3"])
+ assert.deepEqual(sortRows(items,null,value).map(item=>item.id),["1","2","3"])
+})
+test("activity date range keeps both ends, ignores a half-filled range, and never hides the log without one",()=>{
+ const entries=[
+  {id:"d1",at:"2026-12-01T08:00:00.000Z",actor:"x",section:"sales",action:"a",summary:""},
+  {id:"d2",at:"2026-12-04T08:00:00.000Z",actor:"x",section:"sales",action:"a",summary:""},
+  {id:"d3",at:"2026-12-10T08:00:00.000Z",actor:"x",section:"sales",action:"a",summary:""},
+ ]
+ assert.deepEqual(filterActivityRange(entries,{from:"2026-12-01",to:"2026-12-04"}).map(entry=>entry.id),["d1","d2"])
+ assert.deepEqual(filterActivityRange(entries,{from:"2026-12-04",to:"2026-12-04"}).map(entry=>entry.id),["d2"])
+ assert.deepEqual(filterActivityRange(entries,{from:"2026-12-20",to:"2026-12-25"}),[])
+ assert.deepEqual(filterActivityRange(entries,null).map(entry=>entry.id),["d1","d2","d3"])
+ assert.deepEqual(filterActivityRange(entries,{from:"",to:""}).map(entry=>entry.id),["d1","d2","d3"])
+ assert.deepEqual(filterActivityRange(entries,{from:"not-a-day",to:"also-bad"}).map(entry=>entry.id),["d1","d2","d3"])
+ assert.deepEqual(filterActivityRange(entries,{from:"2026-12-04",to:""}).map(entry=>entry.id),["d2","d3"])
 })
 test("stored catalog and sales data are validated before use",()=>{
  const demo=buildDemoState()

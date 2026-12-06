@@ -2,13 +2,14 @@
 
 // Catalog workspace: products, services and bundles organised by category. The owner picks a category, fills the
 // properties that category defines, then the name, price and images. References and property identifiers are generated.
-import { useEffect, useMemo, useState, useSyncExternalStore, type CSSProperties, type FormEvent } from "react"
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type CSSProperties, type FormEvent } from "react"
 import Link from "next/link"
 import { CheckCircle2, Download, FolderTree, Image as ImageIcon, Layers, LayoutGrid, List, Lock, Package, Plus, RefreshCw, Search, Trash2, UploadCloud } from "lucide-react"
-import { PanelBadge, PanelButton, PanelEmpty, PanelField, PanelForm, PanelNote, PanelSelect, PanelSwitch, PanelTextarea } from "@/features/panel/ui"
+import { PanelBadge, PanelButton, PanelEmpty, PanelField, PanelForm, PanelModal, PanelNote, PanelSelect, PanelSwitch, PanelTextarea } from "@/features/panel/ui"
 import { usePanel } from "@/features/panel/panel-provider"
 import { PanelColumnMenu, useColumns, type PanelColumn } from "@/features/panel/columns"
 import { PanelTable } from "@/features/panel/data-table"
+import { PanelPager, useTableView } from "@/features/panel/table-ui"
 import { PanelSide, PanelSplit } from "@/features/panel/side"
 import { PanelCount } from "@/features/panel/motion"
 import { useIndicator } from "@/features/panel/use-indicator"
@@ -172,9 +173,14 @@ function CatalogPanel({ kind, newItem, openItem, remote, canEdit, requiresPasswo
 
   const categoryNames = useMemo(() => Object.fromEntries(categories.map(category => [category.id, category.name])), [categories])
   const matched = remote ? [] : filterItems(preview.items, filters, categoryNames)
+  // What each sortable column compares: the name as text, a fixed price as a number (an item «حسب الطلب» has no
+  // price, so it stays at the bottom), and the status by its place in the owner's status list. The stored order is
+  // the newest first, so clearing the sort returns to it; items carry no creation date to sort by.
+  const catalogValue = useCallback((item: CatalogItem, key: string) => key === "item" ? item.name : key === "price" ? (item.price_mode === "fixed" && item.amount ? Number(item.amount) : null) : key === "status" ? settings.statuses.findIndex(status => status.key === item.status) : "", [settings.statuses])
+  const catalogView = useTableView(matched, catalogValue, kind + ":" + JSON.stringify(filters))
   const loaded: Loaded | undefined = remote
     ? (result?.key === requestKey ? result.data : undefined)
-    : { items: matched.slice((page - 1) * 20, page * 20), page, lastPage: Math.max(1, Math.ceil(matched.length / 20)), total: matched.length, currency: settings.company.currency }
+    : { items: catalogView.rows, page: catalogView.page, lastPage: catalogView.lastPage, total: catalogView.total, currency: settings.company.currency }
   const error = remote && result?.key === requestKey ? result.error : undefined
   // Loading is derived from the last resolved response, so no state is set synchronously inside the effect.
   const loadedMedia = mediaState && mediaState.itemId === editingItemId && mediaState.token === mediaReload ? mediaState : null
@@ -395,7 +401,7 @@ function CatalogPanel({ kind, newItem, openItem, remote, canEdit, requiresPasswo
   }
   const tableColumns: PanelColumn<CatalogItem>[] = [
     {
-      key: "item", label: "العنصر", priority: 1, card: "title", locked: true,
+      key: "item", label: "العنصر", sortable: true, priority: 1, card: "title", locked: true,
       render: item => {
         const cover = coverOf(item)
         const highlights = categoryOf(item)?.fields.filter(field => field.showInList && valueLabel(item.attributes[field.key], field) !== "—") ?? []
@@ -416,9 +422,9 @@ function CatalogPanel({ kind, newItem, openItem, remote, canEdit, requiresPasswo
       },
     },
     { key: "category", label: "التصنيف", priority: 2, card: "meta", render: item => categoryOf(item)?.name ?? "—" },
-    { key: "price", label: "السعر", numeric: true, priority: 1, card: "meta", render: item => <Price item={item} /> },
+    { key: "price", label: "السعر", numeric: true, sortable: true, priority: 1, card: "meta", render: item => <Price item={item} /> },
     { key: "media", label: "الصور", numeric: true, priority: 3, card: "meta", render: item => <span className="rp-num">{mediaCount(item)}</span> },
-    { key: "status", label: "الحالة", priority: 1, card: "badge", render: item => <PanelBadge tone={statusSetting(settings, item.status).tone}>{statusSetting(settings, item.status).label}</PanelBadge> },
+    { key: "status", label: "الحالة", sortable: true, priority: 1, card: "badge", render: item => <PanelBadge tone={statusSetting(settings, item.status).tone}>{statusSetting(settings, item.status).label}</PanelBadge> },
   ]
   const columns = useColumns("catalog-" + kind, tableColumns)
   const counts = useMemo(() => Object.fromEntries(categories.map(category => [category.id, preview.items.filter(item => item.type_id === category.id).length])), [categories, preview.items])
@@ -576,9 +582,7 @@ function CatalogPanel({ kind, newItem, openItem, remote, canEdit, requiresPasswo
             <strong>{selected.length + " محدد"}</strong>
             <PanelButton size="sm" disabled={busy} onClick={() => bulkStatus("published")}>نشر</PanelButton>
             <PanelButton size="sm" variant="ghost" disabled={busy} onClick={() => bulkStatus("archived")}>أرشفة</PanelButton>
-            {confirmBulkDelete
-              ? <><PanelButton size="sm" variant="ghost" onClick={() => setConfirmBulkDelete(false)}>إلغاء</PanelButton><PanelButton size="sm" variant="danger" onClick={bulkDelete}>تأكيد الحذف</PanelButton></>
-              : <PanelButton size="sm" variant="danger" disabled={busy} onClick={() => setConfirmBulkDelete(true)}>حذف</PanelButton>}
+            <PanelButton size="sm" variant="danger" disabled={busy} onClick={() => setConfirmBulkDelete(true)}>حذف</PanelButton>
             <PanelButton size="sm" variant="ghost" onClick={() => { setSelected([]); setConfirmBulkDelete(false) }}>إلغاء التحديد</PanelButton>
           </div>
         )}
@@ -616,6 +620,8 @@ function CatalogPanel({ kind, newItem, openItem, remote, canEdit, requiresPasswo
                         columns={columns.visible}
                         rowKey={item => item.id}
                         rowLabel={item => item.name}
+                        sort={remote ? undefined : catalogView.sort}
+                        onToggleSort={remote ? undefined : catalogView.toggle}
                         activeKey={editor?.kind === "details" ? editor.item.id : undefined}
                         onOpen={item => open({ kind: "details", item })}
                         selection={remote ? undefined : { selected, onToggle: toggleSelected, onToggleAll: checked => setSelected(checked ? loaded.items.map(item => item.id) : []) }}
@@ -663,17 +669,37 @@ function CatalogPanel({ kind, newItem, openItem, remote, canEdit, requiresPasswo
                         })}
                       </div>
                     )}
-        {loaded && loaded.items.length > 0 && (
-          <div className="rp-pager">
-            <span>الصفحة {loaded.page} من {loaded.lastPage} · {loaded.total} {kindSingular[kind]}</span>
-            <div className="rp-pager-buttons">
-              <PanelButton size="sm" variant="ghost" disabled={page <= 1 || busy} onClick={() => { close(); setSelected([]); setPage(value => value - 1) }}>السابق</PanelButton>
-              <PanelButton size="sm" variant="ghost" disabled={page >= loaded.lastPage || page >= 10000 || busy} onClick={() => { close(); setSelected([]); setPage(value => value + 1) }}>التالي</PanelButton>
+        {loaded && loaded.items.length > 0 && (remote
+          ? (
+            <div className="rp-pager">
+              <span>الصفحة {loaded.page} من {loaded.lastPage} · {loaded.total} {kindSingular[kind]}</span>
+              <div className="rp-pager-buttons">
+                <PanelButton size="sm" variant="ghost" disabled={page <= 1 || busy} onClick={() => { close(); setSelected([]); setPage(value => value - 1) }}>السابق</PanelButton>
+                <PanelButton size="sm" variant="ghost" disabled={page >= loaded.lastPage || page >= 10000 || busy} onClick={() => { close(); setSelected([]); setPage(value => value + 1) }}>التالي</PanelButton>
+              </div>
             </div>
-          </div>
+          )
+          // The preview list is paged here, so the page size (10/25/50) applies; the pilot server pages its own
+          // list and takes no page size, so its pager stays server-driven.
+          : <PanelPager view={catalogView} onPage={next => { close(); setSelected([]); catalogView.setPage(next) }} onSize={size => { close(); setSelected([]); catalogView.setSize(size) }} />
         )}
       </section>
       </PanelSplit>
+      <PanelModal
+        open={confirmBulkDelete && selected.length > 0}
+        size="sm"
+        title="حذف العناصر المحددة"
+        onClose={() => setConfirmBulkDelete(false)}
+        footer={(
+          <>
+            <span className="rp-spacer" />
+            <PanelButton variant="ghost" onClick={() => setConfirmBulkDelete(false)}>إلغاء</PanelButton>
+            <PanelButton variant="danger" onClick={bulkDelete}>تأكيد الحذف</PanelButton>
+          </>
+        )}
+      >
+        <p>هل تريد حذف {selected.length} عنصر؟ لا يمكن التراجع عن الحذف.</p>
+      </PanelModal>
     </>
   )
 }

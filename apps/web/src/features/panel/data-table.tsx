@@ -3,7 +3,7 @@
 // One table for every list of the panel. It shows the columns the owner chose, in his order, sorts them, marks the
 // record that the side panel is showing, and turns each row into a card on a phone. The columns carry their own
 // priority, so a narrow table drops its least important ones before it has to scroll.
-import type { MouseEvent, ReactNode } from "react"
+import type { KeyboardEvent, MouseEvent, ReactNode } from "react"
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react"
 import type { PanelColumn } from "./columns"
 import type { SortState } from "./table"
@@ -56,6 +56,14 @@ export function PanelTable<T>({ caption, rows, columns, rowKey, sort = null, onT
     onOpen(row)
   }
   const label = (row: T) => "تحديد " + (rowLabel?.(row) ?? "السجل")
+  // A row that opens a record opens from the keyboard too: Enter or Space, with the same focus ring as any other
+  // control. A key pressed on a control inside the row does that control's own work instead.
+  const activate = (row: T) => (event: KeyboardEvent<HTMLElement>) => {
+    if (!onOpen || (event.key !== "Enter" && event.key !== " ") || (event.target as HTMLElement).closest("button, a, input, label, select")) return
+    event.preventDefault()
+    onOpen(row)
+  }
+  const openLabel = (row: T) => "فتح " + (rowLabel?.(row) ?? "السجل")
   return (
     <>
       <div className="rp-table-wrap">
@@ -72,7 +80,7 @@ export function PanelTable<T>({ caption, rows, columns, rowKey, sort = null, onT
             {rows.map(row => {
               const id = rowKey(row)
               return (
-                <tr key={id} data-active={activeKey === id || undefined} data-clickable={onOpen ? true : undefined} onClick={open(row)}>
+                <tr key={id} data-active={activeKey === id || undefined} data-clickable={onOpen ? true : undefined} onClick={open(row)} tabIndex={onOpen ? 0 : undefined} role={onOpen ? "button" : undefined} aria-label={onOpen ? openLabel(row) : undefined} onKeyDown={activate(row)}>
                   {selection && <td className="rp-pick"><input type="checkbox" aria-label={label(row)} checked={selection.selected.includes(id)} onChange={() => selection.onToggle(id)} /></td>}
                   {columns.map(column => <td key={column.key} className={column.numeric ? "rp-num" : undefined} data-priority={column.priority ?? 1}>{column.render(row)}</td>)}
                   {actions && <td className="rp-actions"><div className="rp-row-actions">{actions(row)}</div></td>}
@@ -86,7 +94,7 @@ export function PanelTable<T>({ caption, rows, columns, rowKey, sort = null, onT
         {rows.map(row => {
           const id = rowKey(row)
           return (
-            <article key={id} className="rp-row-card" data-active={activeKey === id || undefined} data-clickable={onOpen ? true : undefined} onClick={open(row)}>
+            <article key={id} className="rp-row-card" data-active={activeKey === id || undefined} data-clickable={onOpen ? true : undefined} onClick={open(row)} tabIndex={onOpen ? 0 : undefined} role={onOpen ? "button" : undefined} aria-label={onOpen ? openLabel(row) : undefined} onKeyDown={activate(row)}>
               <div className="rp-row-card-head">
                 {selection && <label className="rp-check"><input type="checkbox" aria-label={label(row)} checked={selection.selected.includes(id)} onChange={() => selection.onToggle(id)} /></label>}
                 <div className="rp-row-card-title">{title?.render(row)}</div>

@@ -257,7 +257,7 @@ export function HomePage() {
             ? <PanelButton size="sm" variant="soft" onClick={loadPreviewDemo}>تحميل بيانات تجريبية</PanelButton>
             : <PanelButton size="sm" variant="ghost" onClick={clearPreviewDemo}><Trash2 size={15} />مسح بيانات المعاينة</PanelButton>}
         >
-          البيانات المعروضة مؤقتة داخل هذا التبويب ولا تُرسل إلى الخادم. الإعدادات والتصنيفات تُحفظ في المتصفح، أما العناصر والطلبات والعملاء فتزول عند إعادة تحميل الصفحة.
+          البيانات المعروضة محفوظة في هذا المتصفح فقط ولا تُرسل إلى أي خادم، وتبقى بعد إعادة تحميل الصفحة. احتفظ بنسخة احتياطية من «الإعدادات ← البيانات» قبل مسح بيانات المتصفح أو الانتقال إلى جهاز آخر.
         </PanelNote>
       )}
       {pilot && session.state === "guest" && <PanelNote tone="gold" title="سجّل الدخول" action={<Link href="/identity" className="rp-btn rp-btn-soft rp-btn-sm">تسجيل الدخول</Link>}>تظهر أرقام الكتالوج بعد الدخول إلى التجربة المحلية.</PanelNote>}

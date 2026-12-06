@@ -91,7 +91,7 @@ export function SiteTrack({ initialReference }: { initialReference?: string }) {
               <p className="st-muted">في وضع المعاينة تُعرض الطلبات المحفوظة في هذا المتصفح فقط.</p>
             </div>
           ) : (
-            <p className="st-card st-track-missing" role="alert">لم نجد طلباً بهذا الرقم المرجعي وهذا الهاتف. تأكد من الرقم (مثال: RQ-0001) ورقم الهاتف الذي سُجّل به الطلب.</p>
+            <p className="st-card st-track-missing" role="alert">لم نجد طلباً بهذا الرقم المرجعي وهذا الهاتف. تأكد من الرقم (مثال: RQ-0001) ورقم الهاتف الذي سُجّل به الطلب. في وضع المعاينة نبحث في الطلبات المحفوظة في هذا المتصفح فقط؛ طلب أُرسل من جهاز آخر لا يظهر هنا.</p>
           ))}
         </div>
       </section>

@@ -2,7 +2,7 @@
 
 // Sales: customer requests and price quotes. In the design preview the data is temporary and stays in the browser;
 // the backend connection for this section comes after the owner approves the structure.
-import { useCallback, useMemo, useState, type CSSProperties, type FormEvent } from "react"
+import { useCallback, useMemo, useRef, useState, type CSSProperties, type FormEvent } from "react"
 import Link from "next/link"
 import { ClipboardList, Download, FileText, MessageCircle, Plus, Printer, Search, Trash2 } from "lucide-react"
 import { PanelBadge, PanelButton, PanelEmpty, PanelField, PanelForm, PanelModal, PanelNote, PanelSelect, PanelTextarea } from "@/features/panel/ui"
@@ -11,7 +11,7 @@ import { PanelPager, useTableView } from "@/features/panel/table-ui"
 import { PanelColumnMenu, useColumns, type PanelColumn } from "@/features/panel/columns"
 import { PanelTable } from "@/features/panel/data-table"
 import { PanelSide, PanelSplit } from "@/features/panel/side"
-import { PanelCount } from "@/features/panel/motion"
+import { PanelCount, PanelStatusSwap, flashRow } from "@/features/panel/motion"
 import { useIndicator } from "@/features/panel/use-indicator"
 import { formatDate, formatDateLtr } from "@/lib/format"
 import { datedName, downloadCsv } from "@/lib/download"
@@ -77,6 +77,7 @@ function SalesWorkspace({ tab, reference, newQuote }: { tab: "requests" | "quote
   })
   const [notice, setNotice] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const detailsRef = useRef<HTMLElement | null>(null)
   // The panel beside the list can be widened to the whole width; a form always takes it.
   const [wide, setWide] = useState(false)
   const tabsMarker = useIndicator<HTMLElement>('[aria-current="page"]', tab)
@@ -130,14 +131,16 @@ function SalesWorkspace({ tab, reference, newQuote }: { tab: "requests" | "quote
   function setRequestStatus(request: SaleRequest, next: RequestStatus) {
     updateBusiness(current => ({ ...current, requests: current.requests.map(entry => entry.id === request.id ? { ...entry, status: next } : entry) }))
     setEditor({ kind: "request-details", request: { ...request, status: next } })
+    flashRow(detailsRef.current)
     recordActivity("sales", "تغيير حالة طلب", request.reference + ": " + requestStatusLabels[request.status] + " ← " + requestStatusLabels[next])
-    toast("success", "تم تحديث حالة الطلب.")
+    toast("success", "أصبح الطلب «" + requestStatusLabels[next] + "».")
   }
   function setQuoteStatus(quote: Quote, next: QuoteStatus) {
     updateBusiness(current => ({ ...current, quotes: current.quotes.map(entry => entry.id === quote.id ? { ...entry, status: next } : entry) }))
     setEditor({ kind: "quote-details", quote: { ...quote, status: next } })
+    flashRow(detailsRef.current)
     recordActivity("sales", "تغيير حالة عرض سعر", quote.reference + ": " + quoteStatusLabels[quote.status] + " ← " + quoteStatusLabels[next])
-    toast("success", "تم تحديث حالة عرض السعر.")
+    toast("success", "أصبح عرض السعر «" + quoteStatusLabels[next] + "».")
   }
   function removeRequest(request: SaleRequest) {
     updateBusiness(current => ({ ...current, requests: current.requests.filter(entry => entry.id !== request.id), quotes: current.quotes.map(quote => quote.request_id === request.id ? { ...quote, request_id: null } : quote) }))
@@ -181,6 +184,7 @@ function SalesWorkspace({ tab, reference, newQuote }: { tab: "requests" | "quote
     })
     if (!opened) { toast("danger", "تعذر فتح نافذة الطباعة. اسمح بالنوافذ المنبثقة لهذا الموقع ثم أعد المحاولة."); return }
     recordActivity("sales", "طباعة عرض سعر", quote.reference + " — " + quote.customer_name)
+    toast("success", "فُتح عرض السعر في تبويب جديد؛ اختر الطابعة أو «حفظ كملف PDF» من نافذة الطباعة.")
   }
   const requestMessage = (request: SaleRequest) => "مرحباً " + request.customer_name + "، بخصوص طلبكم رقم " + request.reference + " لدى " + company + "، نود متابعة التفاصيل."
   const quoteMessage = (quote: Quote) => "مرحباً " + quote.customer_name + "، نرسل لكم عرض السعر رقم " + quote.reference + " من " + company + ". الإجمالي: " + money(quoteTotal(quote), currency) + (quote.valid_until ? ". صالح حتى " + quote.valid_until : "") + "."
@@ -254,10 +258,10 @@ function SalesWorkspace({ tab, reference, newQuote }: { tab: "requests" | "quote
         {editor?.kind === "quote" && <QuoteForm key={editor.quote?.id ?? editor.from?.id ?? "new"} quote={editor.quote} from={editor.from} currency={currency} onSave={input => saveQuote(input, editor.quote, editor.from)} />}
         {editor?.kind === "request-details" && liveRequest && (
           <>
-            <section className="rp-section">
+            <section className="rp-section" ref={element => { detailsRef.current = element }}>
               <div className="rp-card-head">
                 <div><h3>{liveRequest.customer_name}</h3><p className="rp-num">{liveRequest.phone}</p></div>
-                <PanelBadge tone={requestTone(liveRequest.status)}>{requestStatusLabels[liveRequest.status]}</PanelBadge>
+                <PanelStatusSwap statusKey={liveRequest.status}><PanelBadge tone={requestTone(liveRequest.status)}>{requestStatusLabels[liveRequest.status]}</PanelBadge></PanelStatusSwap>
               </div>
               <dl className="rp-dl">
                 <div><dt>رقم الطلب</dt><dd className="rp-num">{liveRequest.reference}</dd></div>
@@ -301,10 +305,10 @@ function SalesWorkspace({ tab, reference, newQuote }: { tab: "requests" | "quote
         )}
         {editor?.kind === "quote-details" && liveQuote && (
           <>
-            <section className="rp-section">
+            <section className="rp-section" ref={element => { detailsRef.current = element }}>
               <div className="rp-card-head">
                 <div><h3>{liveQuote.customer_name}</h3><p className="rp-num">{liveQuote.phone}</p></div>
-                <PanelBadge tone={quoteTone(liveQuote.status)}>{quoteStatusLabels[liveQuote.status]}</PanelBadge>
+                <PanelStatusSwap statusKey={liveQuote.status}><PanelBadge tone={quoteTone(liveQuote.status)}>{quoteStatusLabels[liveQuote.status]}</PanelBadge></PanelStatusSwap>
               </div>
               <dl className="rp-dl">
                 <div><dt>رقم العرض</dt><dd className="rp-num">{liveQuote.reference}</dd></div>
