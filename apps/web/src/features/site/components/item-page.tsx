@@ -10,11 +10,14 @@ import { whatsappUrl } from "@/features/business/model"
 import { areaCount, coverImage, findItem, hasFixedPrice, itemViews, kindPlural, kindRoute, propertyRows } from "../model"
 import { ItemGallery } from "./item-gallery"
 import { ContactBand, FaqList, ItemCard, ItemThumb, PriceTag, SectionHead, SiteGuard, SiteMessage } from "./site-ui"
+import { useDetailTransition } from "./card-detail-transition"
 
 export function SiteItem({ id }: { id: string }) {
   const settings = useSettings()
   const state = usePreviewState()
   const view = findItem(settings, state, id)
+  // The names this page's picture and title carry when the visitor arrived from the card; null otherwise.
+  const transition = useDetailTransition(view?.item.id ?? "")
   if (!view) return <SiteMessage title="هذا العنصر غير متاح" text="ربما أُوقف نشره أو تغيّر. تصفح الخدمات والمنتجات من الصفحة الرئيسية." />
   const { kind, item, category, media } = view
   const page = kind === "product" ? "products" : kind === "service" ? "services" : "bundles"
@@ -37,8 +40,8 @@ export function SiteItem({ id }: { id: string }) {
             <span aria-hidden="true">/</span>
             <span aria-current="page">{item.name}</span>
           </nav>
-          <div className="st-detail">
-            <div className="st-gallery">
+          <div className="st-detail st-detail-enter">
+            <div className="st-gallery" style={transition ? { viewTransitionName: transition.image } : undefined}>
               <ItemGallery images={images} name={item.name} fallback={<ItemThumb kind={kind} item={item} />} />
               {videos.map(video => {
                 const embed = videoEmbedUrl(video.url)
@@ -54,7 +57,7 @@ export function SiteItem({ id }: { id: string }) {
             </div>
             <div className="st-detail-info">
               {category && <Link href={kindRoute[kind] + "/" + category.id} className="st-chip">{category.name}</Link>}
-              <h1>{item.name}</h1>
+              <h1 style={transition ? { viewTransitionName: transition.title } : undefined}>{item.name}</h1>
               {item.name_en && <p className="st-en" dir="ltr" lang="en">{item.name_en}</p>}
               <PriceTag item={item} large />
               {item.description && <p className="st-detail-text">{item.description}</p>}
