@@ -24,15 +24,19 @@ export function ServiceGuide() {
   const [area, setArea] = useState("")
   const [priced, setPriced] = useState<boolean | null>(null)
   const heading = useRef<HTMLHeadingElement>(null)
-  const started = useRef(false)
-  // Every step has its own heading element, so the focus moves to it after the step has changed, not before, and
-  // not on the first render: the visitor starts on the first question without the page moving the focus by itself.
+  // Focus follows a step change only when the visitor caused it (a tap on an option, Next/Back, restart).
+  // A plain "skip the first render" flag is not enough: in development React runs this effect twice on
+  // mount, so the flag was already set on the second run and the page jumped to the guide on every load
+  // (scrollY ~2000, focus on the guide heading, hero out of view). The flag below is set only inside
+  // go(), so a mount — however many times its effects run — never moves focus or scroll.
+  const focusOnStep = useRef(false)
   useEffect(() => {
-    if (!started.current) { started.current = true; return }
+    if (!focusOnStep.current) return
+    focusOnStep.current = false
     heading.current?.focus()
   }, [step])
   if (categories.length === 0 || services.length === 0) return null
-  const go = (next: number) => setStep(next)
+  const go = (next: number) => { focusOnStep.current = true; setStep(next) }
   const chosen = categories.find(view => view.category.id === category)?.category
   const covered = area.trim() ? matchCoverage(settings.coverage, area) : null
   const results = step === 4 ? guideServices(services, category, priced === true).slice(0, MAX_RESULTS) : []
