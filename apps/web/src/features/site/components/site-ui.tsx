@@ -136,13 +136,16 @@ export function ItemThumb({ kind, item, cover }: { kind: CatalogKind; item: Cata
   return <span className="st-thumb-icon"><SiteIconView icon={iconFor(category?.name ?? "", kind)} size={34} /></span>
 }
 
-export function ItemCard({ kind, item, cover }: { kind: CatalogKind; item: CatalogItem; cover?: CatalogMedia }) {
+/** One catalog item as a card. In a comparison strip (`compare`) it shows up to three key properties, a larger
+ *  price and the one primary action, so services and bundles can be weighed side by side; everywhere else it
+ *  keeps its two properties and its small navy action. The price is the fixed amount, or «حسب الطلب». */
+export function ItemCard({ kind, item, cover, compare }: { kind: CatalogKind; item: CatalogItem; cover?: CatalogMedia; compare?: boolean }) {
   const settings = useSettings()
   const category = settings.categories[kind].find(entry => entry.id === item.type_id)
-  const rows = propertyRows(category, item).slice(0, 2)
+  const rows = propertyRows(category, item).slice(0, compare ? 3 : 2)
   const href = "/item/" + item.id
   return (
-    <article className="st-card st-item">
+    <article className={"st-card st-item" + (compare ? " st-item--compare" : "")}>
       <Link href={href} className="st-item-media" aria-label={item.name}><ItemThumb kind={kind} item={item} cover={cover} /></Link>
       <div className="st-item-body">
         {category && <span className="st-chip">{category.name}</span>}
@@ -151,7 +154,7 @@ export function ItemCard({ kind, item, cover }: { kind: CatalogKind; item: Catal
         {rows.length > 0 && <ul className="st-tags">{rows.map(row => <li key={row.label}><span>{row.label}:</span> {row.value}</li>)}</ul>}
         <div className="st-item-foot">
           <PriceTag item={item} />
-          <Link href={"/request?item=" + item.id} className="st-btn st-btn-navy st-btn-sm">اطلب الآن</Link>
+          <Link href={"/request?item=" + item.id} className={compare ? "st-btn st-btn-primary" : "st-btn st-btn-navy st-btn-sm"}>اطلب الآن</Link>
         </div>
       </div>
     </article>
@@ -312,11 +315,11 @@ export function WhyGrid({ items }: { items: WebsiteWhy[] }) {
 }
 
 /** Direct links to the service categories, so a visitor reaches the right page from the first screen. */
-export function QuickLinks({ views }: { views: CategoryView[] }) {
+export function QuickLinks({ views, limit = 6 }: { views: CategoryView[]; limit?: number }) {
   if (views.length === 0) return null
   return (
     <nav className="st-quick" aria-label="وصول سريع إلى الخدمات">
-      {views.slice(0, 6).map(view => (
+      {views.slice(0, limit).map(view => (
         <Link key={view.category.id} href={kindRoute.service + "/" + view.category.id}>
           <SiteIconView icon={iconFor(view.category.name, "service")} size={16} />
           {view.category.name}

@@ -48,6 +48,14 @@ export function SiteServices() {
                 : <div className="st-grid st-grid--3">{shown.map(entry => <ItemCard key={entry.item.id} kind="service" item={entry.item} cover={coverImage(entry.media)} />)}</div>}
         </div>
       </section>
+      {!searching && all.length > 0 && (
+        <section className="st-section st-section--white" aria-label="مقارنة سريعة بين الخدمات">
+          <div className="st-wrap">
+            <SectionHead eyebrow="مقارنة سريعة" title="قارن بين الخدمات قبل أن تختار" text="السعر وأهم ثلاث خصائص لكل خدمة، وزر طلب واضح." />
+            <div className="st-grid st-grid--3 st-compare">{all.slice(0, 3).map(entry => <ItemCard key={entry.item.id} kind="service" item={entry.item} cover={coverImage(entry.media)} compare />)}</div>
+          </div>
+        </section>
+      )}
       {!searching && settings.website.showGuide && categories.length > 0 && (
         <section className="st-section st-section--white">
           <div className="st-wrap st-narrow">

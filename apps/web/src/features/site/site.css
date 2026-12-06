@@ -2,10 +2,19 @@
    Scoped under .site so the panel, diagnostics and identity routes keep their styles.
    Owner decision 2026-12-04: the look stays, with 44px touch targets on the phone, required marks and field errors.
    Owner order 2026-12-05 (panel, then site, then server): one motion system — 120/200/300/450ms, transform and
-   opacity only (the height of an open answer is the one exception), a full stop under reduced motion. See ADR-0028. */
+   opacity only (the height of an open answer is the one exception), a full stop under reduced motion. See ADR-0028.
+   UNIFIED TOKENS (Track 1, 2026-12-06 — shared with the panel in features/panel/panel.css):
+   font 'Cairo', system-ui, -apple-system, 'Segoe UI', sans-serif; spacing 4/8/12/16/20/24/32/48px
+   (--st-space-*); ink #0f1136, body #3a3f63, muted #5b6182; primary action solid #9a5a06, white text,
+   46px tall, 14px radius, hover #7c4a05 (white on #9a5a06 = 5.47:1, on hover 7.40:1); field 46px, 12px
+   radius, 1px border, 4px gold focus ring. Contrast measured with a WCAG relative-luminance script
+   (node, no library): muted #5b6182 5.49:1 on #f6f4ee / 6.04:1 on white; gold-deep #9a5a06 5.47:1 on
+   white / 4.97:1 on #f6f4ee; placeholder darkened #9a9fb8 (2.62:1) to #5b6182 (6.04:1). Section character
+   comes from content, icons and colour signals only — no per-section palettes. */
 
 .site {
   --st-font: 'Cairo', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --st-space-1: 4px; --st-space-2: 8px; --st-space-3: 12px; --st-space-4: 16px; --st-space-5: 20px; --st-space-6: 24px; --st-space-7: 32px; --st-space-8: 48px;
   --st-ease: cubic-bezier(.22, 1, .36, 1);
   /* One motion scale for the whole site: 120ms for a press, 200ms for a colour, 300ms for a marker, 450ms for an entrance. */
   --st-dur-1: 120ms;
@@ -71,8 +80,9 @@
 .st-lead { font-size: 19px; color: var(--st-ink-2); max-width: 62ch; }
 .st-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 20px; border-radius: var(--st-radius-sm); border: 1px solid transparent; font-size: 15px; font-weight: 800; white-space: nowrap; transition: background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out, transform 150ms ease-out; }
 .st-btn:active { transform: scale(.98); }
-.st-btn-primary { background: linear-gradient(135deg, #f7c46b, var(--st-gold)); color: #1c1203; box-shadow: 0 14px 28px -16px rgba(184, 106, 8, .9), inset 0 1px 0 rgba(255, 255, 255, .5); }
-.st-btn-primary:hover { background: linear-gradient(135deg, #f2b958, #e28a1f); }
+/* One primary action, the same as the panel (.rp-btn-primary): solid gold-deep, white text, 46px, 14px radius. */
+.st-btn-primary { background: var(--st-gold-deep); color: #fff; box-shadow: 0 14px 28px -16px rgba(154, 90, 6, .9), inset 0 1px 0 rgba(255, 255, 255, .25); }
+.st-btn-primary:hover { background: #7c4a05; }
 .st-btn-navy { background: linear-gradient(135deg, var(--st-navy-2), var(--st-navy)); color: #fff; box-shadow: 0 14px 28px -18px rgba(15, 17, 54, .9); }
 .st-btn-navy:hover { background: linear-gradient(135deg, var(--st-navy), #080a24); }
 .st-btn-ghost { background: var(--st-surface); border-color: var(--st-line-2); color: var(--st-ink); }
@@ -243,6 +253,14 @@ html:has(.site) { scroll-padding-top: 96px; }
 .st-plan-list b { font-weight: 800; }
 .st-plan .st-btn { margin-top: auto; }
 
+/* ---------- comparison strip: the same ItemCard, with up to three key properties, a larger price and the
+   one primary action, so services and bundles can be weighed side by side. ---------- */
+.st-compare { align-items: stretch; }
+.st-item--compare { border-top: 4px solid var(--st-gold); }
+.st-item--compare .st-price { font-size: 18px; }
+.st-item--compare .st-item-foot { align-items: center; }
+.st-item--compare .st-item-foot .st-btn { min-height: 46px; }
+
 /* ---------- trust, reviews, steps, questions, coverage ---------- */
 .st-trust { display: flex; gap: 16px; padding: 24px; }
 .st-trust-icon { width: 50px; height: 50px; flex: none; display: grid; place-items: center; border-radius: 16px; background: var(--st-green-soft); color: var(--st-green); }
@@ -385,10 +403,10 @@ html:has(.site) { scroll-padding-top: 96px; }
 .st-qty output { min-width: 28px; text-align: center; font-weight: 800; }
 .st-field { display: grid; gap: 6px; }
 .st-field > span { font-size: 14px; font-weight: 700; color: var(--st-ink-2); }
-.st-field :is(input, textarea, select) { width: 100%; min-height: 48px; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--st-line-2); background: var(--st-surface); font-size: 16px; outline: none; transition: border-color 150ms ease-out, box-shadow 150ms ease-out; }
+.st-field :is(input, textarea, select) { width: 100%; min-height: 46px; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--st-line-2); background: var(--st-surface); font-size: 16px; outline: none; transition: border-color 150ms ease-out, box-shadow 150ms ease-out; }
 .st-field textarea { min-height: 110px; resize: vertical; }
 .st-field :is(input, textarea, select):focus { border-color: var(--st-gold); box-shadow: 0 0 0 4px var(--st-gold-soft); }
-.st-field :is(input, textarea)::placeholder { color: #9a9fb8; }
+.st-field :is(input, textarea)::placeholder { color: var(--st-ink-3); }
 /* Required fields say so in words; an invalid field keeps what the visitor typed and gets one short reason under it. */
 .st-req { margin-inline-start: 4px; color: var(--st-danger); }
 .st-req-text { margin-inline-start: 4px; font-size: 13px; font-style: normal; font-weight: 600; color: var(--st-ink-3); }
@@ -512,6 +530,12 @@ html:has(.site) { scroll-padding-top: 96px; }
   .st-steps, .st-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .st-footer-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .st-summary { position: static; }
+  /* Touch targets at tablet widths too (701–1024px), not only on the phone: the small button, the view
+     switch, the order menu, the search clear button and the quantity buttons are all 44px tall here. */
+  .st-btn-sm, .st-view button, .st-seg button, .st-sort select, .st-preview-btn { min-height: 44px; }
+  .st-search input { height: 44px; }
+  .st-search button, .st-qty button { width: 44px; height: 44px; min-height: 44px; }
+  .st-link, .st-cat h3 a, .st-cat-list li a, .st-hero-contact a, .st-map-link, .st-terms summary, .st-crumbs a { min-height: 44px; }
 }
 @media (max-width: 700px) {
   .site { padding-bottom: 74px; }
@@ -716,3 +740,21 @@ html:has(.site) { scroll-padding-top: 96px; }
   .st-crumbs a { min-width: 44px; }
   .st-option { min-height: 44px; }
 }
+
+/* ---------- UI-ROUND motion (Track 2) ---------- */
+/* The press of a site button keeps its 2% shrink but answers on the 120ms step of the motion scale. */
+.site .st-btn { transition: background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out, transform var(--st-dur-1) ease-out; }
+/* A detail page arrives with its picture and its title rising once (300ms); the title follows the picture by 60ms.
+   This is also the fallback when the card -> detail transition cannot run: the page still fades in. */
+.st-detail-enter .st-gallery, .st-detail-enter .st-detail-info { animation: st-rise var(--st-dur-3) var(--st-ease) both; }
+.st-detail-enter .st-detail-info { animation-delay: 60ms; }
+/* Card -> detail: the picture and the title morph over the 300ms step, the same step as the page fade. */
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 300ms; }
+::view-transition-group(*) { animation-duration: 300ms; }
+/* While a card -> detail transition runs, the page fade and the detail entrance wait: the transition itself
+   carries the page. The page that arrived through the transition keeps its entrance off, so it never fades
+   in twice; the next page is a fresh element and fades in as usual. */
+html[data-vt="true"] .st-main { animation: none; }
+.st-main[data-vt-done] { animation: none; }
+html[data-vt="true"] .st-detail-enter .st-gallery, html[data-vt="true"] .st-detail-enter .st-detail-info,
+.st-main[data-vt-done] .st-detail-enter .st-gallery, .st-main[data-vt-done] .st-detail-enter .st-detail-info { animation: none; }
