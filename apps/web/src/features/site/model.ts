@@ -2,7 +2,7 @@
 // nothing here invents company facts — every statement comes from the owner's settings or from the catalog.
 // This module has no runtime imports so the Node test suite can load it; other modules are imported for types only.
 import type { AttributeValue, CatalogField, CatalogItem, CatalogKind, CatalogMedia } from "@/features/catalog/model"
-import type { Category, Company, PanelSettings, WebsitePageId } from "@/features/settings/model"
+import type { Category, Company, DisplayLimits, PanelSettings, WebsitePageId } from "@/features/settings/model"
 import type { PreviewState } from "@/features/catalog/preview-store"
 import type { SaleRequest } from "@/features/business/model"
 
@@ -44,6 +44,32 @@ export const siteCaseSlot = (id: string) => "site-case-" + id
 /** The media of one website slot, in the owner's order. */
 export function slotMedia(state: PreviewState, slot: string): CatalogMedia[] {
   return [...(state.service.media[slot] ?? [])].sort((a, b) => a.sort_order - b.sort_order)
+}
+
+/** One display limit as the owner set it in «الموقع ← الرئيسية ← حدود العرض» (defaults: 4 منتجات، 3 باقات، 5 أسئلة، 6 روابط). */
+export function displayLimit(settings: PanelSettings, key: keyof DisplayLimits): number {
+  return settings.website.displayLimits[key]
+}
+
+/** Whether a hero-button target has anything to show: a list page with nothing published, or works with no case,
+ *  hides the second button instead of sending the visitor to an empty page. */
+export function heroTargetAvailable(settings: PanelSettings, state: PreviewState, target: string): boolean {
+  if (target === "/services") return categoryViews(settings, state, "service").length > 0
+  if (target === "/products") return itemViews(settings, state, "product").length > 0
+  if (target === "/bundles") return itemViews(settings, state, "bundle").length > 0
+  if (target === "/works") return caseViews(settings, state).length > 0
+  return true
+}
+
+/** The hero buttons as the owner wrote them: the first always shows, the second only when it has words and its
+ *  target has something to show. */
+export function heroButtons(settings: PanelSettings, state: PreviewState): { primary: { label: string; href: string }; secondary: { label: string; href: string } | null } {
+  const secondary = settings.website.heroSecondaryLabel.trim()
+    ? heroTargetAvailable(settings, state, settings.website.heroSecondaryTarget)
+      ? { label: settings.website.heroSecondaryLabel, href: settings.website.heroSecondaryTarget }
+      : null
+    : null
+  return { primary: { label: settings.website.heroPrimaryLabel, href: settings.website.heroPrimaryTarget }, secondary }
 }
 
 /** The picture or video the owner put in the hero; nothing when he put none or switched it off. */

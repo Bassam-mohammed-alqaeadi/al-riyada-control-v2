@@ -2,17 +2,18 @@
 
 // The cards of the home page, arranged by the owner: dragged into a new order, moved with the arrow buttons, or
 // hidden and shown again. The arrangement is kept with the other local preview preferences.
-import { Fragment, useMemo, type ReactNode } from "react"
+import { Fragment, useMemo, useState, type ReactNode } from "react"
 import { ArrowDown, ArrowUp, Eye, EyeOff, GripVertical } from "lucide-react"
 import { arrange, emptyArrangement, isDefaultArrangement, withHidden, withMoved } from "./arrangement"
 import { useArrangement } from "./columns"
-import { PanelButton } from "./ui"
+import { PanelButton, PanelModal } from "./ui"
 import { SortableList } from "./sortable-lazy"
 
 export type WidgetItem = { id: string; title: string; span?: 1 | 2 | 3; content: ReactNode }
 
 export function WidgetBoard({ widgets, editing, onDone }: { widgets: readonly WidgetItem[]; editing: boolean; onDone: () => void }) {
   const [stored, save] = useArrangement("home")
+  const [confirmReset, setConfirmReset] = useState(false)
   const ids = widgets.map(widget => widget.id)
   const arranged = useMemo(() => arrange(widgets, widget => widget.id, stored), [widgets, stored])
   const visible = arranged.filter(entry => !entry.hidden)
@@ -53,11 +54,19 @@ export function WidgetBoard({ widgets, editing, onDone }: { widgets: readonly Wi
           <strong>ترتيب البطاقات</strong>
           <span>اسحب البطاقة من مقبضها أو استخدم أزرار الأسهم، وأخفِ ما لا تحتاجه. يُحفظ الترتيب في هذا المتصفح.</span>
           <div className="rp-row-actions">
-            <PanelButton size="sm" variant="ghost" disabled={isDefault} onClick={() => save(emptyArrangement)}>الترتيب الافتراضي</PanelButton>
+            <PanelButton size="sm" variant="ghost" disabled={isDefault} onClick={() => setConfirmReset(true)}>الترتيب الافتراضي</PanelButton>
             <PanelButton size="sm" onClick={onDone}>تم</PanelButton>
           </div>
         </div>
       )}
+      <PanelModal
+        open={confirmReset}
+        title="الترتيب الافتراضي لبطاقات الرئيسية"
+        onClose={() => setConfirmReset(false)}
+        footer={<><PanelButton size="sm" variant="ghost" onClick={() => setConfirmReset(false)}>إلغاء</PanelButton><PanelButton size="sm" variant="danger" onClick={() => { setConfirmReset(false); save(emptyArrangement) }}>الترتيب الافتراضي</PanelButton></>}
+      >
+        <p>ستعود بطاقات الصفحة الرئيسية إلى ترتيبها الافتراضي وتظهر كلها، وتُحفظ في هذا المتصفح فوراً.</p>
+      </PanelModal>
       {editing
         ? (
           <SortableList

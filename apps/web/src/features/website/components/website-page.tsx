@@ -17,7 +17,8 @@ import type { MediaKind } from "@/features/catalog/model"
 import { useAccess } from "@/features/team/store"
 import { recordActivity } from "@/features/activity/store"
 import { useSettings, mutateSettings } from "@/features/settings/store"
-import { CATALOG_KINDS, INSECT_MODES, LOCKED_PAGES, MAX_CASES, MAX_FAQ, MAX_REVIEWS, MAX_STATS, MAX_STEPS, MAX_WHY, WEBSITE_PAGE_IDS, WEBSITE_TABS, insectModeLabels, moveSetting, validateWebsite, websitePageLabels, type Website, type WebsiteCase, type WebsiteFaq, type WebsitePageId, type WebsiteReview, type WebsiteStat, type WebsiteStep, type WebsiteTab, type WebsiteWhy } from "@/features/settings/model"
+import { PanelSaved, useSavedFlag } from "@/features/panel/motion"
+import { CATALOG_KINDS, DISPLAY_LIMITS, HERO_CTA_TARGETS, INSECT_MODES, LOCKED_PAGES, MAX_CASES, MAX_FAQ, MAX_REVIEWS, MAX_STATS, MAX_STEPS, MAX_WHY, WEBSITE_PAGE_IDS, WEBSITE_TABS, heroCtaTargetLabels, insectModeLabels, moveSetting, validateWebsite, websitePageLabels, type Website, type WebsiteCase, type WebsiteFaq, type WebsitePageId, type WebsiteReview, type WebsiteStat, type WebsiteStep, type WebsiteTab, type WebsiteWhy } from "@/features/settings/model"
 
 const entryId = () => crypto.randomUUID().replace(/-/g, "").slice(0, 10)
 const limit = (message: string) => `الحد الأقصى ${message}.`
@@ -39,6 +40,7 @@ export function WebsitePage({ tab }: { tab: WebsiteTab }) {
   const [base, setBase] = useState(settings.website)
   const [draft, setDraft] = useState<Website>(settings.website)
   const [error, setError] = useState<string | null>(null)
+  const { saved: justSaved, markSaved } = useSavedFlag()
   const [mediaBusy, setMediaBusy] = useState(false)
   const tabsMarker = useIndicator<HTMLElement>('[aria-current="page"]', tab)
   const insectsMarker = useIndicator<HTMLDivElement>('[aria-pressed="true"]', draft.insects)
@@ -48,6 +50,9 @@ export function WebsitePage({ tab }: { tab: WebsiteTab }) {
   if (access === "none") return <PanelEmpty icon={<Globe size={30} />} title="لا تملك صلاحية الوصول إلى «الموقع الإلكتروني»" description="تواصل مع مالك اللوحة لمنحك صلاحية العرض." />
   const editable = access === "edit"
   const company = settings.company
+  // The draft differs from the last saved website settings: show it, and let the owner save or drop it.
+  const dirty = JSON.stringify(draft) !== JSON.stringify(settings.website)
+  function discardDraft() { setDraft(settings.website); setError(null) }
   const published = (kind: "product" | "service" | "bundle") => catalog[kind].items.filter(item => item.status === "published").length
   const patch = (next: Partial<Website>) => setDraft(current => ({ ...current, ...next }))
   const listActions = <T extends { id: string }>(list: T[], set: (next: T[]) => void, max: number, unit: string, blank: T) => ({
@@ -132,8 +137,9 @@ export function WebsitePage({ tab }: { tab: WebsiteTab }) {
     // A case the owner deleted takes its two pictures with it; the media of the other cases stays.
     for (const entry of settings.website.cases) if (!draft.cases.some(kept => kept.id === entry.id)) clearSlotMedia(siteCaseSlot(entry.id))
     setError(null)
+    markSaved()
     recordActivity("website", "حفظ محتوى الموقع", stepLabels[tab].title)
-    toast("success", saved ? "تم حفظ إعدادات الموقع." : "تم الحفظ لهذه الجلسة فقط؛ المتصفح لا يسمح بالتخزين الدائم.")
+    toast("success", saved ? "حُفظ في هذا المتصفح فقط — لم يُرسل إلى أي خادم." : "تم الحفظ لهذه الجلسة فقط؛ المتصفح لا يسمح بالتخزين الدائم.")
   }
 
   return (
@@ -151,6 +157,11 @@ export function WebsitePage({ tab }: { tab: WebsiteTab }) {
       </nav>
       <PanelForm className="rp-page" onSubmit={submit}>
         {error && <PanelNote tone="danger" action={<PanelButton size="sm" variant="ghost" onClick={() => setError(null)}>إخفاء</PanelButton>}>{error}</PanelNote>}
+        {dirty && editable && (
+          <PanelNote tone="gold" title="تعديلات غير محفوظة" action={<><PanelButton size="sm" variant="ghost" onClick={discardDraft}>تجاهل التعديلات</PanelButton><PanelButton size="sm" type="submit">حفظ التعديلات</PanelButton></>}>
+            ما غيّرته هنا لم يُحفظ بعد، ولن يظهر في معاينة الموقع حتى تحفظه. التجاهل يعيد آخر ما حُفظ. ملفات الصور والفيديو تُحفظ فور رفعها.
+          </PanelNote>
+        )}
 
         {tab === "pages" && (
           <>
@@ -178,7 +189,7 @@ export function WebsitePage({ tab }: { tab: WebsiteTab }) {
               <PanelNote tone="info">الصفحة المخفية تختفي من قائمة الموقع ورابطها، ولا يحذف ذلك محتواها. صفحة «أعمالنا» لا تظهر في القائمة إلا إذا أضفت فيها حالة واحدة على الأقل بصورتيها.</PanelNote>
             </section>
             <section className="rp-card rp-card-pad rp-section">
-              <div className="rp-card-head"><div><h2>معاينة الموقع</h2><p>يفتح الموقع في هذا التبويب، فتبقى البيانات المؤقتة التي أدخلتها متاحة.</p></div><Link href="/" className="rp-btn rp-btn-primary"><ExternalLink size={16} />فتح الموقع</Link></div>
+              <div className="rp-card-head"><div><h2>معاينة الموقع</h2><p>يفتح الموقع في هذا التبويب، فتبقى البيانات المؤقتة التي أدخلتها متاحة.</p></div><Link href="/" className="rp-btn rp-btn-primary"><ExternalLink size={16} />فتح معاينة الموقع</Link></div>
               <dl className="rp-dl">
                 {CATALOG_KINDS.map(kind => <div key={kind}><dt>{kind === "product" ? "منتجات منشورة" : kind === "service" ? "خدمات منشورة" : "باقات منشورة"}</dt><dd className="rp-num">{published(kind)}</dd></div>)}
                 <div><dt>مناطق التغطية</dt><dd className="rp-num">{settings.coverage.length}</dd></div>
@@ -199,9 +210,32 @@ export function WebsitePage({ tab }: { tab: WebsiteTab }) {
               <label className="rp-check"><input type="checkbox" checked={draft.showPrices} disabled={!editable} onChange={event => patch({ showPrices: event.target.checked })} />إظهار الأسعار في صفحات المنتجات والخدمات</label>
             </section>
             <section className="rp-card rp-card-pad rp-section">
+              <div className="rp-card-head"><div><h2>أزرار الواجهة</h2><p>الزران تحت العنوان في الصفحة الرئيسية. غيّر نص كل زر ووجهته من صفحات الموقع نفسه.</p></div></div>
+              <div className="rp-form-grid">
+                <PanelField label="نص الزر الرئيسي" value={draft.heroPrimaryLabel} maxLength={40} required disabled={!editable} onChange={event => patch({ heroPrimaryLabel: event.target.value })} />
+                <PanelSelect label="وجهة الزر الرئيسي" value={draft.heroPrimaryTarget} disabled={!editable} onChange={event => patch({ heroPrimaryTarget: event.target.value as Website["heroPrimaryTarget"] })}>
+                  {HERO_CTA_TARGETS.map(target => <option key={target} value={target}>{heroCtaTargetLabels[target]}</option>)}
+                </PanelSelect>
+                <PanelField label="نص الزر الثاني (اختياري)" value={draft.heroSecondaryLabel} maxLength={40} disabled={!editable} placeholder="اتركه فارغاً لإخفاء الزر الثاني" onChange={event => patch({ heroSecondaryLabel: event.target.value })} />
+                <PanelSelect label="وجهة الزر الثاني" value={draft.heroSecondaryTarget} disabled={!editable} onChange={event => patch({ heroSecondaryTarget: event.target.value as Website["heroSecondaryTarget"] })}>
+                  {HERO_CTA_TARGETS.map(target => <option key={target} value={target}>{heroCtaTargetLabels[target]}</option>)}
+                </PanelSelect>
+              </div>
+              <PanelNote tone="info">الزر الثاني لا يظهر للزائر إن كانت وجهته صفحة بلا محتوى منشور (خدمات بلا عناصر منشورة مثلاً)، حتى لو كتبت نصاً له.</PanelNote>
+            </section>
+            <section className="rp-card rp-card-pad rp-section">
               <div className="rp-card-head"><div><h2>أقسام الصفحة الرئيسية</h2><p>رتّب الأقسام التي تظهر تحت الواجهة، أو أخفِ ما لا تحتاجه. يُحفظ الترتيب مع بقية إعدادات الموقع.</p></div></div>
               <HomeSectionsEditor value={draft.homeSections} onChange={homeSections => patch({ homeSections })} disabled={!editable} />
               <PanelNote tone="info">الواجهة في أعلى الصفحة وشريط «جاهزون لخدمتك» في آخرها يبقيان دائماً. القسم الذي لا محتوى له لا يظهر للزائر حتى لو كان ظاهراً هنا.</PanelNote>
+            </section>
+            <section className="rp-card rp-card-pad rp-section">
+              <div className="rp-card-head"><div><h2>حدود العرض في الصفحة الرئيسية</h2><p>كم يعرض الموقع من كل قائمة في الرئيسية. التقييمات والأرقام لها حدها من عدد ما أدخلته (حتى 12 تقييماً وحتى 4 أرقام).</p></div></div>
+              <div className="rp-form-grid">
+                <PanelField label="منتجات في الرئيسية" type="number" value={draft.displayLimits.homeProducts} min={DISPLAY_LIMITS.homeProducts.min} max={DISPLAY_LIMITS.homeProducts.max} disabled={!editable} hint="بين 1 و12، الافتراضي 4." onChange={event => patch({ displayLimits: { ...draft.displayLimits, homeProducts: Number(event.target.value) } })} />
+                <PanelField label="باقات في الرئيسية" type="number" value={draft.displayLimits.homeBundles} min={DISPLAY_LIMITS.homeBundles.min} max={DISPLAY_LIMITS.homeBundles.max} disabled={!editable} hint="بين 1 و12، الافتراضي 3." onChange={event => patch({ displayLimits: { ...draft.displayLimits, homeBundles: Number(event.target.value) } })} />
+                <PanelField label="أسئلة في الرئيسية" type="number" value={draft.displayLimits.homeFaq} min={DISPLAY_LIMITS.homeFaq.min} max={DISPLAY_LIMITS.homeFaq.max} disabled={!editable} hint="بين 1 و10، الافتراضي 5. كل الأسئلة في صفحة الأسئلة." onChange={event => patch({ displayLimits: { ...draft.displayLimits, homeFaq: Number(event.target.value) } })} />
+                <PanelField label="روابط الوصول السريع" type="number" value={draft.displayLimits.quickLinks} min={DISPLAY_LIMITS.quickLinks.min} max={DISPLAY_LIMITS.quickLinks.max} disabled={!editable} hint="بين 1 و12، الافتراضي 6. روابط تصنيفات الخدمات تحت الواجهة." onChange={event => patch({ displayLimits: { ...draft.displayLimits, quickLinks: Number(event.target.value) } })} />
+              </div>
             </section>
             <section className="rp-card rp-card-pad rp-section">
               <div className="rp-card-head"><div><h2>خطوات الطلب</h2><p>تظهر في الصفحة الرئيسية وصفحة الخدمات. احذفها كلها إن لم ترغب في عرضها.</p></div>{editable && <PanelButton size="sm" variant="ghost" onClick={steps.add}><Plus size={15} />إضافة خطوة</PanelButton>}</div>
@@ -399,7 +433,7 @@ export function WebsitePage({ tab }: { tab: WebsiteTab }) {
           </>
         )}
 
-        {editable && <div className="rp-page-actions"><PanelButton type="submit">حفظ إعدادات الموقع</PanelButton></div>}
+        {editable && <div className="rp-page-actions"><PanelSaved show={justSaved} /><PanelButton type="submit">حفظ إعدادات الموقع</PanelButton></div>}
       </PanelForm>
     </>
   )

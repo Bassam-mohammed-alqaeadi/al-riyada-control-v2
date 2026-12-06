@@ -993,3 +993,104 @@ test("preferences keep the arrangement of cards and columns within their limits"
  assert.equal(Object.keys(normalizePreferences({tables:[]}).tables).length,0)
  assert.deepEqual(normalizePreferences({home:"none"}).home,{order:[],hidden:[]})
 })
+
+// ---- TRACK 3 (UI round): display limits and hero buttons are owner settings, saved in this browser ----
+const {DISPLAY_LIMITS,DEFAULT_DISPLAY_LIMITS,DEFAULT_HERO_PRIMARY_LABEL,DEFAULT_HERO_SECONDARY_LABEL,HERO_CTA_TARGETS}=settings
+const {displayLimit,heroButtons,heroTargetAvailable}=site
+test("display limits keep the old numbers by default and clamp what the owner types",()=>{
+ const d=defaultSettings()
+ assert.deepEqual(d.website.displayLimits,DEFAULT_DISPLAY_LIMITS)
+ assert.deepEqual(DEFAULT_DISPLAY_LIMITS,{homeProducts:4,homeBundles:3,homeFaq:5,quickLinks:6})
+ // Settings saved before display limits existed take the defaults, so the site looks the same as before.
+ assert.deepEqual(normalizeSettings({version:2,website:{}}).website.displayLimits,DEFAULT_DISPLAY_LIMITS)
+ assert.deepEqual(normalizeSettings({version:2}).website.displayLimits,DEFAULT_DISPLAY_LIMITS)
+ const stored=normalizeSettings({version:2,website:{displayLimits:{homeProducts:0,homeBundles:99,homeFaq:2.5,quickLinks:"6"}}}).website.displayLimits
+ assert.deepEqual(stored,{homeProducts:1,homeBundles:12,homeFaq:5,quickLinks:6})
+ const kept=normalizeSettings({version:2,website:{displayLimits:{homeProducts:8,homeBundles:1,homeFaq:10,quickLinks:2}}}).website.displayLimits
+ assert.deepEqual(kept,{homeProducts:8,homeBundles:1,homeFaq:10,quickLinks:2})
+ for(const [key,rule] of Object.entries(DISPLAY_LIMITS)){
+  assert.ok(rule.min>=1&&rule.max>=rule.min&&rule.default>=rule.min&&rule.default<=rule.max,key)
+ }
+ // A v1 file keeps what the owner entered and gains the default limits.
+ const old=decodeSettings(JSON.stringify({version:1,company:{name:"شركة"},website:{heroTitle:"عنواني"}}))
+ assert.equal(old.website.heroTitle,"عنواني")
+ assert.deepEqual(old.website.displayLimits,DEFAULT_DISPLAY_LIMITS)
+})
+test("hero buttons keep their defaults, accept only pages of this site, and hide an empty second button",()=>{
+ const d=defaultSettings()
+ assert.equal(d.website.heroPrimaryLabel,DEFAULT_HERO_PRIMARY_LABEL)
+ assert.equal(d.website.heroPrimaryTarget,"/request")
+ assert.equal(d.website.heroSecondaryLabel,DEFAULT_HERO_SECONDARY_LABEL)
+ assert.equal(d.website.heroSecondaryTarget,"/services")
+ assert.deepEqual([...HERO_CTA_TARGETS],["/request","/services","/products","/bundles","/contact","/faq","/about","/works","/track"])
+ const stored=normalizeSettings({version:2,website:{heroPrimaryLabel:"",heroPrimaryTarget:"https://evil.test",heroSecondaryLabel:"x".repeat(41),heroSecondaryTarget:"/nope"}}).website
+ assert.equal(stored.heroPrimaryLabel,DEFAULT_HERO_PRIMARY_LABEL)
+ assert.equal(stored.heroPrimaryTarget,"/request")
+ assert.equal(stored.heroSecondaryLabel,"")
+ assert.equal(stored.heroSecondaryTarget,"/services")
+ const custom=normalizeSettings({version:2,website:{heroPrimaryLabel:"تواصل معنا",heroPrimaryTarget:"/contact",heroSecondaryLabel:"",heroSecondaryTarget:"/bundles"}}).website
+ assert.equal(custom.heroPrimaryLabel,"تواصل معنا")
+ assert.equal(custom.heroPrimaryTarget,"/contact")
+ assert.equal(custom.heroSecondaryLabel,"")
+ assert.equal(custom.heroSecondaryTarget,"/bundles")
+ assert.ok(validateWebsite({...d.website,heroPrimaryLabel:"",heroPrimaryTarget:"/request"}))
+ assert.ok(validateWebsite({...d.website,heroPrimaryLabel:"x".repeat(41)}))
+ assert.ok(validateWebsite({...d.website,heroPrimaryTarget:"/evil"}))
+ assert.ok(validateWebsite({...d.website,heroSecondaryLabel:"x".repeat(41)}))
+ assert.ok(validateWebsite({...d.website,displayLimits:{...d.website.displayLimits,homeProducts:0}}))
+ assert.ok(validateWebsite({...d.website,displayLimits:{...d.website.displayLimits,homeFaq:11}}))
+ assert.ok(validateWebsite({...d.website,displayLimits:{...d.website.displayLimits,quickLinks:2.5}}))
+ assert.equal(validateWebsite({...d.website,displayLimits:{...d.website.displayLimits,homeProducts:12,homeBundles:1,homeFaq:10,quickLinks:1}}),null)
+})
+test("saved settings round-trip through storage and the home page reads the owner's limits and buttons",()=>{
+ const changed=normalizeSettings({version:2,website:{displayLimits:{homeProducts:2,homeBundles:1,homeFaq:1,quickLinks:1},heroPrimaryLabel:"اطلب الآن",heroPrimaryTarget:"/request",heroSecondaryLabel:"",heroSecondaryTarget:"/services"}})
+ // What the store writes to localStorage (JSON) reads back identical: a reload keeps the owner's choices.
+ assert.deepEqual(decodeSettings(JSON.stringify(changed)),changed)
+ assert.equal(displayLimit(changed,"homeProducts"),2)
+ assert.equal(displayLimit(changed,"homeBundles"),1)
+ assert.equal(displayLimit(changed,"homeFaq"),1)
+ assert.equal(displayLimit(changed,"quickLinks"),1)
+ assert.equal(displayLimit(defaultSettings(),"homeProducts"),4)
+ const buttons=heroButtons(changed,siteState)
+ assert.deepEqual(buttons.primary,{label:"اطلب الآن",href:"/request"})
+ assert.equal(buttons.secondary,null)
+ // The second button shows only when it has words and its page has something published.
+ const withServices={...siteSettings,website:{...siteSettings.website,heroSecondaryLabel:"تصفح الخدمات",heroSecondaryTarget:"/services"}}
+ assert.deepEqual(heroButtons(withServices,siteState).secondary,{label:"تصفح الخدمات",href:"/services"})
+ assert.equal(heroButtons(withServices,{...siteState,service:{items:[],media:{}}}).secondary,null)
+ assert.equal(heroTargetAvailable(defaultSettings(),siteState,"/products"),true)
+ assert.equal(heroTargetAvailable(defaultSettings(),siteState,"/bundles"),false)
+ assert.equal(heroTargetAvailable(defaultSettings(),siteState,"/works"),false)
+ assert.equal(heroTargetAvailable(defaultSettings(),siteState,"/request"),true)
+ assert.equal(heroTargetAvailable(defaultSettings(),siteState,"/contact"),true)
+})
+
+
+// ---- UI-ROUND motion (Track 2): transition names and the reduced-motion gate ----
+// The helpers live in a client file (it imports react and next/navigation), which the data: URL loader cannot
+// resolve, and the helpers themselves use no import: this block loads only them, with the file's import lines
+// dropped before transpiling. The rest of the module has no top-level side effect.
+async function loadPure(path){
+ const source=fs.readFileSync(new URL(path,import.meta.url),"utf8")
+ const stripped=source.split("\n").filter(line=>!/^import\s/.test(line)).join("\n")
+ const js=ts.transpileModule(stripped,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText
+ return import("data:text/javascript;base64,"+Buffer.from(js).toString("base64"))
+}
+const {itemTransitionName,motionReduced,viewTransitionAllowed}=await loadPure("../src/features/site/use-reveal.ts")
+test("card -> detail transition names are unique per item and part",()=>{
+ assert.equal(itemTransitionName("abc","image"),"item-image-abc")
+ assert.equal(itemTransitionName("abc","title"),"item-title-abc")
+ assert.notEqual(itemTransitionName("abc","image"),itemTransitionName("def","image"))
+ assert.notEqual(itemTransitionName("abc","image"),itemTransitionName("abc","title"))
+})
+test("motion is reduced by the device setting or the panel setting",()=>{
+ assert.equal(motionReduced({deviceReduced:false,setting:"system"}),false)
+ assert.equal(motionReduced({deviceReduced:true,setting:"system"}),true)
+ assert.equal(motionReduced({deviceReduced:false,setting:"reduced"}),true)
+ assert.equal(motionReduced({deviceReduced:true,setting:"reduced"}),true)
+})
+test("a card -> detail transition runs only with the API and motion on",()=>{
+ assert.equal(viewTransitionAllowed({supported:true,reducedMotion:false}),true)
+ assert.equal(viewTransitionAllowed({supported:false,reducedMotion:false}),false)
+ assert.equal(viewTransitionAllowed({supported:true,reducedMotion:true}),false)
+})

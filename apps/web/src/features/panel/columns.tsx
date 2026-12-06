@@ -2,10 +2,10 @@
 
 // Table columns the owner controls: which ones are shown and in what order. The choice is kept with the other local
 // preview preferences, per table, as plain identifiers; a column the stored choice does not mention keeps its place.
-import { Fragment, useMemo, type ReactNode } from "react"
+import { Fragment, useMemo, useState, type ReactNode } from "react"
 import { Columns3, GripVertical, RotateCcw } from "lucide-react"
 import { arrange, emptyArrangement, isDefaultArrangement, withHidden, withMoved } from "./arrangement"
-import { PanelButton } from "./ui"
+import { PanelButton, PanelModal } from "./ui"
 import { PanelMenu, useMenuClose } from "./menu"
 import { SortableList } from "./sortable-lazy"
 import type { DragHandle, ItemState } from "./sortable"
@@ -58,6 +58,7 @@ export function useColumns<T>(table: string, columns: readonly PanelColumn<T>[])
 function ColumnMenuContent<T>({ table, columns }: { table: string; columns: readonly PanelColumn<T>[] }) {
   const state = useColumns(table, columns)
   const close = useMenuClose()
+  const [confirmReset, setConfirmReset] = useState(false)
   const items = state.all.map(entry => ({ id: entry.id, entry }))
   const row = (entry: (typeof items)[number]["entry"], handle?: DragHandle, node?: ItemState["node"]) => (
     <div className="rp-colmenu-item" {...node}>
@@ -81,9 +82,17 @@ function ColumnMenuContent<T>({ table, columns }: { table: string; columns: read
       {!state.isDefault && (
         <>
           <div className="rp-menu-sep" />
-          <button type="button" className="rp-menu-item" onClick={() => { state.reset(); close() }}><RotateCcw size={15} aria-hidden="true" />إعادة الترتيب الافتراضي</button>
+          <button type="button" className="rp-menu-item" onClick={() => setConfirmReset(true)}><RotateCcw size={15} aria-hidden="true" />إعادة الترتيب الافتراضي</button>
         </>
       )}
+      <PanelModal
+        open={confirmReset}
+        title="إعادة ترتيب الأعمدة الافتراضي"
+        onClose={() => setConfirmReset(false)}
+        footer={<><PanelButton size="sm" variant="ghost" onClick={() => setConfirmReset(false)}>إلغاء</PanelButton><PanelButton size="sm" variant="danger" onClick={() => { setConfirmReset(false); state.reset(); close() }}>إعادة الترتيب</PanelButton></>}
+      >
+        <p>ستعود أعمدة هذا الجدول إلى ترتيبها الافتراضي وتظهر كلها، وتُحفظ في هذا المتصفح فوراً.</p>
+      </PanelModal>
     </>
   )
 }

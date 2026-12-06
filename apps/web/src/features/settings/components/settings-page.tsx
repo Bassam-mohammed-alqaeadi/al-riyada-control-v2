@@ -5,7 +5,7 @@
 import { useRef, useState, type FormEvent } from "react"
 import Link from "next/link"
 import { ArrowDown, ArrowUp, Download, MapPin, Monitor, Moon, Plus, RotateCcw, Settings2, Sun, Trash2, Upload } from "lucide-react"
-import { PanelBadge, PanelButton, PanelEmpty, PanelField, PanelForm, PanelNote, PanelSelect, PanelTextarea } from "@/features/panel/ui"
+import { PanelBadge, PanelButton, PanelEmpty, PanelField, PanelForm, PanelModal, PanelNote, PanelSelect, PanelTextarea } from "@/features/panel/ui"
 import { usePanel } from "@/features/panel/panel-provider"
 import { useIndicator } from "@/features/panel/use-indicator"
 import { usePreferences, updatePreferences } from "@/lib/preferences/store"
@@ -26,7 +26,7 @@ import { mutateSettings, resetSettings, useSettings } from "../store"
 const sectionInfo = Object.fromEntries([adminHome, ...adminSections].map(section => [section.id, section])) as Record<PanelSettings["sections"][number]["id"], typeof adminHome>
 const shortcutLabels: Record<ShortcutId, string> = { "add-product": "إضافة منتج", "add-service": "إضافة خدمة", "add-bundle": "إضافة باقة", categories: "تصنيفات الكتالوج", company: "بيانات الشركة", coverage: "مناطق التغطية" }
 const tones: BadgeTone[] = ["neutral", "warn", "info", "success", "danger", "gold"]
-const saved = (ok: boolean) => ok ? "تم حفظ الإعدادات." : "تم الحفظ لهذه الجلسة فقط؛ المتصفح لا يسمح بالتخزين الدائم."
+const saved = (ok: boolean) => ok ? "حُفظ في هذا المتصفح فقط — لم يُرسل إلى أي خادم." : "تم الحفظ لهذه الجلسة فقط؛ المتصفح لا يسمح بالتخزين الدائم."
 
 function Choice({ label, value, options, onChange }: { label: string; value: string; options: { value: string; label: string; icon?: typeof Sun }[]; onChange: (value: string) => void }) {
   const marker = useIndicator<HTMLDivElement>('[aria-pressed="true"]', value)
@@ -71,6 +71,11 @@ export function SettingsPage({ tab, pilot }: { tab: SettingsTab; pilot: boolean 
   const saveState = usePreviewSaveState()
   if (access === "none") return <PanelEmpty icon={<Settings2 size={30} />} title="لا تملك صلاحية الوصول إلى «الإعدادات»" description="تواصل مع مالك اللوحة لمنحك صلاحية العرض." />
   const editable = access === "edit"
+  // What the owner typed but has not saved yet: the forms below show it, and let him save or drop it.
+  const companyDirty = JSON.stringify(company) !== JSON.stringify(settings.company)
+  const statusesDirty = JSON.stringify(statuses) !== JSON.stringify(settings.statuses)
+  function discardCompany() { setCompany(settings.company); setCompanyError(null) }
+  function discardStatuses() { setStatuses(settings.statuses); setStatusError(null) }
   const counts: Record<string, number> = {}
   for (const item of preview[kind].items) counts[item.type_id] = (counts[item.type_id] ?? 0) + 1
 
@@ -138,6 +143,13 @@ export function SettingsPage({ tab, pilot }: { tab: SettingsTab; pilot: boolean 
     recordActivity("data", "استعادة نسخة احتياطية", "استُعيدت البيانات من ملف بتاريخ " + when + ": " + counts.items + " عنصر، " + counts.requests + " طلب.")
     toast("success", "تمت استعادة النسخة الاحتياطية.")
   }
+  function doResetAll() {
+    setConfirmReset(false)
+    setCompany(defaultSettings().company)
+    setStatuses(defaultSettings().statuses)
+    recordActivity("settings", "إعادة ضبط الإعدادات", "أُعيدت الإعدادات إلى الوضع الافتراضي.")
+    toast("info", resetSettings() ? "أُعيدت الإعدادات إلى الوضع الافتراضي، وحُفظ ذلك في هذا المتصفح فقط." : "تعذر حفظ الإعدادات في هذا المتصفح.")
+  }
   const order = <T extends { id: string }>(list: T[], id: string, direction: -1 | 1, apply: (next: T[]) => void) => {
     const next = moveSetting(list, id, direction)
     if (next !== list) apply(next)
@@ -166,6 +178,7 @@ export function SettingsPage({ tab, pilot }: { tab: SettingsTab; pilot: boolean 
         <PanelForm className="rp-card rp-card-pad rp-section" onSubmit={saveCompany}>
           <div className="rp-card-head"><div><h2>بيانات الشركة</h2><p>تظهر في لوحة التحكم وفي الموقع الإلكتروني ورسائل واتساب.</p></div></div>
           {companyError && <PanelNote tone="danger" action={<PanelButton size="sm" variant="ghost" onClick={() => setCompanyError(null)}>إخفاء</PanelButton>}>{companyError}</PanelNote>}
+          {companyDirty && editable && <PanelNote tone="gold" title="تعديلات غير محفوظة">ما غيّرته في بيانات الشركة لم يُحفظ بعد. التجاهل يعيد آخر ما حُفظ.</PanelNote>}
           <div className="rp-form-grid">
             <PanelField label="اسم الشركة" value={company.name} required maxLength={160} disabled={!editable} onChange={event => setCompany({ ...company, name: event.target.value })} />
             <PanelField label="الوصف المختصر" value={company.tagline} maxLength={160} disabled={!editable} onChange={event => setCompany({ ...company, tagline: event.target.value })} />
@@ -178,7 +191,7 @@ export function SettingsPage({ tab, pilot }: { tab: SettingsTab; pilot: boolean 
             <PanelField label="ملاحظة الضريبة (اختياري)" value={company.taxNote} maxLength={300} disabled={!editable} onChange={event => setCompany({ ...company, taxNote: event.target.value })} />
           </div>
           <PanelTextarea label="شروط البيع والتسليم (اختياري)" value={company.terms} maxLength={2000} disabled={!editable} onChange={event => setCompany({ ...company, terms: event.target.value })} />
-          {editable && <div className="rp-page-actions"><PanelButton type="submit">حفظ بيانات الشركة</PanelButton></div>}
+          {editable && <div className="rp-page-actions">{companyDirty && <PanelButton type="button" variant="ghost" onClick={discardCompany}>تجاهل التعديلات</PanelButton>}<PanelButton type="submit">حفظ بيانات الشركة</PanelButton></div>}
         </PanelForm>
       )}
       {tab === "coverage" && (
@@ -260,6 +273,7 @@ export function SettingsPage({ tab, pilot }: { tab: SettingsTab; pilot: boolean 
         <section className="rp-card rp-card-pad rp-section">
           <div className="rp-card-head"><div><h2>حالات عناصر الكتالوج</h2><p>سمِّ الحالات بما يناسب عملك، واختر ما يتاح منها عند إضافة عنصر. المسودة والمنشور أساسيتان.</p></div></div>
           {statusError && <PanelNote tone="danger" action={<PanelButton size="sm" variant="ghost" onClick={() => setStatusError(null)}>إخفاء</PanelButton>}>{statusError}</PanelNote>}
+          {statusesDirty && editable && <PanelNote tone="gold" title="تعديلات غير محفوظة">ما غيّرته في الحالات لم يُحفظ بعد. التجاهل يعيد آخر ما حُفظ.</PanelNote>}
           <ul className="rp-order rp-order--rich">
             {statuses.map((status, index) => (
               <li key={status.key}>
@@ -272,7 +286,7 @@ export function SettingsPage({ tab, pilot }: { tab: SettingsTab; pilot: boolean 
               </li>
             ))}
           </ul>
-          {editable && <div className="rp-page-actions"><PanelButton onClick={saveStatuses}>حفظ الحالات</PanelButton></div>}
+          {editable && <div className="rp-page-actions">{statusesDirty && <PanelButton variant="ghost" onClick={discardStatuses}>تجاهل التعديلات</PanelButton>}<PanelButton onClick={saveStatuses}>حفظ الحالات</PanelButton></div>}
         </section>
       )}
       {tab === "data" && (
@@ -294,12 +308,6 @@ export function SettingsPage({ tab, pilot }: { tab: SettingsTab; pilot: boolean 
               {editable && <input ref={backupInput} type="file" accept="application/json,.json" className="rp-sr" tabIndex={-1} onChange={event => { const file = event.target.files?.[0]; event.target.value = ""; void pickBackup(file) }} />}
             </div>
             {restoreError && <PanelNote tone="danger" action={<PanelButton size="sm" variant="ghost" onClick={() => setRestoreError(null)}>إخفاء</PanelButton>}>{restoreError}</PanelNote>}
-            {restore && (
-              <div className="rp-cat-confirm">
-                <p>{(() => { const counts = backupCounts(restore); return "سيحل محتوى الملف محل كل البيانات الحالية في هذا المتصفح: " + counts.items + " عنصر، " + counts.customers + " عميل، " + counts.requests + " طلب، " + counts.quotes + " عرض سعر، " + counts.members + " عضو. لا يمكن التراجع عن ذلك." })()}</p>
-                <div className="rp-row-actions"><PanelButton size="sm" variant="ghost" onClick={() => setRestore(null)}>إلغاء</PanelButton><PanelButton size="sm" variant="danger" onClick={confirmRestore}>استعادة الآن</PanelButton></div>
-              </div>
-            )}
           </section>
           <section className="rp-card rp-card-pad rp-section">
             <div className="rp-card-head"><div><h2>حالة الحفظ</h2><p>أين تُحفظ البيانات الآن.</p></div></div>
@@ -323,12 +331,26 @@ export function SettingsPage({ tab, pilot }: { tab: SettingsTab; pilot: boolean 
           <section className="rp-card rp-card-pad rp-section">
             <div className="rp-card-head"><div><h2>إعادة الضبط</h2><p>يعيد كل إعدادات اللوحة إلى الوضع الافتراضي، ولا يحذف تفضيلات العرض.</p></div></div>
             <PanelNote tone="info">تُحفظ الإعدادات في هذا المتصفح فقط. عند ربط الخادم ستُحفظ مع حسابك وتظهر لكل من له صلاحية.</PanelNote>
-            {editable && (confirmReset
-              ? <div className="rp-cat-confirm"><p>هل تريد إعادة جميع الإعدادات إلى الوضع الافتراضي؟ ستفقد التصنيفات وبيانات الشركة المضافة.</p><div className="rp-row-actions"><PanelButton size="sm" variant="ghost" onClick={() => setConfirmReset(false)}>إلغاء</PanelButton><PanelButton size="sm" variant="danger" onClick={() => { setConfirmReset(false); setCompany(defaultSettings().company); setStatuses(defaultSettings().statuses); recordActivity("settings", "إعادة ضبط الإعدادات", "أُعيدت الإعدادات إلى الوضع الافتراضي."); toast("info", resetSettings() ? "أُعيدت الإعدادات إلى الوضع الافتراضي." : "تعذر حفظ الإعدادات في هذا المتصفح.") }}><RotateCcw size={15} />إعادة الضبط</PanelButton></div></div>
-              : <PanelButton variant="danger" onClick={() => setConfirmReset(true)}><RotateCcw size={16} />استعادة الإعدادات الافتراضية</PanelButton>)}
+            {editable && <PanelButton variant="danger" onClick={() => setConfirmReset(true)}><RotateCcw size={16} />استعادة الإعدادات الافتراضية</PanelButton>}
           </section>
         </div>
       )}
+      <PanelModal
+        open={confirmReset}
+        title="استعادة الإعدادات الافتراضية"
+        onClose={() => setConfirmReset(false)}
+        footer={<><PanelButton size="sm" variant="ghost" onClick={() => setConfirmReset(false)}>إلغاء</PanelButton><PanelButton size="sm" variant="danger" onClick={doResetAll}><RotateCcw size={15} />إعادة الضبط</PanelButton></>}
+      >
+        <p>سيُستبدل كل ما يلي بالإعدادات الافتراضية: التصنيفات وخصائصها، وبيانات الشركة، ومناطق التغطية، وأقسام اللوحة واختصاراتها، وأسماء الحالات وتوافرها، ومحتوى الموقع كله. لا يمس ذلك تفضيلات العرض، ولا عناصر الكتالوج ولا المبيعات ولا العملاء ولا سجل النشاط. لا يمكن التراجع عن ذلك إلا باستعادة نسخة احتياطية.</p>
+      </PanelModal>
+      <PanelModal
+        open={restore !== null}
+        title="استعادة نسخة احتياطية"
+        onClose={() => setRestore(null)}
+        footer={<><PanelButton size="sm" variant="ghost" onClick={() => setRestore(null)}>إلغاء</PanelButton><PanelButton size="sm" variant="danger" onClick={confirmRestore}>استعادة الآن</PanelButton></>}
+      >
+        <p>{restore && (() => { const counts = backupCounts(restore); return "سيحل محتوى الملف محل كل البيانات الحالية في هذا المتصفح: " + counts.items + " عنصر، " + counts.customers + " عميل، " + counts.requests + " طلب، " + counts.quotes + " عرض سعر، " + counts.members + " عضو. لا يمكن التراجع عن ذلك." })()}</p>
+      </PanelModal>
     </>
   )
 }

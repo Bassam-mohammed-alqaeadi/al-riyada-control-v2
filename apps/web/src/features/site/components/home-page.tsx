@@ -8,7 +8,7 @@ import { ArrowLeft, CheckCircle2, ClipboardList, MapPin, MessageCircle, Phone } 
 import { useSettings } from "@/features/settings/store"
 import { usePreviewState } from "@/features/catalog/use-preview"
 import { whatsappUrl } from "@/features/business/model"
-import { areaCount, categoryViews, contactLinks, coverImage, heroMedia, insectsOnPage, itemViews } from "../model"
+import { areaCount, categoryViews, contactLinks, coverImage, displayLimit, heroButtons, heroMedia, insectsOnPage, itemViews } from "../model"
 import { CoverageChecker } from "./coverage-checker"
 import { HeroMedia } from "./hero-media"
 import { InsectLayer } from "./insect-layer"
@@ -29,7 +29,8 @@ export function SiteHome() {
   const title = website.heroTitle.trim() || company.name + (company.tagline ? " " + company.tagline : "")
   const { tel } = contactLinks(company)
   const whatsapp = company.whatsapp ? whatsappUrl(company.whatsapp, "مرحباً " + company.name + "، أرغب في الاستفسار عن خدماتكم.") : null
-  const shown = products.slice(0, 4)
+  const shown = products.slice(0, displayLimit(settings, "homeProducts"))
+  const heroCtas = heroButtons(settings, state)
   const hero = heroMedia(settings, state)
   // Every section the owner knows: how it looks, or nothing at all when there is nothing to show in it.
   const section = (white: boolean) => "st-section" + (white ? " st-section--white" : "")
@@ -70,7 +71,7 @@ export function SiteHome() {
       <section className={section(white)} id="bundles">
         <div className="st-wrap">
           <SectionHead eyebrow="الباقات والعقود" title="باقات جاهزة بسعر واضح" action={<Link href="/bundles" className="st-link">كل الباقات <ArrowLeft size={16} aria-hidden="true" /></Link>} />
-          <div className="st-grid st-grid--3">{bundles.slice(0, 3).map(view => <PlanCard key={view.item.id} view={view} />)}</div>
+          <div className="st-grid st-grid--3">{bundles.slice(0, displayLimit(settings, "homeBundles")).map(view => <PlanCard key={view.item.id} view={view} />)}</div>
         </div>
       </section>
     ) : null,
@@ -103,7 +104,7 @@ export function SiteHome() {
       <section className={section(white)}>
         <div className="st-wrap st-narrow">
           <SectionHead eyebrow="الأسئلة الشائعة" title="إجابات سريعة" action={<Link href="/faq" className="st-link">كل الأسئلة <ArrowLeft size={16} aria-hidden="true" /></Link>} />
-          <FaqList items={website.faq.slice(0, 5)} />
+          <FaqList items={website.faq.slice(0, displayLimit(settings, "homeFaq"))} />
         </div>
       </section>
     ) : null,
@@ -125,8 +126,8 @@ export function SiteHome() {
             {website.heroSubtitle && <p className="st-lead">{website.heroSubtitle}</p>}
             {website.promise && <p className="st-promise"><CheckCircle2 size={20} aria-hidden="true" />{website.promise}</p>}
             <div className="st-hero-actions">
-              <Link href="/request" className="st-btn st-btn-primary st-btn-lg">اطلب خدمة الآن<ArrowLeft size={18} aria-hidden="true" /></Link>
-              {services.length > 0 && <Link href="/services" className="st-btn st-btn-on-dark st-btn-lg">تصفح الخدمات</Link>}
+              <Link href={heroCtas.primary.href} className="st-btn st-btn-primary st-btn-lg">{heroCtas.primary.label}<ArrowLeft size={18} aria-hidden="true" /></Link>
+              {heroCtas.secondary && <Link href={heroCtas.secondary.href} className="st-btn st-btn-on-dark st-btn-lg">{heroCtas.secondary.label}</Link>}
             </div>
             {(tel || whatsapp) && (
               <div className="st-hero-contact">
@@ -139,13 +140,13 @@ export function SiteHome() {
               {whatsapp && <li><MessageCircle size={17} aria-hidden="true" />متابعة عبر واتساب</li>}
               {settings.coverage.length > 0 && <li><MapPin size={17} aria-hidden="true" />نخدم {areaCount(settings.coverage.length)}</li>}
             </ul>
-            <QuickLinks views={services} />
+            <QuickLinks views={services} limit={displayLimit(settings, "quickLinks")} />
           </div>
           {website.steps.length > 0 && (
             <aside className="st-hero-card" aria-label="خطوات الطلب">
               <h2>كيف تطلب الخدمة؟</h2>
               <StepsList steps={website.steps} compact />
-              <Link href="/request" className="st-btn st-btn-primary st-btn-block">ابدأ الطلب</Link>
+              <Link href={heroCtas.primary.href} className="st-btn st-btn-primary st-btn-block">ابدأ الطلب</Link>
             </aside>
           )}
         </div>

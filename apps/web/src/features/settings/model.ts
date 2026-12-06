@@ -31,11 +31,43 @@ export type WebsiteCase = { id: string; title: string; text: string }
 export type InsectMode = "off" | "calm" | "active"
 // The sections of the public home page below the hero. The owner decides which of them appear and in what order.
 export type HomeSectionId = "services" | "guide" | "why" | "products" | "bundles" | "trust" | "reviews" | "coverage" | "faq"
+// How many of each list the public home page shows. The owner changes these from «الموقع ← الرئيسية ← حدود العرض»;
+// the home page reads them instead of fixed numbers, so a saved change is visible there at once.
+export type DisplayLimits = { homeProducts: number; homeBundles: number; homeFaq: number; quickLinks: number }
+export const DISPLAY_LIMITS: Record<keyof DisplayLimits, { min: number; max: number; default: number }> = {
+  homeProducts: { min: 1, max: 12, default: 4 },
+  homeBundles: { min: 1, max: 12, default: 3 },
+  homeFaq: { min: 1, max: 10, default: 5 },
+  quickLinks: { min: 1, max: 12, default: 6 },
+}
+export const DEFAULT_DISPLAY_LIMITS: DisplayLimits = { homeProducts: 4, homeBundles: 3, homeFaq: 5, quickLinks: 6 }
+// Where a hero button may take the visitor: only pages of this site and its request/tracking pages, never an
+// outside address typed by hand. The label is the owner's words; an empty second label hides the second button.
+export const HERO_CTA_TARGETS = ["/request", "/services", "/products", "/bundles", "/contact", "/faq", "/about", "/works", "/track"] as const
+export type HeroCtaTarget = (typeof HERO_CTA_TARGETS)[number]
+export const heroCtaTargetLabels: Record<HeroCtaTarget, string> = {
+  "/request": "اطلب الآن (نموذج الطلب)",
+  "/services": "الخدمات",
+  "/products": "المنتجات",
+  "/bundles": "الباقات",
+  "/contact": "تواصل معنا",
+  "/faq": "الأسئلة الشائعة",
+  "/about": "من نحن",
+  "/works": "أعمالنا",
+  "/track": "تتبع الطلب",
+}
+export const DEFAULT_HERO_PRIMARY_LABEL = "اطلب خدمة الآن"
+export const DEFAULT_HERO_SECONDARY_LABEL = "تصفح الخدمات"
 export type Website = {
   heroTitle: string
   heroSubtitle: string
   announcement: string
   promise: string
+  heroPrimaryLabel: string
+  heroPrimaryTarget: HeroCtaTarget
+  heroSecondaryLabel: string
+  heroSecondaryTarget: HeroCtaTarget
+  displayLimits: DisplayLimits
   about: string
   safety: string
   guarantee: string
@@ -100,12 +132,12 @@ export const homeSectionLabels: Record<HomeSectionId, { title: string; text: str
   services: { title: "الخدمات", text: "بطاقات أنواع الخدمة، وروابطها السريعة في أعلى الصفحة." },
   guide: { title: "مساعد اختيار الخدمة", text: "ثلاثة أسئلة تقود الزائر إلى الخدمة الأقرب. يحتاج خدمات منشورة." },
   why: { title: "لماذا نحن", text: "الأسباب التي كتبتها الشركة. لا يظهر إن كانت القائمة فارغة." },
-  products: { title: "المنتجات", text: "أول أربعة منتجات منشورة." },
-  bundles: { title: "الباقات والعقود", text: "أول ثلاث باقات منشورة." },
+  products: { title: "المنتجات", text: "منتجات منشورة، بعدد تحدده من «حدود العرض»." },
+  bundles: { title: "الباقات والعقود", text: "باقات منشورة، بعدد تحدده من «حدود العرض»." },
   trust: { title: "السلامة والضمان", text: "نص السلامة والمواد ونص الضمان. لا يظهر إن كانا فارغين." },
   reviews: { title: "آراء العملاء", text: "تقييمات العملاء كما أدخلتها الشركة. لا يظهر إن كانت القائمة فارغة." },
   coverage: { title: "مناطق التغطية", text: "المناطق التي تغطيها الشركة وفاحص التغطية. لا يظهر بلا مناطق." },
-  faq: { title: "الأسئلة الشائعة", text: "أول خمسة أسئلة. لا يظهر إن كانت القائمة فارغة." },
+  faq: { title: "الأسئلة الشائعة", text: "أسئلة، بعدد تحدده من «حدود العرض». لا يظهر إن كانت القائمة فارغة." },
 }
 export const SETTINGS_TABS = [
   { id: "categories", label: "التصنيفات" },
@@ -160,6 +192,11 @@ export function defaultSettings(): PanelSettings {
       heroSubtitle: "تصفّح خدماتنا ومنتجاتنا، وأرسل طلبك مباشرة من الموقع برقم مرجعي.",
       announcement: "",
       promise: "أسعار ثابتة معلنة، وعرض سعر بعد المعاينة عند الحاجة.",
+      heroPrimaryLabel: DEFAULT_HERO_PRIMARY_LABEL,
+      heroPrimaryTarget: "/request",
+      heroSecondaryLabel: DEFAULT_HERO_SECONDARY_LABEL,
+      heroSecondaryTarget: "/services",
+      displayLimits: { ...DEFAULT_DISPLAY_LIMITS },
       about: "",
       safety: "",
       guarantee: "",
@@ -208,6 +245,14 @@ const bounded = (value: unknown, max: number) => typeof value === "string" && va
 // A field that was never stored takes the default; a stored string (an empty one included) is kept as it is.
 const boundedOr = (value: unknown, max: number, fallback: string) => typeof value === "string" ? bounded(value, max) : fallback
 const tones: BadgeTone[] = ["neutral", "warn", "info", "success", "danger", "gold"]
+// A display limit the owner typed: an integer inside its own range, otherwise that limit's default. Settings saved
+// before display limits existed take the defaults, so old data keeps the numbers the site always showed.
+const clampLimit = (value: unknown, rule: { min: number; max: number; default: number }) =>
+  typeof value === "number" && Number.isInteger(value) ? Math.min(rule.max, Math.max(rule.min, value)) : rule.default
+// The first hero button always has words; a stored label that is empty or too long falls back to the default.
+const ctaLabel = (value: unknown, fallback: string) => typeof value === "string" && value.trim() && value.length <= 40 ? value : fallback
+const ctaTarget = (value: unknown, fallback: HeroCtaTarget): HeroCtaTarget =>
+  typeof value === "string" && (HERO_CTA_TARGETS as readonly string[]).includes(value) ? value as HeroCtaTarget : fallback
 const secureUrl = (value: unknown) => typeof value === "string" && value.length <= 300 && /^https:\/\/[^\s]+$/.test(value) ? value : ""
 
 function normalizeField(value: unknown): CatalogField | null {
@@ -298,6 +343,7 @@ export function normalizeSettings(value: unknown): PanelSettings {
   const categories = isRecord(value.categories) ? value.categories : {}
   const website = isRecord(value.website) ? value.website : {}
   const social = isRecord(website.social) ? website.social : {}
+  const limits = isRecord(website.displayLimits) ? website.displayLimits : {}
   return {
     version: SETTINGS_VERSION,
     company: {
@@ -327,6 +373,17 @@ export function normalizeSettings(value: unknown): PanelSettings {
       heroSubtitle: boundedOr(website.heroSubtitle, 300, defaults.website.heroSubtitle),
       announcement: bounded(website.announcement, 160),
       promise: boundedOr(website.promise, 160, defaults.website.promise),
+      heroPrimaryLabel: ctaLabel(website.heroPrimaryLabel, DEFAULT_HERO_PRIMARY_LABEL),
+      heroPrimaryTarget: ctaTarget(website.heroPrimaryTarget, "/request"),
+      // A second label that was never stored takes the default; a stored empty one is kept: it hides the button.
+      heroSecondaryLabel: typeof website.heroSecondaryLabel === "string" ? bounded(website.heroSecondaryLabel, 40) : defaults.website.heroSecondaryLabel,
+      heroSecondaryTarget: ctaTarget(website.heroSecondaryTarget, "/services"),
+      displayLimits: {
+        homeProducts: clampLimit(limits.homeProducts, DISPLAY_LIMITS.homeProducts),
+        homeBundles: clampLimit(limits.homeBundles, DISPLAY_LIMITS.homeBundles),
+        homeFaq: clampLimit(limits.homeFaq, DISPLAY_LIMITS.homeFaq),
+        quickLinks: clampLimit(limits.quickLinks, DISPLAY_LIMITS.quickLinks),
+      },
       about: bounded(website.about, 2000),
       safety: bounded(website.safety, 600),
       guarantee: bounded(website.guarantee, 600),
@@ -487,6 +544,13 @@ export function validateWebsite(website: Website): string | null {
   if (website.heroSubtitle.length > 300) return "النص التعريفي لا يتجاوز 300 حرف."
   if (website.announcement.length > 160) return "شريط الإعلان لا يتجاوز 160 حرفاً."
   if (website.promise.length > 160) return "سطر الوعد لا يتجاوز 160 حرفاً."
+  if (!website.heroPrimaryLabel.trim() || website.heroPrimaryLabel.length > 40) return "أدخل نص الزر الرئيسي بما لا يتجاوز 40 حرفاً."
+  if (website.heroSecondaryLabel.length > 40) return "نص الزر الثاني لا يتجاوز 40 حرفاً."
+  if (!(HERO_CTA_TARGETS as readonly string[]).includes(website.heroPrimaryTarget)) return "اختر وجهة صحيحة للزر الرئيسي."
+  if (!(HERO_CTA_TARGETS as readonly string[]).includes(website.heroSecondaryTarget)) return "اختر وجهة صحيحة للزر الثاني."
+  for (const [label, rule, limit] of [["منتجات الصفحة الرئيسية", DISPLAY_LIMITS.homeProducts, website.displayLimits.homeProducts], ["باقات الصفحة الرئيسية", DISPLAY_LIMITS.homeBundles, website.displayLimits.homeBundles], ["أسئلة الصفحة الرئيسية", DISPLAY_LIMITS.homeFaq, website.displayLimits.homeFaq], ["روابط الوصول السريع", DISPLAY_LIMITS.quickLinks, website.displayLimits.quickLinks]] as const) {
+    if (!Number.isInteger(limit) || limit < rule.min || limit > rule.max) return "حد «" + label + "» رقم بين " + rule.min + " و" + rule.max + "."
+  }
   if (website.about.length > 2000) return "نبذة الشركة لا تتجاوز 2000 حرف."
   if (website.safety.length > 600) return "نص السلامة لا يتجاوز 600 حرف."
   if (website.guarantee.length > 600) return "نص الضمان لا يتجاوز 600 حرف."
