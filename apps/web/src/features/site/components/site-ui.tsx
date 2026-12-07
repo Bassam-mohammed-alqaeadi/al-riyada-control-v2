@@ -2,7 +2,7 @@
 
 // Shared pieces of the public website. Everything shown here comes from the owner's settings and catalog; nothing
 // is hard-coded about the company. Plain elements styled by site.css; no component library is added.
-import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
+import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { ArrowLeft, BadgeCheck, Bug, Building2, Bird, Check, ChevronDown, Droplets, Home, Layers, LayoutGrid, List, MapPin, Package, Rat, Search, ShieldCheck, Sparkles, SprayCan, Star, Trees, Wrench, X, type LucideIcon } from "lucide-react"
@@ -128,10 +128,14 @@ export function PriceTag({ item, large }: { item: CatalogItem; large?: boolean }
 export function ItemThumb({ kind, item, cover }: { kind: CatalogKind; item: CatalogItem; cover?: CatalogMedia }) {
   const settings = useSettings()
   const category = settings.categories[kind].find(entry => entry.id === item.type_id)
+  // While the picture loads, the frame shows a calm shimmer; the picture fades in once it arrives. Without
+  // JavaScript the picture is shown as it is, with no waiting state at all.
+  const [ready, setReady] = useState(false)
+  const ref = useCallback((node: HTMLImageElement | null) => { if (node && node.complete) setReady(true) }, [])
   if (cover) {
     // Owner-uploaded files and external links are served as they are; no image optimizer applies.
     // eslint-disable-next-line @next/next/no-img-element
-    return <img className="st-thumb-img" src={mediaThumb(cover)} alt="" loading="lazy" />
+    return <img ref={ref} className={"st-thumb-img" + (ready ? "" : " st-thumb-img--loading")} src={mediaThumb(cover)} alt="" loading="lazy" onLoad={() => setReady(true)} />
   }
   return <span className="st-thumb-icon"><SiteIconView icon={iconFor(category?.name ?? "", kind)} size={34} /></span>
 }
