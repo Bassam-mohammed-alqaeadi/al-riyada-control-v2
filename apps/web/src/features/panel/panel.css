@@ -276,7 +276,8 @@
 .rp-tags { display: flex; flex-wrap: wrap; gap: 6px; }
 .rp-tag { padding: 2px 8px; border-radius: var(--rp-radius-xs); font-size: var(--rp-fs-xs); font-weight: 600; background: var(--rp-neutral-soft); color: var(--rp-ink-2); }
 .rp-page > .rp-seg { justify-self: start; }
-.rp-seg, .rp-tabs { position: relative; display: inline-flex; gap: 2px; padding: 4px; border-radius: var(--rp-radius-lg); background: var(--rp-surface-3); border: 1px solid var(--rp-border); max-width: 100%; }
+.rp-seg, .rp-tabs { position: relative; display: inline-flex; gap: 2px; padding: 4px; border-radius: var(--rp-radius-lg); background: var(--rp-surface-3); border: 1px solid var(--rp-border); max-width: 100%; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.rp-seg::-webkit-scrollbar, .rp-tabs::-webkit-scrollbar { display: none; }
 .rp-tabs { overflow-x: auto; scrollbar-width: none; }
 .rp-tabs::-webkit-scrollbar { display: none; }
 .rp-seg button, .rp-tabs a { position: relative; z-index: 1; display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: var(--rp-control-h-sm); padding: 0 14px; border: 0; border-radius: var(--rp-radius); background: transparent; color: var(--rp-ink-2); font-size: var(--rp-fs-base); font-weight: 600; white-space: nowrap; transition: color var(--rp-dur-1) var(--rp-ease), background-color var(--rp-dur-1) var(--rp-ease); }
