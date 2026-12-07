@@ -295,7 +295,7 @@ function SalesWorkspace({ tab, reference, newQuote }: { tab: "requests" | "quote
                   {business.quotes.filter(quote => quote.request_id === liveRequest.id).map(quote => (
                     <li key={quote.id}>
                       <span><b className="rp-num">{quote.reference}</b> · {quoteStatusLabels[quote.status]}</span>
-                      <PanelButton size="sm" variant="ghost" onClick={() => open({ kind: "quote-details", quote })}>عرض</PanelButton>
+                      <PanelButton size="sm" variant="ghost" onClick={() => open({ kind: "quote-details", quote })}>التفاصيل</PanelButton>
                     </li>
                   ))}
                 </ul>
@@ -379,7 +379,7 @@ function SalesWorkspace({ tab, reference, newQuote }: { tab: "requests" | "quote
                     onOpen={request => open({ kind: "request-details", request })}
                     actions={request => (
                       <>
-                        <PanelButton size="sm" variant="ghost" onClick={() => open({ kind: "request-details", request })}>عرض</PanelButton>
+                        <PanelButton size="sm" variant="ghost" onClick={() => open({ kind: "request-details", request })}>التفاصيل</PanelButton>
                         {editable && <PanelButton size="sm" variant="soft" onClick={() => open({ kind: "quote", from: request })}>عرض سعر</PanelButton>}
                       </>
                     )}
@@ -403,7 +403,7 @@ function SalesWorkspace({ tab, reference, newQuote }: { tab: "requests" | "quote
                     onOpen={quote => open({ kind: "quote-details", quote })}
                     actions={quote => (
                       <>
-                        <PanelButton size="sm" variant="ghost" onClick={() => open({ kind: "quote-details", quote })}>عرض</PanelButton>
+                        <PanelButton size="sm" variant="ghost" onClick={() => open({ kind: "quote-details", quote })}>التفاصيل</PanelButton>
                         {editable && <PanelButton size="sm" variant="soft" onClick={() => open({ kind: "quote", quote })}>تعديل</PanelButton>}
                       </>
                     )}

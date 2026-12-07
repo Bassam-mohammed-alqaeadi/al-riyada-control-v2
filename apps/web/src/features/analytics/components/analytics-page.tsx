@@ -79,6 +79,9 @@ function AnalyticsBoard() {
   const period = useMemo(() => resolvePeriod(preset, now, custom), [preset, now, custom])
   const can = (section: PermissionSection) => accessFor(team, section) !== "none"
   const summary = summarize(business, period)
+  // A comparison needs something in the previous period to compare with; without it the switch stays off.
+  const hasPrevious = [summary.requests, summary.quotes, summary.quoteValue, summary.newCustomers].some(entry => entry.percent !== null)
+  const comparing = compare && hasPrevious
   const requests = business.requests.filter(request => withinRange(request.created_at, period))
   const quotes = business.quotes.filter(quote => withinRange(quote.created_at, period))
   const customers = business.customers.filter(customer => withinRange(customer.created_at, period))
@@ -93,7 +96,7 @@ function AnalyticsBoard() {
   const bySection = countBy(entries, entry => entry.section, key => activitySectionLabels[key as keyof typeof activitySectionLabels] ?? key, ACTIVITY_SECTIONS)
   const byMember = topBy(entries, entry => entry.actor, () => 1, key => key, 6)
   const periodText = "من " + longDayLabel(period.from) + " إلى " + longDayLabel(period.to)
-  const comparison = compare ? `، مقابل ${summary.requests.previous} في الفترة السابقة` : ""
+  const comparison = comparing ? `، مقابل ${summary.requests.previous} في الفترة السابقة` : ""
 
   // The file holds only what the viewer sees: a member without sales access does not receive sales figures.
   function exportCsv() {
@@ -154,22 +157,22 @@ function AnalyticsBoard() {
             <label className="rp-field"><span>إلى</span><input type="date" className="rp-input" value={custom.to} min={custom.from || undefined} max={today} onChange={event => setCustom(current => ({ ...current, to: event.target.value }))} /></label>
           </div>
         )}
-        <PanelSwitch checked={compare} onChange={setCompare} label="مقارنة بالفترة السابقة" />
+        <PanelSwitch checked={comparing} onChange={setCompare} disabled={!hasPrevious} label="مقارنة بالفترة السابقة" hint={!hasPrevious ? "لا توجد بيانات في الفترة السابقة للمقارنة بها." : undefined} />
         <p className="rp-muted rp-analytics-period">{periodText} · <b className="rp-num">{period.days}</b> يوماً</p>
       </section>
       {(can("sales") || can("customers")) && (
         <div className="rp-kpis">
-          {can("sales") && <Kpi label="الطلبات" amount={summary.requests.value} format={formatNumber} change={summary.requests} compare={compare} icon={ClipboardList} />}
-          {can("sales") && <Kpi label="عروض الأسعار" amount={summary.quotes.value} format={formatNumber} change={summary.quotes} compare={compare} icon={FileText} delay={60} />}
-          {can("sales") && <Kpi label="قيمة العروض" amount={summary.quoteValue.value} format={value => money(value, currency)} change={summary.quoteValue} compare={compare} icon={BarChart3} compact delay={120} />}
-          {can("customers") && <Kpi label="عملاء جدد" amount={summary.newCustomers.value} format={formatNumber} change={summary.newCustomers} compare={compare} icon={UserPlus} delay={180} />}
+          {can("sales") && <Kpi label="الطلبات" amount={summary.requests.value} format={formatNumber} change={summary.requests} compare={comparing} icon={ClipboardList} />}
+          {can("sales") && <Kpi label="عروض الأسعار" amount={summary.quotes.value} format={formatNumber} change={summary.quotes} compare={comparing} icon={FileText} delay={60} />}
+          {can("sales") && <Kpi label="قيمة العروض" amount={summary.quoteValue.value} format={value => money(value, currency)} change={summary.quoteValue} compare={comparing} icon={BarChart3} compact delay={120} />}
+          {can("customers") && <Kpi label="عملاء جدد" amount={summary.newCustomers.value} format={formatNumber} change={summary.newCustomers} compare={comparing} icon={UserPlus} delay={180} />}
         </div>
       )}
       <div className="rp-charts">
         {can("sales") && (
           <>
             <ChartCard wide title="الطلبات عبر الزمن" hint="عدد الطلبات في كل يوم، والفترة السابقة بخط متقطع." summary={`الطلبات عبر الزمن: ${summary.requests.value} طلباً في ${period.days} يوماً${comparison}.`}>
-              {series.some(point => point.value > 0 || point.previous > 0) ? <TrendChart points={series} compare={compare} /> : <ChartEmpty />}
+              {series.some(point => point.value > 0 || point.previous > 0) ? <TrendChart points={series} compare={comparing} /> : <ChartEmpty />}
             </ChartCard>
             <ChartCard title="الطلبات حسب الحالة" hint="أين يقف كل طلب الآن." summary={"الطلبات حسب الحالة: " + (byStatus.length ? list(byStatus) : "لا توجد طلبات") + "."}>
               {byStatus.length > 0 ? <RingChart totals={byStatus} colorOf={key => statusColor(colors)[key] ?? colors.ink3} center="طلب" /> : <ChartEmpty />}
