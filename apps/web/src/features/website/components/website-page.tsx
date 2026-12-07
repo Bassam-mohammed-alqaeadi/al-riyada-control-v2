@@ -65,17 +65,19 @@ export function WebsitePage({ tab }: { tab: WebsiteTab }) {
   const questions = listActions<WebsiteFaq>(draft.faq, faq => patch({ faq }), MAX_FAQ, "سؤالاً", { id: entryId(), question: "", answer: "" })
   const reasons = listActions<WebsiteWhy>(draft.why, entries => patch({ why: entries }), MAX_WHY, "أسباب", { id: entryId(), title: "", description: "" })
   // What the visitor sees depends on what the owner has entered; this list shows what is still open.
+  const publishedTotal = CATALOG_KINDS.reduce((total, kind) => total + published(kind), 0)
+  const snippet = (text: string) => text.trim().slice(0, 60) + (text.trim().length > 60 ? "…" : "")
   const checks = [
-    { label: "بيانات التواصل", done: Boolean(company.phone || company.whatsapp || company.email), href: "/admin/settings?tab=company" },
-    { label: "ساعات العمل", done: Boolean(company.hours), href: "/admin/settings?tab=company" },
-    { label: "مناطق التغطية", done: settings.coverage.length > 0, href: "/admin/settings?tab=coverage" },
-    { label: "نبذة الشركة", done: Boolean(draft.about.trim()), href: "/admin/website?tab=about" },
-    { label: "لماذا تختارنا", done: draft.why.length > 0, href: "/admin/website?tab=about" },
-    { label: "السلامة والمواد", done: Boolean(draft.safety.trim()), href: "/admin/website?tab=about" },
-    { label: "الضمان", done: Boolean(draft.guarantee.trim()), href: "/admin/website?tab=about" },
-    { label: "أرقام الشركة", done: draft.stats.length > 0, href: "/admin/website?tab=about" },
-    { label: "تقييمات العملاء", done: draft.reviews.length > 0, href: "/admin/website?tab=about" },
-    { label: "عناصر منشورة في الكتالوج", done: CATALOG_KINDS.some(kind => published(kind) > 0), href: "/admin/catalog" },
+    { label: "بيانات التواصل", done: Boolean(company.phone || company.whatsapp || company.email), detail: company.phone || company.whatsapp || company.email || "لا توجد بيانات بعد", href: "/admin/settings?tab=company" },
+    { label: "ساعات العمل", done: Boolean(company.hours), detail: company.hours || "غير محددة", href: "/admin/settings?tab=company" },
+    { label: "مناطق التغطية", done: settings.coverage.length > 0, detail: settings.coverage.length > 0 ? settings.coverage.length + " منطقة" : "لا توجد مناطق بعد", href: "/admin/settings?tab=coverage" },
+    { label: "نبذة الشركة", done: Boolean(draft.about.trim()), detail: draft.about.trim() ? snippet(draft.about) : "غير مكتوبة", href: "/admin/website?tab=about" },
+    { label: "لماذا تختارنا", done: draft.why.length > 0, detail: draft.why.length > 0 ? draft.why.length + " نقاط" : "لا توجد نقاط بعد", href: "/admin/website?tab=about" },
+    { label: "السلامة والمواد", done: Boolean(draft.safety.trim()), detail: draft.safety.trim() ? snippet(draft.safety) : "غير مكتوبة", href: "/admin/website?tab=about" },
+    { label: "الضمان", done: Boolean(draft.guarantee.trim()), detail: draft.guarantee.trim() ? snippet(draft.guarantee) : "غير مكتوب", href: "/admin/website?tab=about" },
+    { label: "أرقام الشركة", done: draft.stats.length > 0, detail: draft.stats.length > 0 ? draft.stats.length + " أرقام" : "لا توجد أرقام بعد", href: "/admin/website?tab=about" },
+    { label: "تقييمات العملاء", done: draft.reviews.length > 0, detail: draft.reviews.length > 0 ? draft.reviews.length + " تقييمات" : "لا توجد تقييمات بعد", href: "/admin/website?tab=about" },
+    { label: "عناصر منشورة في الكتالوج", done: publishedTotal > 0, detail: publishedTotal > 0 ? publishedTotal + " عنصر منشور" : "لا توجد عناصر منشورة بعد", href: "/admin/catalog" },
   ]
   const completed = checks.filter(check => check.done).length
   const stats = listActions<WebsiteStat>(draft.stats, values => patch({ stats: values }), MAX_STATS, "أرقام", { id: entryId(), value: "", label: "" })
@@ -170,8 +172,8 @@ export function WebsitePage({ tab }: { tab: WebsiteTab }) {
               <dl className="rp-dl">
                 {checks.map(check => (
                   <div key={check.label}>
-                    <dt>{check.label}</dt>
-                    <dd>{check.done ? <PanelBadge tone="success">مكتمل</PanelBadge> : <Link href={check.href} className="rp-btn rp-btn-ghost rp-btn-sm">إضافة</Link>}</dd>
+                    <dt>{check.label} {check.done && <PanelBadge tone="success">مكتمل</PanelBadge>}</dt>
+                    <dd>{check.detail}{!check.done && <> · <Link href={check.href} className="rp-btn rp-btn-ghost rp-btn-sm">إضافة</Link></>}</dd>
                   </div>
                 ))}
               </dl>
@@ -181,12 +183,13 @@ export function WebsitePage({ tab }: { tab: WebsiteTab }) {
               <div className="rp-checks rp-checks--grid">
                 {WEBSITE_PAGE_IDS.map(id => (
                   <label key={id} className="rp-check">
-                    <input type="checkbox" checked={draft.pages.find(page => page.id === id)?.visible ?? true} disabled={!editable || LOCKED_PAGES.includes(id)} onChange={() => togglePage(id)} />
+                    <input type="checkbox" checked={LOCKED_PAGES.includes(id) ? true : draft.pages.find(page => page.id === id)?.visible ?? true} disabled={!editable || LOCKED_PAGES.includes(id)} onChange={() => togglePage(id)} />
                     {websitePageLabels[id]}
+                    {LOCKED_PAGES.includes(id) && <span className="rp-muted"> · إلزامية</span>}
                   </label>
                 ))}
               </div>
-              <PanelNote tone="info">الصفحة المخفية تختفي من قائمة الموقع ورابطها، ولا يحذف ذلك محتواها. صفحة «أعمالنا» لا تظهر في القائمة إلا إذا أضفت فيها حالة واحدة على الأقل بصورتيها.</PanelNote>
+              <PanelNote tone="info">الصفحة المخفية تختفي من قائمة الموقع ورابطها، ولا يحذف ذلك محتواها. صفحتا «الرئيسية» و«تواصل معنا» إلزاميتان وتظهران دائماً. صفحة «أعمالنا» لا تظهر في القائمة إلا إذا أضفت فيها حالة واحدة على الأقل بصورتيها.</PanelNote>
             </section>
             <section className="rp-card rp-card-pad rp-section">
               <div className="rp-card-head"><div><h2>معاينة الموقع</h2><p>يفتح الموقع في هذا التبويب، فتبقى البيانات المؤقتة التي أدخلتها متاحة.</p></div><Link href="/" className="rp-btn rp-btn-primary"><ExternalLink size={16} />فتح معاينة الموقع</Link></div>
