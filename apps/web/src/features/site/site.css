@@ -150,6 +150,7 @@ html:has(.site) { scroll-padding-top: 96px; }
 .st-nav[data-ready="true"] .st-nav-indicator { opacity: 1; }
 .st-nav[data-instant="true"] .st-nav-indicator { transition: none; }
 .st-header-actions { display: flex; align-items: center; gap: 10px; flex: none; }
+.st-header-actions .st-btn { min-height: 44px; }
 .st-header-actions .st-header-icon { padding-inline: 11px; }
 .st-menu { display: none; position: relative; }
 .st-menu-button { width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border-radius: 12px; border: 1px solid var(--st-line-2); background: var(--st-surface); color: var(--st-ink); transition: background-color var(--st-dur-2) ease-out; }
@@ -392,7 +393,7 @@ html:has(.site) { scroll-padding-top: 96px; }
 .st-options > li { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 16px; border: 1px solid var(--st-line-2); background: var(--st-surface); }
 .st-options > li[data-on="true"] { border-color: var(--st-gold); background: #fffaf1; }
 .st-option { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; cursor: pointer; }
-.st-option input { width: 20px; height: 20px; flex: none; accent-color: var(--st-navy); }
+.st-option input { width: 24px; height: 24px; flex: none; accent-color: var(--st-navy); }
 .st-option-text { display: grid; min-width: 0; }
 .st-option-text strong { font-size: 16px; overflow-wrap: anywhere; }
 .st-option-text small { font-size: 13px; color: var(--st-ink-3); }
