@@ -110,6 +110,7 @@ export function HomePage() {
   widgets.push({
     id: "attention",
     title: "يحتاج انتباهك",
+    span: 2,
     content: (
       <section className="rp-card rp-card-pad rp-section">
         <div className="rp-card-head"><div><h2>يحتاج انتباهك</h2><p>ما ينتظر إجراءً منك الآن.</p></div></div>
