@@ -243,7 +243,7 @@ test("business demo data is labelled and internally consistent",()=>{
  }
 })
 
-const {buildDemoState,demoCategories,previewIsEmpty,updatePreview,previewSnapshot,clearPreview,clearDemoPreview,subscribePreview}=await load("../src/features/catalog/preview-store.ts")
+const {buildDemoState,demoCategories,previewIsEmpty,updatePreview,previewSnapshot,clearPreview,clearDemoPreview,subscribePreview,isLocalDemoAsset}=await load("../src/features/catalog/preview-store.ts")
 test("preview demo items are labelled, valid for their category and carry their media count",()=>{
  const state=buildDemoState()
  const categories=demoCategories()
@@ -692,6 +692,21 @@ test("demo pictures fill the website's own places, and clearing the demo keeps w
  assert.equal(previewIsEmpty(),false)
  clearPreview()
  assert.equal(previewIsEmpty(),true)
+})
+test("demo covers are local files under /demo/, and only those relative paths survive validation",()=>{
+ for(const url of ["/demo/svc-cockroaches.webp","/demo/case1-after.webp"])assert.equal(isLocalDemoAsset(url),true)
+ for(const url of ["/storage/catalog/1.jpg","/demo/../etc/passwd","/demo/x.png","/demo/x.webp?x=1","demo/svc-cockroaches.webp","https://example.test/a.jpg","javascript:alert(1)"])assert.equal(isLocalDemoAsset(url),false)
+ const demo=buildDemoState()
+ const local=[]
+ for(const kind of ["product","service","bundle"])for(const list of Object.values(demo[kind].media))for(const entry of list)if(entry.url.startsWith("/demo/"))local.push(entry.url)
+ assert.ok(local.length>0)
+ for(const url of new Set(local))assert.ok(fs.existsSync(new URL("../public/demo/"+url.slice("/demo/".length),import.meta.url)),url)
+ // The demo state itself survives the stored-state validation, so a saved preview keeps its pictures.
+ assert.ok(sanitizePreviewState(demo))
+ const dirty=structuredClone(demo)
+ const first=dirty.product.items[0]
+ dirty.product.media[first.id]=[{id:"m1",item_id:first.id,media_kind:"image",source:"external",url:"/storage/catalog/1.jpg",sort_order:1},{id:"m2",item_id:first.id,media_kind:"image",source:"upload",url:"/demo/prd-spray.webp",sort_order:2}]
+ assert.deepEqual(sanitizePreviewState(dirty).product.media[first.id].map(x=>x.id),["m2"])
 })
 
 // ---- M14: the interactive tools of the site ----

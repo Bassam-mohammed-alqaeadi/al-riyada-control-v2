@@ -76,10 +76,18 @@ function cleanItem(value: unknown): CatalogItem | null {
   }
 }
 
+// Local demo pictures shipped with the preview (public/demo/*.webp). The only relative paths ever accepted:
+// same-origin files inside /demo/, with a plain file name and a webp extension. Anything else relative —
+// another folder, a parent step, a query string, another extension — is dropped, so a stored or pasted path
+// can never point the preview at another file on the site. Pure: unit-tested in tests/foundation.test.mjs.
+export function isLocalDemoAsset(url: string): boolean {
+  return /^\/demo\/[A-Za-z0-9._-]+\.webp$/.test(url)
+}
+
 function cleanMedia(value: unknown): CatalogMedia | null {
   if (!isRecord(value)) return null
   const id = text(value.id, 80), itemId = text(value.item_id, 80), url = text(value.url, 16_000_000)
-  if (!id || !itemId || !url || !/^(https:\/\/|data:(image|video|application\/pdf)\/|blob:)/.test(url)) return null
+  if (!id || !itemId || !url || !(isLocalDemoAsset(url) || /^(https:\/\/|data:(image|video|application\/pdf)\/|blob:)/.test(url))) return null
   if (!MEDIA_KINDS.includes(value.media_kind as MediaKind)) return null
   if (value.source !== "upload" && value.source !== "external") return null
   return {
@@ -94,7 +102,7 @@ function cleanMedia(value: unknown): CatalogMedia | null {
 // The small copy of an image and the poster of a video are pictures; nothing else is accepted for them.
 function imageUrl(value: unknown): string | null {
   const url = optional(value, 16_000_000)
-  return url && /^(https:\/\/|data:image\/)/.test(url) ? url : null
+  return url && (isLocalDemoAsset(url) || /^(https:\/\/|data:image\/)/.test(url)) ? url : null
 }
 
 
@@ -189,29 +197,29 @@ export function demoCategories(): Record<CatalogKind, Category[]> {
 type DemoRow = { category: string; name: string; name_en: string; description: string; status: CatalogStatus; price_mode: "fixed" | "quote"; amount: string | null; attributes: CatalogItem["attributes"]; published_at: string | null; covers: string[] }
 const rows: Record<CatalogKind, DemoRow[]> = {
   product: [
-    { category: "demo-product-cat-1", name: "بخاخ حشرات منزلي (تجريبي)", name_en: "Demo household insect spray", description: "منتج تجريبي للمعاينة فقط؛ لا يُحفظ ولا يُنشر.", status: "published", price_mode: "fixed", amount: "3500.00", attributes: { p_1: "option_1", p_2: "500 مل", p_3: true }, published_at: "2026-12-01T09:00:00.000Z", covers: [cover("#141848", "#ee952b", "circles"), cover("#1d6f5f", "#0f1136", "bars")] },
-    { category: "demo-product-cat-1", name: "جل للصراصير (تجريبي)", name_en: "Demo cockroach gel", description: "منتج تجريبي للمعاينة فقط؛ لا يُحفظ ولا يُنشر.", status: "published", price_mode: "fixed", amount: "2500.00", attributes: { p_1: "option_2", p_2: "30 جم", p_3: true }, published_at: "2026-12-02T13:30:00.000Z", covers: [cover("#b86a08", "#1d6f5f", "ring")] },
-    { category: "demo-product-cat-1", name: "طعم للفئران (تجريبي)", name_en: "Demo rodent bait", description: "منتج تجريبي للمعاينة فقط؛ لا يُحفظ ولا يُنشر.", status: "ready", price_mode: "fixed", amount: "4000.00", attributes: { p_1: "option_3", p_2: "100 جم", p_3: false }, published_at: null, covers: [cover("#8a3b3b", "#0f1136", "bars")] },
-    { category: "demo-product-cat-2", name: "شبك حماية من الحشرات (تجريبي)", name_en: "Demo insect screen", description: "منتج تجريبي للمعاينة فقط؛ لا يُحفظ ولا يُنشر.", status: "published", price_mode: "fixed", amount: "6500.00", attributes: { p_1: "شبك نافذة", p_2: 1 }, published_at: "2026-12-02T16:10:00.000Z", covers: [cover("#7155a5", "#0f1136", "ring")] },
+    { category: "demo-product-cat-1", name: "بخاخ حشرات منزلي (تجريبي)", name_en: "Demo household insect spray", description: "منتج تجريبي للمعاينة فقط؛ لا يُحفظ ولا يُنشر.", status: "published", price_mode: "fixed", amount: "3500.00", attributes: { p_1: "option_1", p_2: "500 مل", p_3: true }, published_at: "2026-12-01T09:00:00.000Z", covers: ["/demo/prd-spray.webp"] },
+    { category: "demo-product-cat-1", name: "جل للصراصير (تجريبي)", name_en: "Demo cockroach gel", description: "منتج تجريبي للمعاينة فقط؛ لا يُحفظ ولا يُنشر.", status: "published", price_mode: "fixed", amount: "2500.00", attributes: { p_1: "option_2", p_2: "30 جم", p_3: true }, published_at: "2026-12-02T13:30:00.000Z", covers: ["/demo/prd-gel.webp"] },
+    { category: "demo-product-cat-1", name: "طعم للفئران (تجريبي)", name_en: "Demo rodent bait", description: "منتج تجريبي للمعاينة فقط؛ لا يُحفظ ولا يُنشر.", status: "ready", price_mode: "fixed", amount: "4000.00", attributes: { p_1: "option_3", p_2: "100 جم", p_3: false }, published_at: null, covers: ["/demo/prd-bait.webp"] },
+    { category: "demo-product-cat-2", name: "شبك حماية من الحشرات (تجريبي)", name_en: "Demo insect screen", description: "منتج تجريبي للمعاينة فقط؛ لا يُحفظ ولا يُنشر.", status: "published", price_mode: "fixed", amount: "6500.00", attributes: { p_1: "شبك نافذة", p_2: 1 }, published_at: "2026-12-02T16:10:00.000Z", covers: ["/demo/prd-screen.webp"] },
   ],
   service: [
-    { category: "demo-service-cat-1", name: "مكافحة الصراصير (تجريبي)", name_en: "Demo cockroach control", description: "خدمة تجريبية للمعاينة فقط؛ لا تُحفظ ولا تُنشر. السعر بعد المعاينة.", status: "published", price_mode: "quote", amount: null, attributes: { p_1: 60, p_2: 1, p_3: true }, published_at: "2026-12-01T10:15:00.000Z", covers: [cover("#0f1136", "#2b6cb0", "ring")] },
-    { category: "demo-service-cat-1", name: "مكافحة النمل (تجريبي)", name_en: "Demo ant control", description: "خدمة تجريبية للمعاينة فقط؛ لا تُحفظ ولا تُنشر.", status: "published", price_mode: "fixed", amount: "7000.00", attributes: { p_1: 45, p_2: 1, p_3: true }, published_at: "2026-12-01T11:00:00.000Z", covers: [cover("#1d6f5f", "#ee952b", "circles")] },
-    { category: "demo-service-cat-2", name: "مكافحة بق الفراش (تجريبي)", name_en: "Demo bed bug control", description: "خدمة تجريبية للمعاينة فقط؛ لا تُحفظ ولا تُنشر. السعر بعد المعاينة.", status: "published", price_mode: "quote", amount: null, attributes: { p_1: 2, p_2: true }, published_at: "2026-12-01T12:20:00.000Z", covers: [cover("#7155a5", "#2b6cb0", "bars")] },
-    { category: "demo-service-cat-3", name: "مكافحة الفئران (تجريبي)", name_en: "Demo rodent control", description: "خدمة تجريبية للمعاينة فقط؛ لا تُحفظ ولا تُنشر.", status: "published", price_mode: "fixed", amount: "15000.00", attributes: { p_1: 2, p_2: true }, published_at: "2026-12-02T09:40:00.000Z", covers: [cover("#ee952b", "#0f1136", "circles")] },
-    { category: "demo-service-cat-4", name: "معالجة النمل الأبيض (تجريبي)", name_en: "Demo termite treatment", description: "خدمة تجريبية للمعاينة فقط؛ لا تُحفظ ولا تُنشر. السعر بعد المعاينة.", status: "published", price_mode: "quote", amount: null, attributes: { p_1: "option_2", p_2: 2 }, published_at: "2026-12-02T10:05:00.000Z", covers: [cover("#141848", "#1d6f5f", "bars")] },
-    { category: "demo-service-cat-5", name: "رش البعوض والذباب (تجريبي)", name_en: "Demo mosquito and fly spraying", description: "خدمة تجريبية للمعاينة فقط؛ لا تُحفظ ولا تُنشر.", status: "published", price_mode: "fixed", amount: "9000.00", attributes: { p_1: 1 }, published_at: "2026-12-02T11:30:00.000Z", covers: [cover("#2b6cb0", "#1d6f5f", "ring")] },
-    { category: "demo-service-cat-6", name: "تعقيم منزل (تجريبي)", name_en: "Demo home sanitizing", description: "خدمة تجريبية للمعاينة فقط؛ لا تُحفظ ولا تُنشر.", status: "draft", price_mode: "fixed", amount: "12000.00", attributes: { p_1: 120, p_2: true }, published_at: null, covers: [cover("#1d6f5f", "#0f1136", "bars")] },
-    { category: "demo-service-cat-7", name: "تبخير الحبوب المخزنة (تجريبي)", name_en: "Demo stored-grain fumigation", description: "خدمة تجريبية للمعاينة فقط؛ لا تُحفظ ولا تُنشر. السعر بعد المعاينة.", status: "published", price_mode: "quote", amount: null, attributes: { p_1: "option_1", p_2: 5, p_3: true }, published_at: "2026-12-02T12:45:00.000Z", covers: [cover("#b86a08", "#0f1136", "bars")] },
-    { category: "demo-service-cat-6", name: "تعقيم خزانات المياه (تجريبي)", name_en: "Demo water tank sanitizing", description: "خدمة تجريبية للمعاينة فقط؛ لا تُحفظ ولا تُنشر.", status: "published", price_mode: "fixed", amount: "10000.00", attributes: { p_1: 6, p_2: true }, published_at: "2026-12-03T08:20:00.000Z", covers: [cover("#2b6cb0", "#0f1136", "circles")] },
-    { category: "demo-service-cat-5", name: "رش الحدائق (تجريبي)", name_en: "Demo garden spraying", description: "خدمة تجريبية للمعاينة فقط؛ لا تُحفظ ولا تُنشر. عنصر مؤرشف يظهر في اللوحة فقط.", status: "archived", price_mode: "fixed", amount: "8000.00", attributes: { p_1: 2 }, published_at: null, covers: [cover("#1d6f5f", "#7155a5", "ring")] },
+    { category: "demo-service-cat-1", name: "مكافحة الصراصير (تجريبي)", name_en: "Demo cockroach control", description: "خدمة تجريبية للمعاينة فقط؛ لا تُحفظ ولا تُنشر. السعر بعد المعاينة.", status: "published", price_mode: "quote", amount: null, attributes: { p_1: 60, p_2: 1, p_3: true }, published_at: "2026-12-01T10:15:00.000Z", covers: ["/demo/svc-cockroaches.webp"] },
+    { category: "demo-service-cat-1", name: "مكافحة النمل (تجريبي)", name_en: "Demo ant control", description: "خدمة تجريبية للمعاينة فقط؛ لا تُحفظ ولا تُنشر.", status: "published", price_mode: "fixed", amount: "7000.00", attributes: { p_1: 45, p_2: 1, p_3: true }, published_at: "2026-12-01T11:00:00.000Z", covers: ["/demo/svc-ants.webp"] },
+    { category: "demo-service-cat-2", name: "مكافحة بق الفراش (تجريبي)", name_en: "Demo bed bug control", description: "خدمة تجريبية للمعاينة فقط؛ لا تُحفظ ولا تُنشر. السعر بعد المعاينة.", status: "published", price_mode: "quote", amount: null, attributes: { p_1: 2, p_2: true }, published_at: "2026-12-01T12:20:00.000Z", covers: ["/demo/svc-bedbugs.webp"] },
+    { category: "demo-service-cat-3", name: "مكافحة الفئران (تجريبي)", name_en: "Demo rodent control", description: "خدمة تجريبية للمعاينة فقط؛ لا تُحفظ ولا تُنشر.", status: "published", price_mode: "fixed", amount: "15000.00", attributes: { p_1: 2, p_2: true }, published_at: "2026-12-02T09:40:00.000Z", covers: ["/demo/svc-rodents.webp"] },
+    { category: "demo-service-cat-4", name: "معالجة النمل الأبيض (تجريبي)", name_en: "Demo termite treatment", description: "خدمة تجريبية للمعاينة فقط؛ لا تُحفظ ولا تُنشر. السعر بعد المعاينة.", status: "published", price_mode: "quote", amount: null, attributes: { p_1: "option_2", p_2: 2 }, published_at: "2026-12-02T10:05:00.000Z", covers: ["/demo/svc-termites.webp"] },
+    { category: "demo-service-cat-5", name: "رش البعوض والذباب (تجريبي)", name_en: "Demo mosquito and fly spraying", description: "خدمة تجريبية للمعاينة فقط؛ لا تُحفظ ولا تُنشر.", status: "published", price_mode: "fixed", amount: "9000.00", attributes: { p_1: 1 }, published_at: "2026-12-02T11:30:00.000Z", covers: ["/demo/svc-mosquitoes.webp"] },
+    { category: "demo-service-cat-6", name: "تعقيم منزل (تجريبي)", name_en: "Demo home sanitizing", description: "خدمة تجريبية للمعاينة فقط؛ لا تُحفظ ولا تُنشر.", status: "draft", price_mode: "fixed", amount: "12000.00", attributes: { p_1: 120, p_2: true }, published_at: null, covers: ["/demo/svc-home-disinfection.webp"] },
+    { category: "demo-service-cat-7", name: "تبخير الحبوب المخزنة (تجريبي)", name_en: "Demo stored-grain fumigation", description: "خدمة تجريبية للمعاينة فقط؛ لا تُحفظ ولا تُنشر. السعر بعد المعاينة.", status: "published", price_mode: "quote", amount: null, attributes: { p_1: "option_1", p_2: 5, p_3: true }, published_at: "2026-12-02T12:45:00.000Z", covers: ["/demo/svc-grain-fumigation.webp"] },
+    { category: "demo-service-cat-6", name: "تعقيم خزانات المياه (تجريبي)", name_en: "Demo water tank sanitizing", description: "خدمة تجريبية للمعاينة فقط؛ لا تُحفظ ولا تُنشر.", status: "published", price_mode: "fixed", amount: "10000.00", attributes: { p_1: 6, p_2: true }, published_at: "2026-12-03T08:20:00.000Z", covers: ["/demo/svc-water-tank.webp"] },
+    { category: "demo-service-cat-5", name: "رش الحدائق (تجريبي)", name_en: "Demo garden spraying", description: "خدمة تجريبية للمعاينة فقط؛ لا تُحفظ ولا تُنشر. عنصر مؤرشف يظهر في اللوحة فقط.", status: "archived", price_mode: "fixed", amount: "8000.00", attributes: { p_1: 2 }, published_at: null, covers: ["/demo/svc-garden.webp"] },
   ],
   bundle: [
-    { category: "demo-bundle-cat-1", name: "باقة زيارة واحدة (تجريبي)", name_en: "Demo single-visit plan", description: "باقة تجريبية للمعاينة فقط؛ لا تُحفظ ولا تُنشر.", status: "published", price_mode: "fixed", amount: "7000.00", attributes: { p_1: 1, p_2: 0 }, published_at: "2026-12-01T08:00:00.000Z", covers: [cover("#ee952b", "#141848", "ring")] },
-    { category: "demo-bundle-cat-1", name: "باقة نصف سنوية (تجريبي)", name_en: "Demo half-year plan", description: "باقة تجريبية للمعاينة فقط؛ لا تُحفظ ولا تُنشر.", status: "published", price_mode: "fixed", amount: "18900.00", attributes: { p_1: 3, p_2: 10 }, published_at: "2026-12-01T08:10:00.000Z", covers: [cover("#1d6f5f", "#0f1136", "circles")] },
-    { category: "demo-bundle-cat-1", name: "عقد سنوي للمنازل (تجريبي)", name_en: "Demo annual home contract", description: "باقة تجريبية للمعاينة فقط؛ لا تُحفظ ولا تُنشر.", status: "published", price_mode: "fixed", amount: "33600.00", attributes: { p_1: 6, p_2: 20 }, published_at: "2026-12-01T08:20:00.000Z", covers: [cover("#141848", "#7155a5", "circles")] },
-    { category: "demo-bundle-cat-1", name: "باقة المنشآت التجارية (تجريبي)", name_en: "Demo commercial premises plan", description: "باقة تجريبية للمعاينة فقط؛ لا تُحفظ ولا تُنشر.", status: "published", price_mode: "fixed", amount: "48000.00", attributes: { p_1: 12, p_2: 15 }, published_at: "2026-12-03T09:00:00.000Z", covers: [cover("#0f1136", "#b86a08", "bars")] },
-    { category: "demo-bundle-cat-1", name: "باقة موسمية (تجريبي)", name_en: "Demo seasonal plan", description: "باقة تجريبية للمعاينة فقط؛ لا تُحفظ ولا تُنشر.", status: "ready", price_mode: "fixed", amount: "14000.00", attributes: { p_1: 2, p_2: 5 }, published_at: null, covers: [cover("#7155a5", "#ee952b", "circles")] },
+    { category: "demo-bundle-cat-1", name: "باقة زيارة واحدة (تجريبي)", name_en: "Demo single-visit plan", description: "باقة تجريبية للمعاينة فقط؛ لا تُحفظ ولا تُنشر.", status: "published", price_mode: "fixed", amount: "7000.00", attributes: { p_1: 1, p_2: 0 }, published_at: "2026-12-01T08:00:00.000Z", covers: ["/demo/svc-cockroaches.webp"] },
+    { category: "demo-bundle-cat-1", name: "باقة نصف سنوية (تجريبي)", name_en: "Demo half-year plan", description: "باقة تجريبية للمعاينة فقط؛ لا تُحفظ ولا تُنشر.", status: "published", price_mode: "fixed", amount: "18900.00", attributes: { p_1: 3, p_2: 10 }, published_at: "2026-12-01T08:10:00.000Z", covers: ["/demo/svc-bedbugs.webp"] },
+    { category: "demo-bundle-cat-1", name: "عقد سنوي للمنازل (تجريبي)", name_en: "Demo annual home contract", description: "باقة تجريبية للمعاينة فقط؛ لا تُحفظ ولا تُنشر.", status: "published", price_mode: "fixed", amount: "33600.00", attributes: { p_1: 6, p_2: 20 }, published_at: "2026-12-01T08:20:00.000Z", covers: ["/demo/svc-home-disinfection.webp"] },
+    { category: "demo-bundle-cat-1", name: "باقة المنشآت التجارية (تجريبي)", name_en: "Demo commercial premises plan", description: "باقة تجريبية للمعاينة فقط؛ لا تُحفظ ولا تُنشر.", status: "published", price_mode: "fixed", amount: "48000.00", attributes: { p_1: 12, p_2: 15 }, published_at: "2026-12-03T09:00:00.000Z", covers: ["/demo/svc-grain-fumigation.webp"] },
+    { category: "demo-bundle-cat-1", name: "باقة موسمية (تجريبي)", name_en: "Demo seasonal plan", description: "باقة تجريبية للمعاينة فقط؛ لا تُحفظ ولا تُنشر.", status: "ready", price_mode: "fixed", amount: "14000.00", attributes: { p_1: 2, p_2: 5 }, published_at: null, covers: ["/demo/svc-mosquitoes.webp"] },
   ],
 }
 const prefixes: Record<CatalogKind, string> = { product: "PRD", service: "SRV", bundle: "BND" }
@@ -220,18 +228,19 @@ const prefixes: Record<CatalogKind, string> = { product: "PRD", service: "SRV", 
 // demo case. The place names are the reserved identifiers of site/model.ts (SITE_HERO_SLOT and siteCaseSlot).
 function demoSiteMedia(): Record<string, CatalogMedia[]> {
   const picture = (slot: string, order: number, url: string, title: string): CatalogMedia => ({
-    id: "demo-" + slot + "-" + order, item_id: slot, media_kind: "image", source: "upload", url, mime_type: "image/svg+xml",
+    id: "demo-" + slot + "-" + order, item_id: slot, media_kind: "image", source: "upload", url,
+    mime_type: url.endsWith(".webp") ? "image/webp" : "image/svg+xml",
     size_bytes: null, title, title_en: null, sort_order: order, alt: title, thumb_url: null, poster_url: null,
   })
   return {
     "site-hero": [picture("site-hero", 1, cover("#0f1136", "#1d6f5f", "ring"), "صورة تجريبية لواجهة الصفحة الرئيسية")],
     "site-case-demo-case-1": [
-      picture("site-case-demo-case-1", 1, cover("#4a4a5a", "#141848", "bars"), "صورة تجريبية: قبل التنفيذ"),
-      picture("site-case-demo-case-1", 2, cover("#1d6f5f", "#ee952b", "circles"), "صورة تجريبية: بعد التنفيذ"),
+      picture("site-case-demo-case-1", 1, "/demo/case1-before.webp", "صورة تجريبية: قبل التنفيذ"),
+      picture("site-case-demo-case-1", 2, "/demo/case1-after.webp", "صورة تجريبية: بعد التنفيذ"),
     ],
     "site-case-demo-case-2": [
-      picture("site-case-demo-case-2", 1, cover("#5a4a4a", "#7155a5", "circles"), "صورة تجريبية: قبل التنفيذ"),
-      picture("site-case-demo-case-2", 2, cover("#2b6cb0", "#1d6f5f", "ring"), "صورة تجريبية: بعد التنفيذ"),
+      picture("site-case-demo-case-2", 1, "/demo/case2-before.webp", "صورة تجريبية: قبل التنفيذ"),
+      picture("site-case-demo-case-2", 2, "/demo/case2-after.webp", "صورة تجريبية: بعد التنفيذ"),
     ],
   }
 }
@@ -244,7 +253,7 @@ export function buildDemoState(): PreviewState {
     const items = rows[kind].map((row, index) => {
       const id = "demo-" + kind + "-" + (index + 1)
       const code = prefixes[kind] + "-" + String(index + 1).padStart(4, "0")
-      media[id] = row.covers.map((url, position) => ({ id: `${id}-media-${position + 1}`, item_id: id, media_kind: "image", source: "upload", url, mime_type: "image/svg+xml", size_bytes: null, title: "صورة تجريبية " + (position + 1), title_en: null, sort_order: position + 1, alt: "صورة تجريبية " + (position + 1), thumb_url: null, poster_url: null }))
+      media[id] = row.covers.map((url, position) => ({ id: `${id}-media-${position + 1}`, item_id: id, media_kind: "image", source: "upload", url, mime_type: url.endsWith(".webp") ? "image/webp" : "image/svg+xml", size_bytes: null, title: "صورة تجريبية " + (position + 1), title_en: null, sort_order: position + 1, alt: "صورة تجريبية " + (position + 1), thumb_url: null, poster_url: null }))
       return {
         id, type_id: row.category, code, name: row.name, name_en: row.name_en, category: null,
         description: row.description, description_en: "Demo item for preview only.",
