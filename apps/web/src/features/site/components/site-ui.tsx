@@ -211,10 +211,12 @@ export function ItemRow({ view }: { view: ItemView }) {
 }
 
 export function PlanCard({ view }: { view: ItemView }) {
-  const { item, category } = view
+  const { item, category, media } = view
   const rows = propertyRows(category, item)
+  const cover = coverImage(media)
   return (
     <article className="st-card st-plan">
+      {cover && <span className="st-plan-media"><ItemThumb kind="bundle" item={item} cover={cover} /></span>}
       <h3>{item.name}</h3>
       {item.description && <p className="st-plan-desc">{excerpt(item.description, 160)}</p>}
       <PriceTag item={item} large />

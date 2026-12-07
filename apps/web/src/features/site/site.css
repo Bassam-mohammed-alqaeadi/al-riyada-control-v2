@@ -248,6 +248,9 @@ html:has(.site) { scroll-padding-top: 96px; }
 .st-row-side { display: grid; gap: 10px; justify-items: stretch; text-align: center; }
 
 .st-plan { padding: 28px; display: flex; flex-direction: column; gap: 14px; border-top: 4px solid var(--st-gold); }
+/* The bundle's own picture, as a band at the top of the plan card. */
+.st-plan-media { display: block; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 16px; background: var(--st-surface-2); }
+.st-plan:hover .st-thumb-img, .st-plan:focus-within .st-thumb-img { transform: scale(1.04); }
 .st-plan h3 { font-size: 21px; font-weight: 800; line-height: 1.4; }
 .st-plan-desc { color: var(--st-ink-2); font-size: 15px; }
 .st-plan .st-price--large { font-size: 32px; }
