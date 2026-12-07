@@ -111,14 +111,17 @@ export function ColumnChart({ totals, colorOf, format }: { totals: readonly Tota
 /** Horizontal bars for ranked lists: the longest bar is the first item, and the names stay readable. */
 export function RankChart({ totals, color, colorOf, unit, labelWidth = 160 }: { totals: readonly Total[]; color?: string; colorOf?: (key: string) => string; unit?: string; labelWidth?: number }) {
   const { colors, animate } = useChartTheme()
-  const longest = totals.reduce((max, total) => Math.max(max, total.label.length), 0)
+  // Demo names carry a «(تجريبي)» suffix; it eats label space in the axis, so the axis shows the bare name
+  // (the tooltip still carries the full name).
+  const shortLabel = (label: string) => label.replace(/ \(تجريبي\)$/, "")
+  const longest = totals.reduce((max, total) => Math.max(max, shortLabel(total.label).length), 0)
   const width = Math.min(labelWidth, Math.max(90, longest * 7 + 12))
   return (
     <ResponsiveContainer width="100%" height="100%">
       <BarChart data={totals as Total[]} layout="vertical" margin={{ top: 4, right: 8, left: 8, bottom: 0 }}>
         <CartesianGrid stroke={colors.grid} horizontal={false} />
         <XAxis type="number" reversed allowDecimals={false} tickLine={false} axisLine={false} tick={tickStyle(colors.ink3)} />
-        <YAxis type="category" dataKey="label" orientation="right" reversed width={width} tickLine={false} axisLine={false} tick={tickStyle(colors.ink2)} tickFormatter={value => truncate(String(value), Math.floor(width / 7))} />
+        <YAxis type="category" dataKey="label" orientation="right" reversed width={width} tickLine={false} axisLine={false} tick={tickStyle(colors.ink2)} tickFormatter={value => truncate(shortLabel(String(value)), Math.floor(width / 7))} />
         <Tooltip content={<ChartTip />} cursor={{ fill: colors.grid }} />
         <Bar dataKey="value" name={unit ?? "العدد"} fill={color ?? colors.gold} radius={[6, 0, 0, 6]} maxBarSize={26} isAnimationActive={animate} animationDuration={300}>
           {colorOf && totals.map(total => <Cell key={total.key} fill={colorOf(total.key)} />)}
