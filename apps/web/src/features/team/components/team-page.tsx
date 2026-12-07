@@ -57,11 +57,11 @@ export function TeamPage() {
       {viewing && <PanelNote tone="info" title={"تعاين اللوحة الآن كما يراها «" + viewing + "»"} action={<PanelButton size="sm" variant="soft" onClick={() => mutateTeam(current => ({ ...current, viewer: null }))}>العودة إلى عرض المالك</PanelButton>}>الأقسام غير المسموحة تختفي من القائمة، والأقسام المسموحة للعرض فقط لا تظهر فيها أزرار التعديل.</PanelNote>}
       <PanelSplit
         open={!!editor}
-        wide
+        wide={!!editor}
         side={(
           <PanelSide
             open={!!editor}
-            wide
+            wide={!!editor}
             title={editor?.member ? "تعديل بيانات العضو وصلاحياته" : "عضو جديد"}
             subtitle="الفريق"
             onClose={() => setEditor(null)}
