@@ -888,6 +888,12 @@ html:has(dialog:modal) { overflow: hidden; }
   .rp-kpi strong, .rp-mini strong { font-size: 24px; }
   .rp-card-pad { padding: 14px; }
   .rp-form-grid, .rp-dl, .rp-quick, .rp-shortcuts, .rp-row-card-meta { grid-template-columns: minmax(0, 1fr); }
+  /* A record card's label above its value doubles its height on a phone;
+     one row per fact (label at the inline start, value at the end) keeps
+     about two records on screen instead of one. */
+  .rp-row-card-meta div { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+  .rp-row-card-meta dt { flex: none; }
+  .rp-row-card-meta dd { min-width: 0; text-align: end; }
   .rp-widget, .rp-widget[data-span="2"], .rp-widget[data-span="3"] { grid-column: span 12; }
   .rp-board { grid-template-columns: minmax(0, 1fr); }
   .rp-only-narrow { display: grid; gap: 12px; }
