@@ -8,24 +8,24 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
-Artisan::command('identity:bootstrap {--pilot : Provision only the isolated pilot database}', function (): int {
-    if (!app()->environment('local')) {
-        $this->error('Initial owner bootstrap is limited to local environment until production provisioning is approved.');
+// One-time provisioning of the first organization and owner. It refuses to run twice (advisory lock
+// plus an existing-data check), requires PostgreSQL, and never creates default credentials. It works
+// interactively (local shells) or fully from options (--email --name --password --yes) so it can run
+// inside a hosted environment such as a Render Shell where interactive prompts are impractical.
+Artisan::command('identity:bootstrap {--email= : Owner email} {--name= : Owner name} {--password= : Owner password (12-72 bytes)} {--yes : Skip the confirmation prompt}', function (): int {
+    if (DB::connection()->getDriverName() !== 'pgsql') {
+        $this->error('Bootstrap requires a PostgreSQL connection.');
         return 1;
     }
-    if (DB::connection()->getDriverName() !== 'pgsql' || DB::selectOne('select current_database() as name')->name !== ($this->option('pilot') ? 'al_riyada_control_pilot' : 'al_riyada_control')) {
-        $this->error('Unexpected database. Bootstrap refused.');
-        return 1;
-    }
-    $email = Str::lower(trim((string) $this->ask('Owner email')));
-    $name = trim((string) $this->ask('Owner name'));
-    $password = (string) $this->secret('Owner password (12-72 bytes)');
-    $confirm = (string) $this->secret('Confirm password');
+    $email = Str::lower(trim((string) ($this->option('email') ?: $this->ask('Owner email'))));
+    $name = trim((string) ($this->option('name') ?: $this->ask('Owner name')));
+    $password = (string) ($this->option('password') ?: $this->secret('Owner password (12-72 bytes)'));
+    $confirm = $this->option('password') !== null && $this->option('password') !== '' ? $password : (string) $this->secret('Confirm password');
     if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 254 || $name === '' || mb_strlen($name) > 160 || strlen($password) < 12 || strlen($password) > 72 || $password !== $confirm) {
-        $this->error('Invalid owner details.');
+        $this->error('Invalid owner details. Password must be 12-72 bytes and match its confirmation.');
         return 1;
     }
-    if (!$this->confirm('Create the first organization and owner in '.($this->option('pilot') ? 'al_riyada_control_pilot' : 'al_riyada_control').'?')) return 1;
+    if (!$this->option('yes') && !$this->confirm('Create the first organization and owner for '.$email.'?')) return 1;
     $created = DB::transaction(function () use ($email, $name, $password): bool {
         DB::select('select pg_advisory_xact_lock(74102602)');
         if (DB::table('organizations')->exists() || DB::table('users')->exists()) return false;
@@ -48,6 +48,6 @@ Artisan::command('identity:bootstrap {--pilot : Provision only the isolated pilo
         $this->error('Identity already initialized; no changes made.');
         return 1;
     }
-    $this->info('Initial local owner created.');
+    $this->info('Initial owner created. Sign in from the platform login page.');
     return 0;
-})->purpose('Initialize the first local organization and owner without default credentials');
+})->purpose('Initialize the first organization and owner without default credentials');

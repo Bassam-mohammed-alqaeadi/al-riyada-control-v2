@@ -1,6 +1,10 @@
 import type { NextConfig } from "next";
 
-const pilot = process.env.NODE_ENV === "development" && process.env.IDENTITY_PILOT === "true";
+// The identity integration is switched on by IDENTITY_PILOT=true, in any environment. The upstream
+// API origin comes from API_ORIGIN (server-side) so a hosted build can point at the deployed API;
+// it defaults to the fixed local loopback used by the local pilot.
+const pilot = process.env.IDENTITY_PILOT === "true";
+const apiOrigin = process.env.API_ORIGIN ?? "http://127.0.0.1:8000";
 const identityPaths = [
   "auth/csrf", "auth/login", "auth/me", "auth/logout",
   "profile/preferences", "profile/password", "organization",
@@ -40,13 +44,13 @@ const nextConfig: NextConfig = {
     return [
       ...identityPaths.map(path => ({
         source: "/identity-api/" + path,
-        destination: "http://127.0.0.1:8000/api/v1/" + path
+        destination: apiOrigin + "/api/v1/" + path
           .replace(":id([1-9][0-9]{0,17})", ":id")
           .replace(":media([1-9][0-9]{0,17})", ":media")
           .replace(":kind(product|service|bundle)", ":kind"),
       })),
       // Uploaded catalog media is streamed by the API for the signed-in session; no public storage symlink is required.
-      { source: "/identity-media/:path*", destination: "http://127.0.0.1:8000/api/v1/media/:path*" },
+      { source: "/identity-media/:path*", destination: apiOrigin + "/api/v1/media/:path*" },
     ];
   },
 };

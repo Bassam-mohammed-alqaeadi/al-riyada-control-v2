@@ -11,7 +11,9 @@ final class IdentityEnabled
 {
     public function handle(Request $request, Closure $next): Response
     {
-        if (!app()->environment('local', 'testing') || !config('identity.enabled')) {
+        // The identity flag in config/identity.php is the single switch for the module, in every
+        // environment; it is never enabled by accident and never hidden by the environment name.
+        if (!config('identity.enabled')) {
             return response()->json(['error' => ['code' => 'NOT_FOUND', 'message' => 'Not found']], 404);
         }
         $response = $next($request);
