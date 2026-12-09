@@ -151,7 +151,7 @@
 .rp-brand-copy small { font-size: var(--rp-fs-xs); color: var(--rp-sidebar-ink-2); white-space: nowrap; }
 .rp-nav { position: relative; flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; display: grid; gap: 2px; align-content: start; padding-block: 4px; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .16) transparent; }
 .rp-nav-group { display: grid; gap: 2px; }
-.rp-nav-caption { padding: 10px 12px 6px; font-size: 11px; font-weight: 600; color: var(--rp-sidebar-ink-2); letter-spacing: .3px; white-space: nowrap; overflow: hidden; transition: opacity var(--rp-dur-2) var(--rp-ease); }
+.rp-nav-caption { padding: 10px 12px 6px; font-size: 11px; font-weight: 600; color: var(--rp-sidebar-ink-2); white-space: nowrap; overflow: hidden; transition: opacity var(--rp-dur-2) var(--rp-ease); }
 .rp-nav-item { position: relative; z-index: 1; display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: var(--rp-radius); color: var(--rp-sidebar-ink); font-weight: 500; white-space: nowrap; transition: color var(--rp-dur-1) var(--rp-ease), background-color var(--rp-dur-1) var(--rp-ease); }
 .rp-nav-item svg { flex: none; opacity: .75; transition: opacity var(--rp-dur-1) var(--rp-ease), color var(--rp-dur-1) var(--rp-ease); }
 .rp-nav-item:hover { background: rgba(255, 255, 255, .06); }
@@ -243,7 +243,7 @@
 .rp-card-head h2 { font-size: var(--rp-fs-lg); font-weight: 700; }
 .rp-card-head p { font-size: var(--rp-fs-sm); color: var(--rp-ink-3); margin-top: 2px; }
 .rp-card-head .rp-btn { flex: none; }
-.rp-eyebrow { font-size: var(--rp-fs-xs); font-weight: 700; color: var(--rp-gold); letter-spacing: .3px; }
+.rp-eyebrow { font-size: var(--rp-fs-xs); font-weight: 700; color: var(--rp-gold); }
 .rp-section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .rp-section > h3 { display: flex; align-items: center; gap: 10px; font-size: var(--rp-fs-base); font-weight: 700; }
 .rp-section > h3::after { content: ""; flex: 1; height: 1px; background: var(--rp-border); }
@@ -254,7 +254,7 @@
 .rp-kpi-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .rp-kpi-top span, .rp-mini small { font-size: var(--rp-fs-sm); font-weight: 600; color: var(--rp-ink-3); }
 .rp-kpi-icon, .rp-mini > span:first-child { flex: none; width: 34px; height: 34px; display: grid; place-items: center; border-radius: var(--rp-radius); background: var(--rp-mini-soft, var(--rp-kpi-soft, var(--rp-gold-soft))); color: var(--rp-mini-ink, var(--rp-kpi-ink, var(--rp-gold))); }
-.rp-kpi strong, .rp-mini strong { font-size: 28px; font-weight: 700; line-height: 1.2; letter-spacing: -.3px; }
+.rp-kpi strong, .rp-mini strong { font-size: 28px; font-weight: 700; line-height: 1.2; }
 .rp-mini > div { display: grid; gap: 2px; min-width: 0; }
 .rp-kpi strong.rp-kpi-money { font-size: clamp(17px, 4.6vw, 22px); line-height: 1.5; white-space: nowrap; }
 .rp-kpi-foot { display: flex; align-items: center; gap: 6px; font-size: var(--rp-fs-xs); color: var(--rp-ink-3); font-weight: 600; }

@@ -33,7 +33,7 @@ function StatValue({ value, count }: { value: string; count: boolean }) {
       observer.disconnect()
       const start = performance.now()
       const tick = (now: number) => {
-        const progress = Math.min(1, (now - start) / COUNT_MS)
+        const progress = Math.max(0, Math.min(1, (now - start) / COUNT_MS))
         setShown({ value, number: progress >= 1 ? parts.value : parts.value * (1 - Math.pow(1 - progress, 3)) })
         if (progress < 1) frame = requestAnimationFrame(tick)
       }

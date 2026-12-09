@@ -28,7 +28,7 @@ export function PanelShell({ children }: { children: React.ReactNode }) {
         {hasDemoItems(catalog) && (
           <div className="rp-banner" data-tone="gold">
             <Sparkles size={18} aria-hidden="true" />
-            <span>بيانات تجريبية للمعاينة: كل ما تراه هنا قابل للتعديل، ويُمسح من زر «مسح بيانات المعاينة» في أي قسم.</span>
+            <span>بيانات تجريبية للمعاينة، وتُمسح من زر «مسح بيانات المعاينة».</span>
           </div>
         )}
         {viewing && (

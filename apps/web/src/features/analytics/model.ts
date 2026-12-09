@@ -105,10 +105,9 @@ export function quoteValue(quote: Quote): number {
   return sum(quote.lines.map(line => line.qty * Number(line.unit_price)))
 }
 
-const shortLabel = new Intl.DateTimeFormat("ar-YE-u-ca-gregory-nu-latn", { day: "numeric", month: "numeric", numberingSystem: "latn" })
 const longLabel = new Intl.DateTimeFormat("ar-YE-u-ca-gregory-nu-latn", { weekday: "long", day: "numeric", month: "long", numberingSystem: "latn" })
 const dayDate = (day: string) => { const [year, month, date] = day.split("-").map(Number); return new Date(year, month - 1, date) }
-export const shortDayLabel = (day: string) => shortLabel.format(dayDate(day))
+export const shortDayLabel = (day: string) => { const [, month, date] = day.split("-").map(Number); return "\u200e" + date + "/" + month + "\u200e" }
 export const longDayLabel = (day: string) => longLabel.format(dayDate(day))
 
 /**

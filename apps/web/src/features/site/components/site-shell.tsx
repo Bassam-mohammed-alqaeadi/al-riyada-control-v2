@@ -102,7 +102,7 @@ export function SiteShell({ year, children }: { year: number; children: ReactNod
       <div className="st-preview" role="region" aria-label="معاينة الموقع">
         <div className="st-preview-text">
           <strong>معاينة الموقع الإلكتروني</strong>
-          <span>{hasDemoItems(catalog) ? "البيانات المعروضة تجريبية للمعاينة فقط، وتُمسح من لوحة التحكم." : "البيانات محفوظة في هذا المتصفح فقط، ولا تُرسل إلى أي خادم."}</span>
+          <span>{hasDemoItems(catalog) ? "بيانات تجريبية للمعاينة فقط." : "البيانات في متصفحك فقط، ولا تصل إلى خادم."}</span>
         </div>
         <div className="st-preview-actions">
           {previewIsEmpty(catalog) && <button type="button" className="st-preview-btn" onClick={loadPreviewDemo}><Sparkles size={15} aria-hidden="true" />تحميل بيانات تجريبية</button>}

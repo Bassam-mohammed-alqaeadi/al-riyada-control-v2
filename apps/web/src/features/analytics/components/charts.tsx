@@ -48,7 +48,7 @@ function ChartTip({ active, payload, label, format }: TipProps & { format?: (val
   )
 }
 
-const tickStyle = (color: string) => ({ fill: color, fontSize: 12, fontFamily: "var(--rp-font)" })
+const tickStyle = (color: string) => ({ fill: color, fontSize: 12, fontFamily: "var(--rp-font)", direction: "ltr" as const, unicodeBidi: "isolate" as const })
 const compactNumber = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 })
 const truncate = (value: string, max = 22) => value.length <= max ? value : value.slice(0, max - 1).trimEnd() + "…"
 

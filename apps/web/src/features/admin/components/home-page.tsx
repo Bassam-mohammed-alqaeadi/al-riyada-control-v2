@@ -244,7 +244,7 @@ export function HomePage() {
         <div>
           <span className="rp-eyebrow">{company.tagline}</span>
           <h1>{company.name}</h1>
-          <p>تابع طلبات العملاء وعروض الأسعار، وأدِر منتجاتك وخدماتك وفريقك وموقعك الإلكتروني من مكان واحد.</p>
+          <p>طلباتك وعروض أسعارك وكتالوجك وفريقك وموقعك، من مكان واحد.</p>
         </div>
         <div className="rp-page-actions">
           <PanelButton variant="ghost" aria-pressed={editing} onClick={() => setEditing(current => !current)}><SlidersHorizontal size={16} />{editing ? "إنهاء التخصيص" : "تخصيص البطاقات"}</PanelButton>
