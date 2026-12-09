@@ -33,7 +33,7 @@ export function SiteServices() {
   const steps = settings.website.steps
   return (
     <SiteGuard page="services">
-      <SitePageHead title="الخدمات" text="اختر نوع الخدمة، ثم أرسل طلبك مباشرة من الموقع." />
+      <SitePageHead title="الخدمات" text="اختر الخدمة، واطلبها مباشرة." />
       <section className="st-section st-section--tight">
         <div className="st-wrap">
           {all.length > 0 && (

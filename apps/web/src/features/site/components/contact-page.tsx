@@ -25,12 +25,12 @@ export function SiteContact() {
   ].filter((entry): entry is { key: string; icon: typeof Phone; label: string; value: string; href: string | null; external: boolean } => Boolean(entry))
   return (
     <SiteGuard page="contact">
-      <SitePageHead title="تواصل معنا" text="اختر وسيلة التواصل المناسبة لك، أو أرسل طلبك مباشرة من الموقع." />
+      <SitePageHead title="تواصل معنا" text="اتصل، أو راسلنا واتساب، أو أرسل طلبك من الموقع." />
       <section className="st-section st-section--tight">
         <div className="st-wrap st-contact">
           <div className="st-contact-cards">
             {cards.length === 0
-              ? <div className="st-message st-message--soft"><h3>لم تُضف بيانات التواصل بعد</h3><p>أضف الهاتف أو واتساب أو البريد من لوحة التحكم في «الإعدادات ← الشركة». يمكنك دائماً إرسال طلب من الموقع.</p></div>
+              ? <div className="st-message st-message--soft"><h3>بيانات التواصل غير متاحة حالياً</h3><p>يمكنك إرسال طلبك من الموقع وسنتواصل معك.</p></div>
               : cards.map(entry => {
                 const Icon = entry.icon
                 const body = <><span className="st-contact-icon"><Icon size={20} aria-hidden="true" /></span><div><small>{entry.label}</small><strong className="st-num">{entry.value}</strong>{entry.key === "address" && map && <a className="st-map-link" href={map} target="_blank" rel="noreferrer noopener">فتح في خرائط Google <ExternalLink size={14} aria-hidden="true" /></a>}</div></>

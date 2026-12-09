@@ -29,7 +29,7 @@ export function SiteProducts() {
   const shown = searching ? results : all
   return (
     <SiteGuard page="products">
-      <SitePageHead title="المنتجات" text="منتجات مختارة بسعر واضح. اطلب ما تحتاجه وسيصلك رقم مرجعي فوراً." />
+      <SitePageHead title="المنتجات" text="منتجات بأسعار واضحة، تطلبها من هنا." />
       {all.length === 0
         ? <section className="st-section st-section--tight"><div className="st-wrap"><SiteEmptyCatalog kind="product" /></div></section>
         : (

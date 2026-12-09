@@ -18,9 +18,9 @@ export function SiteWorks() {
   const [viewer, setViewer] = useState<CaseView | null>(null)
   return (
     <SiteGuard page="works">
-      <SitePageHead title="أعمالنا" text="صور من أعمالنا قبل التنفيذ وبعده. حرّك المؤشر لمقارنة الصورتين." />
+      <SitePageHead title="أعمالنا" text="قبل التنفيذ وبعده. حرّك المؤشر للمقارنة." />
       {cases.length === 0
-        ? <SiteMessage title="لا توجد أعمال معروضة حالياً" text="تُضاف حالات قبل وبعد من لوحة التحكم، ولا تظهر هنا إلا إذا كانت لها صورتان." />
+        ? <SiteMessage title="لا توجد أعمال معروضة حالياً" text="سنضيف صور أعمالنا هنا قريباً." />
         : (
           <section className="st-section st-section--tight">
             <div className="st-wrap st-works">

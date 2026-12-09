@@ -22,7 +22,7 @@ export function SiteTrack({ initialReference }: { initialReference?: string }) {
   const [phone, setPhone] = useState("")
   const [asked, setAsked] = useState<{ reference: string; phone: string } | null>(null)
   const [error, setError] = useState<string | null>(null)
-  if (!settings.website.showTracking) return <SiteMessage title="تتبّع الطلب غير متاح حالياً" text="أوقف مالك الموقع هذه الصفحة. تواصل مع الشركة مباشرة واذكر الرقم المرجعي لطلبك." />
+  if (!settings.website.showTracking) return <SiteMessage title="تتبّع الطلب غير متاح حالياً" text="تواصل معنا مباشرة واذكر الرقم المرجعي لطلبك." />
   // The status comes from the store, so a change the owner makes in the panel shows here at once.
   const request = asked ? findRequest(business.requests, asked.reference, asked.phone) : null
   const quote = request ? business.quotes.find(entry => entry.request_id === request.id) : undefined
@@ -39,7 +39,7 @@ export function SiteTrack({ initialReference }: { initialReference?: string }) {
   }
   return (
     <>
-      <SitePageHead title="تتبّع الطلب" text="أدخل الرقم المرجعي ورقم الهاتف لتعرف حالة طلبك." />
+      <SitePageHead title="تتبّع الطلب" text="برقمك المرجعي ورقم هاتفك." />
       <section className="st-section st-section--tight">
         <div className="st-wrap st-narrow st-track-wrap">
           <form className="st-card st-form-main" onSubmit={submit} noValidate>
@@ -91,7 +91,7 @@ export function SiteTrack({ initialReference }: { initialReference?: string }) {
               <p className="st-muted">في وضع المعاينة تُعرض الطلبات المحفوظة في هذا المتصفح فقط.</p>
             </div>
           ) : (
-            <p className="st-card st-track-missing" role="alert">لم نجد طلباً بهذا الرقم المرجعي وهذا الهاتف. تأكد من الرقم (مثال: RQ-0001) ورقم الهاتف الذي سُجّل به الطلب. في وضع المعاينة نبحث في الطلبات المحفوظة في هذا المتصفح فقط؛ طلب أُرسل من جهاز آخر لا يظهر هنا.</p>
+            <p className="st-card st-track-missing" role="alert">لم نجد طلباً بهذا الرقم والهاتف. تأكد منهما وحاول مجدداً.</p>
           ))}
         </div>
       </section>

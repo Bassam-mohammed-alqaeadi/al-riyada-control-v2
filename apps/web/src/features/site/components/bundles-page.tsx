@@ -32,7 +32,7 @@ export function SiteBundles() {
   const shown = searching ? results : bundles
   return (
     <SiteGuard page="bundles">
-      <SitePageHead title="الباقات والعقود" text="باقات جاهزة بسعر واضح وما تشمله كل باقة." />
+      <SitePageHead title="الباقات والعقود" text="باقات جاهزة، وسعر كل باقة وما تشمله واضح." />
       <section className="st-section st-section--tight">
         <div className="st-wrap">
           {bundles.length === 0

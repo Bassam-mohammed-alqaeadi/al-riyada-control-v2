@@ -26,7 +26,7 @@ export function SiteAbout() {
             <h2>{company.name}</h2>
             {website.about
               ? <p className="st-text">{website.about}</p>
-              : <p className="st-muted">لم تُضف نبذة عن الشركة بعد. تُكتب من لوحة التحكم في قسم «الموقع الإلكتروني».</p>}
+              : <p className="st-muted">نبذة الشركة ستظهر هنا قريباً.</p>}
             {(website.safety || website.guarantee) && <TrustCards safety={website.safety} guarantee={website.guarantee} />}
           </div>
           <aside className="st-card st-about-card">
@@ -37,7 +37,7 @@ export function SiteAbout() {
                 const body = <><span className="st-contact-icon"><Icon size={18} aria-hidden="true" /></span><div><small>{entry.label}</small><strong className="st-num">{entry.value}</strong></div></>
                 return <li key={entry.key}>{entry.href ? <a href={entry.href}>{body}</a> : <div>{body}</div>}</li>
               })}</ul>
-              : <p className="st-muted">أضف الهاتف أو واتساب أو البريد أو العنوان من إعدادات الشركة في لوحة التحكم.</p>}
+              : <p className="st-muted">بيانات التواصل ستظهر هنا قريباً.</p>}
             {settings.coverage.length > 0 && <><h3>مناطق التغطية</h3><CoverageList areas={settings.coverage} /></>}
           </aside>
         </div>

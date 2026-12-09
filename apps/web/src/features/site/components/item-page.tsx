@@ -18,7 +18,7 @@ export function SiteItem({ id }: { id: string }) {
   const view = findItem(settings, state, id)
   // The names this page's picture and title carry when the visitor arrived from the card; null otherwise.
   const transition = useDetailTransition(view?.item.id ?? "")
-  if (!view) return <SiteMessage title="هذا العنصر غير متاح" text="ربما أُوقف نشره أو تغيّر. تصفح الخدمات والمنتجات من الصفحة الرئيسية." />
+  if (!view) return <SiteMessage title="هذا العنصر غير متاح" text="تصفح خدماتنا ومنتجاتنا من الصفحة الرئيسية." />
   const { kind, item, category, media } = view
   const page = kind === "product" ? "products" : kind === "service" ? "services" : "bundles"
   const images = media.filter(entry => entry.media_kind === "image")

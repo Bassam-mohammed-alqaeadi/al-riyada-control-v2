@@ -189,9 +189,9 @@ export function defaultSettings(): PanelSettings {
       heroTitle: "",
       // Opening text that only describes how the site works and the pricing model the owner confirmed; it makes no
       // statement about materials, guarantees or results.
-      heroSubtitle: "تصفّح خدماتنا ومنتجاتنا، وأرسل طلبك مباشرة من الموقع برقم مرجعي.",
+      heroSubtitle: "خدمات ومنتجات بأسعار واضحة، وطلبك يصلنا مباشرة من الموقع.",
       announcement: "",
-      promise: "أسعار ثابتة معلنة، وعرض سعر بعد المعاينة عند الحاجة.",
+      promise: "السعر ثابت حيث يظهر، وما عداه بعرض سعر بعد المعاينة.",
       heroPrimaryLabel: DEFAULT_HERO_PRIMARY_LABEL,
       heroPrimaryTarget: "/request",
       heroSecondaryLabel: DEFAULT_HERO_SECONDARY_LABEL,
@@ -209,15 +209,15 @@ export function defaultSettings(): PanelSettings {
       // Editable starting text; it describes the request flow the owner confirmed (reference number, fixed packages
       // or a quote after inspection) and nothing about materials, guarantees or results.
       steps: [
-        { id: "step_1", title: "أرسل طلبك", description: "اختر ما تحتاجه من الخدمات أو المنتجات، وأدخل اسمك ورقم هاتفك." },
-        { id: "step_2", title: "نراجع الطلب", description: "يصلنا طلبك برقم مرجعي، ونتواصل معك لتأكيد التفاصيل." },
-        { id: "step_3", title: "عرض سعر واضح", description: "الباقات ذات السعر الثابت يظهر سعرها مباشرة، ولغيرها يُرسل عرض سعر بعد المعاينة." },
+        { id: "step_1", title: "أرسل طلبك", description: "اختر الخدمة أو المنتج، واكتب اسمك ورقم هاتفك." },
+        { id: "step_2", title: "نراجع الطلب", description: "نتواصل معك لتأكيد التفاصيل." },
+        { id: "step_3", title: "عرض سعر واضح", description: "تعرف السعر قبل أن نبدأ." },
         { id: "step_4", title: "التنفيذ", description: "تُنفَّذ الخدمة في الموعد المتفق عليه." },
       ],
       faq: [
-        { id: "faq_1", question: "كيف أطلب خدمة أو منتجاً؟", answer: "اختر ما تحتاجه ثم اضغط «اطلب الآن» وأدخل اسمك ورقم هاتفك. يُسجَّل طلبك برقم مرجعي يظهر لك فوراً، ويمكنك التواصل مع الشركة بهذا الرقم." },
-        { id: "faq_2", question: "كيف أعرف السعر قبل التنفيذ؟", answer: "العناصر ذات السعر الثابت يظهر سعرها في الصفحة. أما العناصر المسعّرة «حسب الطلب» فيُرسل لك عرض سعر بعد المراجعة أو المعاينة." },
-        { id: "faq_3", question: "كيف أتابع طلبي؟", answer: "تواصل مع الشركة واذكر الرقم المرجعي للطلب. وسائل التواصل المتاحة تظهر في أعلى الموقع وفي صفحة «تواصل معنا»." },
+        { id: "faq_1", question: "كيف أطلب خدمة أو منتجاً؟", answer: "اختر ما تحتاجه، واكتب اسمك ورقم هاتفك. سيظهر لك رقم مرجعي لطلبك فوراً." },
+        { id: "faq_2", question: "كيف أعرف السعر قبل التنفيذ؟", answer: "السعر الثابت يظهر في الصفحة. وما كان «حسب الطلب» نرسل لك عرضه بعد المعاينة." },
+        { id: "faq_3", question: "كيف أتابع طلبي؟", answer: "من صفحة «تتبّع الطلب» برقمك المرجعي ورقم هاتفك، أو تواصل معنا واذكر الرقم." },
       ],
       why: [],
       stats: [],

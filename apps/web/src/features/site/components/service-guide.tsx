@@ -84,7 +84,6 @@ export function ServiceGuide() {
       {step === 3 && (
         <>
           <h2 ref={heading} tabIndex={-1}>هل تفضّل خدمة بسعر ثابت معلن؟</h2>
-          <p className="st-muted">بعض الخدمات لها سعر محدد، وبعضها يُسعَّر بعد المعاينة.</p>
           <div className="st-guide-options" role="group" aria-label="تفضيل السعر">
             <button type="button" className="st-guide-option" onClick={() => { setPriced(true); go(4) }}>
               <span><strong>نعم</strong><small>أرني الخدمات التي لها سعر</small></span>
@@ -106,7 +105,7 @@ export function ServiceGuide() {
           </ul>
           {area.trim() && !covered && <p className="st-guide-note">«{area.trim()}» غير مدرجة في قائمة التغطية الحالية. يمكنك إرسال طلب وذكر منطقتك.</p>}
           {results.length === 0
-            ? <p className="st-muted">لا توجد خدمات مطابقة حالياً. أرسل طلباً بما تحتاجه من نموذج الطلب.</p>
+            ? <p className="st-muted">لا توجد خدمة مطابقة. اكتب لنا ما تحتاجه في طلب.</p>
             : (
               <ul className="st-guide-results">
                 {results.map(view => (

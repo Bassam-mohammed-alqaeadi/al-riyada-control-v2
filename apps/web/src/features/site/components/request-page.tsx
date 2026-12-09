@@ -107,7 +107,7 @@ function SiteRequestForm({ initialItem, initialArea, initialQty }: SiteRequestPr
   if (!ready) {
     return (
       <>
-        <SitePageHead title="اطلب خدمة" text="ثلاث خطوات قصيرة، ثم يظهر رقم مرجعي لطلبك." />
+        <SitePageHead title="اطلب خدمة" text="ثلاث خطوات، ويظهر رقم طلبك." />
         <section className="st-section st-section--tight">
           <div className="st-wrap st-narrow">
             <p role="status" className="st-muted">جاري تحميل البيانات…</p>
@@ -134,7 +134,7 @@ function SiteRequestForm({ initialItem, initialArea, initialQty }: SiteRequestPr
                 {settings.website.showTracking && <Link href={trackHref(result.reference)} className="st-btn st-btn-ghost st-btn-lg">تتبّع حالة الطلب</Link>}
                 <Link href="/" className="st-btn st-btn-ghost st-btn-lg">العودة إلى الرئيسية</Link>
               </div>
-              <p className="st-muted">حُفظ في هذا المتصفح فقط — لم يُرسل إلى أي خادم. ويظهر في «المبيعات» في لوحة التحكم على هذا الجهاز.</p>
+              <p className="st-muted">هذا الطلب محفوظ في متصفحك فقط ولم يصلنا بعد.</p>
             </div>
           </div>
         </section>
@@ -144,7 +144,7 @@ function SiteRequestForm({ initialItem, initialArea, initialQty }: SiteRequestPr
 
   return (
     <>
-      <SitePageHead title="اطلب خدمة" text="ثلاث خطوات قصيرة، ثم يظهر رقم مرجعي لطلبك." />
+      <SitePageHead title="اطلب خدمة" text="ثلاث خطوات، ويظهر رقم طلبك." />
       <section className="st-section st-section--tight">
         <div className="st-wrap st-form">
           <form className="st-card st-form-main" onSubmit={submit} noValidate>

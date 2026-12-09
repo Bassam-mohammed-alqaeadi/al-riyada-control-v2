@@ -15,11 +15,11 @@ export function SiteFaq() {
   const results = searching ? items.filter(entry => matchesText(entry.question + " " + entry.answer, query)) : items
   return (
     <SiteGuard page="faq">
-      <SitePageHead title="الأسئلة الشائعة" text="إجابات عن أكثر ما يسأل عنه العملاء." />
+      <SitePageHead title="الأسئلة الشائعة" text="أكثر ما يسألنا عنه العملاء." />
       <section className="st-section st-section--tight">
         <div className="st-wrap st-narrow">
           {items.length === 0
-            ? <SiteMessage title="لا توجد أسئلة مضافة بعد" text="تُضاف الأسئلة وإجاباتها من لوحة التحكم في قسم «الموقع الإلكتروني»." />
+            ? <SiteMessage title="لا توجد أسئلة حالياً" text="اسألنا مباشرة وسنجيبك." />
             : (
               <>
                 {settings.website.showFaqSearch && items.length > 1 && <CatalogSearch value={query} onChange={setQuery} label="ابحث في الأسئلة" />}

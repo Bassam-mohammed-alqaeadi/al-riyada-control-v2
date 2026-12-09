@@ -66,7 +66,7 @@ export function SiteIconView({ icon, size = 22 }: { icon: SiteIcon; size?: numbe
 /** A page the owner switched off in the website settings is not shown. */
 export function SiteGuard({ page, children }: { page: WebsitePageId; children: ReactNode }) {
   const settings = useSettings()
-  if (!pageVisible(settings, page)) return <SiteMessage title="هذه الصفحة غير متاحة حالياً" text="أوقف مالك الموقع عرض هذه الصفحة. يمكنك العودة إلى الصفحة الرئيسية." />
+  if (!pageVisible(settings, page)) return <SiteMessage title="هذه الصفحة غير متاحة حالياً" text="عد إلى الصفحة الرئيسية، أو تواصل معنا." />
   return <>{children}</>
 }
 

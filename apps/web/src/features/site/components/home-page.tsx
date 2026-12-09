@@ -38,7 +38,7 @@ export function SiteHome() {
     services: white => (
       <section className={section(white)} id="services">
         <div className="st-wrap">
-          <SectionHead eyebrow="خدماتنا" title="اختر الخدمة التي تحتاجها" text="كل خدمة تظهر بسعرها إن كان ثابتاً، أو بعرض سعر بعد المعاينة." action={services.length > 0 ? <Link href="/services" className="st-link">كل الخدمات <ArrowLeft size={16} aria-hidden="true" /></Link> : undefined} />
+          <SectionHead title="خدماتنا" action={services.length > 0 ? <Link href="/services" className="st-link">كل الخدمات <ArrowLeft size={16} aria-hidden="true" /></Link> : undefined} />
           {services.length === 0 ? <SiteEmptyCatalog kind="service" /> : <div className="st-grid st-grid--3">{services.map(view => <CategoryCard key={view.category.id} view={view} kind="service" />)}</div>}
         </div>
       </section>
@@ -46,7 +46,7 @@ export function SiteHome() {
     guide: website.showGuide && services.length > 0 ? white => (
       <section className={section(white)}>
         <div className="st-wrap st-narrow">
-          <SectionHead eyebrow="مساعد اختيار الخدمة" title="لست متأكداً من الخدمة المناسبة؟" text="أجب عن ثلاثة أسئلة قصيرة لنعرض لك الخدمات الأقرب لما تحتاجه." />
+          <SectionHead title="لست متأكداً مما تحتاجه؟" text="ثلاثة أسئلة قصيرة، ونقترح عليك الخدمة الأقرب." />
           <ServiceGuide />
         </div>
       </section>
@@ -54,7 +54,7 @@ export function SiteHome() {
     why: website.why.length > 0 ? white => (
       <section className={section(white)}>
         <div className="st-wrap">
-          <SectionHead eyebrow="لماذا نحن" title="ما يميزنا" />
+          <SectionHead title="لماذا نحن؟" />
           <WhyGrid items={website.why} />
         </div>
       </section>
@@ -62,7 +62,7 @@ export function SiteHome() {
     products: shown.length > 0 ? white => (
       <section className={section(white)} id="products">
         <div className="st-wrap">
-          <SectionHead eyebrow="المنتجات" title="منتجات نوفرها لك" action={<Link href="/products" className="st-link">كل المنتجات <ArrowLeft size={16} aria-hidden="true" /></Link>} />
+          <SectionHead title="منتجاتنا" action={<Link href="/products" className="st-link">كل المنتجات <ArrowLeft size={16} aria-hidden="true" /></Link>} />
           <div className={productColumns(shown.length)}>{shown.map(view => <ItemCard key={view.item.id} kind="product" item={view.item} cover={coverImage(view.media)} />)}</div>
         </div>
       </section>
@@ -70,7 +70,7 @@ export function SiteHome() {
     bundles: bundles.length > 0 ? white => (
       <section className={section(white)} id="bundles">
         <div className="st-wrap">
-          <SectionHead eyebrow="الباقات والعقود" title="باقات جاهزة بسعر واضح" action={<Link href="/bundles" className="st-link">كل الباقات <ArrowLeft size={16} aria-hidden="true" /></Link>} />
+          <SectionHead title="الباقات والعقود" action={<Link href="/bundles" className="st-link">كل الباقات <ArrowLeft size={16} aria-hidden="true" /></Link>} />
           <div className="st-grid st-grid--3">{bundles.slice(0, displayLimit(settings, "homeBundles")).map(view => <PlanCard key={view.item.id} view={view} />)}</div>
         </div>
       </section>
@@ -78,7 +78,7 @@ export function SiteHome() {
     trust: website.safety || website.guarantee ? white => (
       <section className={section(white)}>
         <div className="st-wrap">
-          <SectionHead eyebrow="ما يهمك" title="السلامة والضمان" />
+          <SectionHead title="السلامة والضمان" />
           <TrustCards safety={website.safety} guarantee={website.guarantee} />
         </div>
       </section>
@@ -86,7 +86,7 @@ export function SiteHome() {
     reviews: website.reviews.length > 0 ? white => (
       <section className={section(white)}>
         <div className="st-wrap">
-          <SectionHead eyebrow="آراء العملاء" title="ماذا يقول عملاؤنا" />
+          <SectionHead title="آراء عملائنا" />
           {website.showReviewsCarousel && website.reviews.length > 1 ? <ReviewsCarousel reviews={website.reviews} /> : <ReviewsGrid reviews={website.reviews} />}
         </div>
       </section>
@@ -94,7 +94,7 @@ export function SiteHome() {
     coverage: settings.coverage.length > 0 ? white => (
       <section className={section(white)}>
         <div className="st-wrap">
-          <SectionHead eyebrow="مناطق التغطية" title="نصل إليك أينما كنت" />
+          <SectionHead title="مناطق خدمتنا" />
           <CoverageList areas={settings.coverage} />
           {website.showCoverageCheck && <CoverageChecker />}
         </div>
@@ -103,7 +103,7 @@ export function SiteHome() {
     faq: website.faq.length > 0 ? white => (
       <section className={section(white)}>
         <div className="st-wrap st-narrow">
-          <SectionHead eyebrow="الأسئلة الشائعة" title="إجابات سريعة" action={<Link href="/faq" className="st-link">كل الأسئلة <ArrowLeft size={16} aria-hidden="true" /></Link>} />
+          <SectionHead title="أسئلة شائعة" action={<Link href="/faq" className="st-link">كل الأسئلة <ArrowLeft size={16} aria-hidden="true" /></Link>} />
           <FaqList items={website.faq.slice(0, displayLimit(settings, "homeFaq"))} />
         </div>
       </section>
