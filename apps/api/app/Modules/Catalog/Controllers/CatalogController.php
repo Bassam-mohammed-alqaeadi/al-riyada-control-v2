@@ -4,7 +4,6 @@ namespace App\Modules\Catalog\Controllers;
 
 use App\Modules\Catalog\Services\CatalogMutation;
 use App\Modules\Catalog\Services\DefinitionValidator;
-use App\Modules\Catalog\Services\PilotDatabase;
 use App\Modules\Identity\Models\User;
 use App\Modules\Identity\Services\Audit;
 use App\Modules\Identity\Services\Permissions;
@@ -17,11 +16,10 @@ use Illuminate\Validation\ValidationException;
 
 final class CatalogController
 {
-    public function __construct(private CatalogMutation $mutation, private Audit $audit, private DefinitionValidator $validator, private PilotDatabase $pilot) {}
+    public function __construct(private CatalogMutation $mutation, private Audit $audit, private DefinitionValidator $validator) {}
 
     private function scoped(Request $request, string $kind, string $table)
     {
-        $this->pilot->require();
         abort_unless(app(Permissions::class)->allows($request->user('web'), 'catalog.read'), 403);
         return DB::table($table)->where('organization_id', $request->user('web')->organization_id)->where('kind', $kind);
     }
@@ -49,7 +47,6 @@ final class CatalogController
 
     public function createType(Request $request, string $kind): JsonResponse
     {
-        $this->pilot->require();
         $data = $request->validate(['key'=>['required','regex:/^[a-z][a-z0-9_]{0,63}$/D','not_in:constructor,prototype,__proto__'],'name'=>['required','string','max:160'],'fields'=>['present','array','max:20']]);
         $definition = $this->validator->definition($data['fields']);
         return $this->mutation->run($request,'catalog.manage',function (User $actor) use ($kind,$data,$definition) {
@@ -93,7 +90,6 @@ final class CatalogController
 
     private function save(Request $request, string $kind, ?string $id): JsonResponse
     {
-        $this->pilot->require();
         $data = $request->validate([
             'type_id'=>['required','regex:/^[1-9][0-9]{0,17}$/D'],
             'code'=>['required','regex:/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/D'],

@@ -2,7 +2,6 @@
 
 namespace App\Modules\Catalog\Controllers;
 
-use App\Modules\Catalog\Services\PilotDatabase;
 use App\Modules\Identity\Services\Permissions;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -11,15 +10,12 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 final class CatalogMediaFileController
 {
-    public function __construct(private PilotDatabase $pilot) {}
-
     /**
      * Stream one uploaded catalog file to a session that may read the catalog.
-     * The application serves the file so the pilot does not depend on a public storage symlink.
+     * The application serves the file so it does not depend on a public storage symlink.
      */
     public function show(Request $request, string $organization, string $kind, string $item, string $file): BinaryFileResponse
     {
-        $this->pilot->require();
         $actor = $request->user('web');
         abort_unless($actor && (string) $actor->organization_id === $organization &&
             app(Permissions::class)->allows($actor, 'catalog.read'), 403);

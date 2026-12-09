@@ -3,7 +3,6 @@
 namespace App\Modules\Catalog\Controllers;
 
 use App\Modules\Catalog\Services\CatalogMutation;
-use App\Modules\Catalog\Services\PilotDatabase;
 use App\Modules\Identity\Models\User;
 use App\Modules\Identity\Services\Audit;
 use App\Modules\Identity\Services\Permissions;
@@ -21,11 +20,10 @@ final class CatalogMediaController
     private const KILOBYTES = ['image' => 5120, 'video' => 20480, 'document' => 10240];
     private const EXTENSIONS = ['image' => 'jpg,jpeg,png,webp,gif', 'video' => 'mp4,webm,mov', 'document' => 'pdf'];
 
-    public function __construct(private CatalogMutation $mutation, private Audit $audit, private PilotDatabase $pilot) {}
+    public function __construct(private CatalogMutation $mutation, private Audit $audit) {}
 
     private function scoped(Request $request, string $kind, string $item)
     {
-        $this->pilot->require();
         $organization = $request->user('web')->organization_id;
         abort_unless(app(Permissions::class)->allows($request->user('web'), 'catalog.read'), 403);
         abort_unless(DB::table('catalog_items')->where('organization_id', $organization)->where('kind', $kind)->where('id', $item)->exists(), 404);
@@ -92,7 +90,6 @@ final class CatalogMediaController
 
     public function upload(Request $request, string $kind, string $item): JsonResponse
     {
-        $this->pilot->require();
         $data = $request->validate([
             'media_kind' => ['required', Rule::in(array_keys(self::KILOBYTES))],
             'title' => ['nullable', 'string', 'max:160'],
@@ -127,7 +124,6 @@ final class CatalogMediaController
 
     public function link(Request $request, string $kind, string $item): JsonResponse
     {
-        $this->pilot->require();
         $data = $request->validate([
             'media_kind' => ['required', Rule::in(array_keys(self::KILOBYTES))],
             'url' => ['required', 'string', 'max:500', 'url:https', 'regex:/^https:\/\/[^\s@]+$/D'],
@@ -152,7 +148,6 @@ final class CatalogMediaController
 
     public function update(Request $request, string $kind, string $item, string $media): JsonResponse
     {
-        $this->pilot->require();
         $data = $request->validate([
             'title' => ['present', 'nullable', 'string', 'max:160'],
             'title_en' => ['present', 'nullable', 'string', 'max:160'],
@@ -173,7 +168,6 @@ final class CatalogMediaController
 
     public function destroy(Request $request, string $kind, string $item, string $media): JsonResponse
     {
-        $this->pilot->require();
         return $this->mutation->run($request, 'catalog.manage', function (User $actor) use ($kind, $item, $media) {
             $row = $this->writable($actor, $kind, $item)->where('id', $media)->lockForUpdate()->first();
             abort_unless($row, 404);
