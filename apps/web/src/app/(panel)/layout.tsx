@@ -7,13 +7,14 @@ import "@/features/panel/panel.css"
 
 export const metadata: Metadata = { title: "لوحة التحكم | الريادة كنترول", robots: { index: false, follow: false } }
 
-// The scaffold has no IAM yet, so a production build never exposes a nominal admin area.
-// PANEL_DESIGN_PREVIEW is the single exception: it renders the panel with preview-only data and no
-// backend so the design can be reviewed from a production build. It is not set in any deployment.
+// A production build exposes the panel only when it is explicitly switched on: IDENTITY_PILOT=true
+// runs it against the real identity API (the hosted deployment), and PANEL_DESIGN_PREVIEW=true renders
+// it with preview-only data and no backend so the design can be reviewed. With neither flag the panel
+// stays hidden (404), exactly as before.
 export const dynamic = "force-dynamic"
 export default function PanelLayout({ children }: { children: ReactNode }) {
+  const pilot = process.env.IDENTITY_PILOT === "true"
   const designPreview = process.env.PANEL_DESIGN_PREVIEW === "true"
-  if (process.env.NODE_ENV !== "development" && !designPreview) notFound()
-  const pilot = process.env.NODE_ENV === "development" && process.env.IDENTITY_PILOT === "true"
+  if (process.env.NODE_ENV !== "development" && !designPreview && !pilot) notFound()
   return <PanelProvider pilot={pilot}><PanelShell>{children}</PanelShell></PanelProvider>
 }

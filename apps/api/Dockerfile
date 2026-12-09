@@ -14,7 +14,7 @@ RUN apk add --no-cache \
     icu-dev \
     oniguruma-dev \
     libzip-dev \
-    && docker-php-ext-install -j$(nproc) pdo_pgsql intl mbstring zip opcache
+    && docker-php-ext-install -j$(nproc) pdo_pgsql intl mbstring zip bcmath pcntl opcache
 
 # PHP production configuration
 RUN { \
@@ -47,5 +47,12 @@ EXPOSE 8000
 # Graceful shutdown signal
 STOPSIGNAL SIGTERM
 
-# Start Laravel on all interfaces, port from Render environment
-CMD php artisan serve --host=0.0.0.0 --port=${PORT}
+# The built-in server is single-threaded by default; a few workers keep one slow request
+# from blocking every other request (Linux only, which the hosted runtime is).
+ENV PHP_CLI_SERVER_WORKERS=4
+
+# Discover packages (the builder stage skipped composer scripts), create/update the database
+# tables, then serve on all interfaces. Migrations run on every start so a fresh hosted
+# database works without a manual shell step; they are idempotent. The port comes from the
+# host environment (Render sets $PORT) and defaults to 8000 for a plain local container run.
+CMD php artisan package:discover --ansi && php artisan migrate --force && php artisan serve --host=0.0.0.0 --port=${PORT:-8000}

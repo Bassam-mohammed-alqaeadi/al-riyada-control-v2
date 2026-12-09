@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "next dev --hostname localhost --port 3000",
     "build": "next build",
-    "start": "next start --hostname localhost --port 3000",
+    "start": "next start --hostname 0.0.0.0",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test:foundation": "node --test tests/foundation.test.mjs",

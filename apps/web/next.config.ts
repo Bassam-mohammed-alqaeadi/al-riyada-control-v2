@@ -29,7 +29,7 @@ const nextConfig: NextConfig = {
     // Development and design-preview builds keep the old section addresses working (real 307, no client delay);
     // the root serves the public website there. A normal production build has no redirects and keeps the
     // diagnostics page at /, which the smoke checks read.
-    if (process.env.NODE_ENV !== "development" && process.env.PANEL_DESIGN_PREVIEW !== "true") return [];
+    if (process.env.NODE_ENV !== "development" && process.env.PANEL_DESIGN_PREVIEW !== "true" && !pilot) return [];
     return [
       // Section addresses used before the 2026-12-03 restructure keep working.
       { source: "/admin/products", destination: "/admin/catalog?tab=products", permanent: false },

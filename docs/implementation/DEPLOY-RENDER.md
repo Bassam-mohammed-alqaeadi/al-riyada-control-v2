@@ -1,0 +1,66 @@
+# Deploying on Render
+
+Two services plus one PostgreSQL database, all from this branch. The public website and the
+panel are hidden in a production build until their switches below are set — that is deliberate,
+so a build with no configuration shows only the readiness page.
+
+## 1. Database
+
+Create a PostgreSQL instance. Its internal connection string becomes the API's `DATABASE_URL`.
+
+## 2. API service (`apps/api`, Docker)
+
+Root directory `apps/api`, runtime Docker (the `Dockerfile` there). Environment:
+
+| Variable | Value |
+| --- | --- |
+| `APP_ENV` | `production` |
+| `APP_DEBUG` | `false` |
+| `APP_KEY` | generate once (`php artisan key:generate --show` locally) and keep it stable |
+| `APP_URL` | the API service's public URL |
+| `DATABASE_URL` | the database connection string |
+| `DB_CONNECTION` | `pgsql` |
+| `IDENTITY_ENABLED` | `true` |
+| `SESSION_DRIVER` | `database` (the local disk is wiped on every redeploy) |
+| `SESSION_SECURE_COOKIE` | `true` (the service is behind HTTPS) |
+
+On every start the container discovers packages, runs `php artisan migrate --force`, then
+serves on `$PORT`. A fresh database therefore needs no manual migration step.
+
+Provision the first owner once, from the service shell:
+
+```bash
+php artisan identity:bootstrap --email=owner@example.com --name="Owner" --password='...' --yes
+```
+
+It refuses to run twice, so re-running it is harmless.
+
+Check: `GET /up` answers 200.
+
+## 3. Web service (`apps/web`, Node)
+
+Root directory `apps/web`. Build command `npm ci && npm run build`, start command `npm start`
+(it binds `0.0.0.0` and uses the host's `$PORT`). Environment:
+
+| Variable | Value |
+| --- | --- |
+| `PUBLIC_SITE` | `true` — without it `/` is the diagnostics page and public pages are 404 |
+| `IDENTITY_PILOT` | `true` — without it `/admin` and `/identity` are 404 |
+| `API_ORIGIN` | the API service's public URL, e.g. `https://your-api.onrender.com` |
+
+`IDENTITY_PILOT` and `API_ORIGIN` are read **at build time** (the `/identity-api` proxy routes
+are baked into the build). Set them before the first build, and trigger a rebuild — not just a
+restart — after changing either one. Deploy the API first so its URL is known.
+
+`PANEL_DESIGN_PREVIEW=true` is only for reviewing the panel design with preview data and no
+backend; do not set it on the real deployment, where `IDENTITY_PILOT` already exposes the panel
+against the real API.
+
+## Known limits of this deployment
+
+- Visitor requests on the public site are still stored in the visitor's browser only; they do
+  not reach the company until the sales backend exists.
+- Uploaded catalog media lives on the API service's local disk and is lost on redeploy until
+  object storage is wired.
+- The API runs on PHP's built-in server (a few workers). Fine for the pilot; move to a real
+  web server before real traffic.

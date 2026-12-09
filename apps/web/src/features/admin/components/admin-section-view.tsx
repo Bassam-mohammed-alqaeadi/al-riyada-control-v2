@@ -17,7 +17,7 @@ const first = (value: string | string[] | undefined) => Array.isArray(value) ? v
 
 // Routes a section to its screen. The pilot flag is decided on the server; every screen below is a client component.
 export function AdminSectionView({ section, query }: { section: AdminSection; query: Query }) {
-  const pilot = process.env.NODE_ENV === "development" && process.env.IDENTITY_PILOT === "true"
+  const pilot = process.env.IDENTITY_PILOT === "true"
   if (section.id === "catalog") {
     const tab = first(query.tab)
     const kind = tab === "services" ? "service" : tab === "bundles" ? "bundle" : "product"
