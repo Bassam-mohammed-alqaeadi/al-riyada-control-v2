@@ -6,7 +6,7 @@ COPY composer.json composer.lock ./
 RUN composer install --no-dev --optimize-autoloader --no-interaction --prefer-dist --no-scripts
 
 # Stage 2: PHP runtime
-FROM php:8.2-cli-alpine AS runtime
+FROM php:8.4-cli-alpine AS runtime
 
 # System dependencies for PostgreSQL PDO and PHP extensions
 RUN apk add --no-cache \
