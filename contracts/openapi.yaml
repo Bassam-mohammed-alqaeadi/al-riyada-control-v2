@@ -1,0 +1,1120 @@
+openapi: 3.0.3
+info:
+  title: Al-Riyada Control Bootstrap API
+  version: 0.4.0
+servers:
+  - url: http://127.0.0.1:8000/api/v1
+paths:
+  /health:
+    get:
+      operationId: getHealth
+      summary: API liveness independent of the database
+      responses:
+        '200':
+          description: API responding
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+        '429':
+          description: Rate limit
+  /ready:
+    get:
+      operationId: getReadiness
+      summary: Basic database connectivity without exposing details
+      responses:
+        '200':
+          description: Database responding
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ready'
+        '503':
+          description: Dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Unavailable'
+        '429':
+          description: Rate limit
+  /auth/csrf:
+    get:
+      operationId: getIdentityCsrf
+      summary: Initialize local pilot session and obtain CSRF token
+      responses:
+        '200':
+          description: CSRF token; session cookie set
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CsrfResponse'
+        '404':
+          description: Pilot disabled
+        '429':
+          description: Rate limit
+  /auth/login:
+    post:
+      operationId: loginIdentity
+      summary: Authenticate staff and rotate session; requires CSRF
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: {type: string, format: email, maxLength: 254}
+                password: {type: string, format: password, maxLength: 72}
+      responses:
+        '200':
+          description: Authenticated session and renewed CSRF token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CsrfResponse'
+        '401':
+          description: Invalid credentials
+        '404':
+          description: Pilot disabled
+        '419':
+          description: Invalid CSRF token
+        '422':
+          description: Validation error
+        '429':
+          description: Rate limit
+  /auth/me:
+    get:
+      operationId: getIdentityProfile
+      security: [{sessionCookie: []}]
+      responses:
+        '200':
+          description: Own profile and effective permissions
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [id, name, email, organization_id, permissions, preferences, must_change_password, is_owner]
+                    properties:
+                      id: {type: string}
+                      name: {type: string}
+                      email: {type: string, format: email}
+                      organization_id: {type: string}
+                      permissions: {type: array, items: {type: string}}
+                      must_change_password: {type: boolean}
+                      is_owner: {type: boolean}
+                      preferences:
+                        allOf:
+                          - $ref: '#/components/schemas/IdentityPreferences'
+                        nullable: true
+        '401':
+          description: Missing or stale session
+        '404':
+          description: Pilot disabled
+  /auth/logout:
+    post:
+      operationId: logoutIdentity
+      security: [{sessionCookie: []}]
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      responses:
+        '200':
+          description: Session invalidated
+        '401':
+          description: Missing or stale session
+        '404':
+          description: Pilot disabled
+        '419':
+          description: Invalid CSRF token
+  /profile/preferences:
+    patch:
+      operationId: updateIdentityPreferences
+      security: [{sessionCookie: []}]
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [preferences]
+              properties:
+                preferences:
+                  $ref: '#/components/schemas/IdentityPreferences'
+      responses:
+        '200':
+          description: Own preferences saved
+        '401':
+          description: Missing or stale session
+        '404':
+          description: Pilot disabled
+        '419':
+          description: Invalid CSRF token
+        '422':
+          description: Validation error
+  /profile/password:
+    post:
+      operationId: changeIdentityPassword
+      security: [{sessionCookie: []}]
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [current_password, password, password_confirmation]
+              properties:
+                current_password: {type: string, format: password, maxLength: 72}
+                password: {type: string, format: password, minLength: 12, maxLength: 72}
+                password_confirmation: {type: string, format: password}
+      responses:
+        '200':
+          description: Password changed, other sessions invalidated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CsrfResponse'
+        '401':
+          description: Missing or stale session
+        '404':
+          description: Pilot disabled
+        '419':
+          description: Invalid CSRF token
+        '422':
+          description: Validation or current password error
+        '429':
+          description: Rate limit
+  /organization:
+    patch:
+      operationId: updateOrganization
+      security: [{sessionCookie: []}]
+      description: Owner-only operation requiring the current password
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrganizationWrite'
+      responses:
+        '200':
+          description: Company updated
+        '401':
+          description: Missing or stale session
+        '403':
+          description: Permission denied
+        '404':
+          description: Disabled pilot or scoped record not found
+        '419':
+          description: Invalid CSRF token
+        '422':
+          description: Invalid fields or current password
+        '429':
+          description: Rate limited
+    get:
+      operationId: getIdentityOrganization
+      security: [{sessionCookie: []}]
+      description: Requires organization.profile.read; scope derived from authenticated account
+      responses:
+        '200':
+          description: Company and up to 100 active branches
+        '401':
+          description: Missing or stale session
+        '403':
+          description: Permission denied
+        '404':
+          description: Pilot disabled
+  /identity/users:
+    post:
+      operationId: createIdentityUser
+      security: [{sessionCookie: []}]
+      description: Owner-only operation requiring the current password
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserCreate'
+      responses:
+        '201':
+          description: Staff created with mandatory password change
+        '401':
+          description: Missing or stale session
+        '403':
+          description: Permission denied
+        '404':
+          description: Disabled pilot or scoped record not found
+        '419':
+          description: Invalid CSRF token
+        '422':
+          description: Invalid fields or current password
+        '429':
+          description: Rate limited
+    get:
+      operationId: listIdentityUsers
+      security: [{sessionCookie: []}]
+      description: Requires identity.user.read; organization derived from authenticated account
+      parameters:
+        - name: page
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 10000, default: 1}
+      responses:
+        '200':
+          description: Scoped page of up to 25 rows
+        '401':
+          description: Missing or stale session
+        '403':
+          description: Permission denied
+        '404':
+          description: Pilot disabled
+        '422':
+          description: Invalid page
+  /identity/roles:
+    post:
+      operationId: createIdentityRole
+      security: [{sessionCookie: []}]
+      description: Owner-only operation requiring the current password
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoleCreate'
+      responses:
+        '201':
+          description: Role created
+        '401':
+          description: Missing or stale session
+        '403':
+          description: Permission denied
+        '404':
+          description: Disabled pilot or scoped record not found
+        '419':
+          description: Invalid CSRF token
+        '422':
+          description: Invalid fields or current password
+        '429':
+          description: Rate limited
+    get:
+      operationId: listIdentityRoles
+      security: [{sessionCookie: []}]
+      description: Requires identity.role.read; organization derived from authenticated account
+      parameters:
+        - name: page
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 10000, default: 1}
+      responses:
+        '200':
+          description: Scoped page of up to 25 rows
+        '401':
+          description: Missing or stale session
+        '403':
+          description: Permission denied
+        '404':
+          description: Pilot disabled
+        '422':
+          description: Invalid page
+  /identity/audit:
+    get:
+      operationId: listIdentityAudit
+      security: [{sessionCookie: []}]
+      description: Requires identity.audit.read; organization derived from authenticated account
+      parameters:
+        - name: page
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 10000, default: 1}
+      responses:
+        '200':
+          description: Scoped page of up to 25 rows
+        '401':
+          description: Missing or stale session
+        '403':
+          description: Permission denied
+        '404':
+          description: Pilot disabled
+        '422':
+          description: Invalid page
+  /organization/branches:
+    get:
+      operationId: listOrganizationBranches
+      security: [{sessionCookie: []}]
+      parameters:
+        - name: page
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 10000, default: 1}
+      responses:
+        '200':
+          description: Scoped branch page including inactive records
+        '401':
+          description: Missing or stale session
+        '403':
+          description: Permission denied
+        '404':
+          description: Pilot disabled
+        '422':
+          description: Invalid page
+        '429':
+          description: Rate limited
+    post:
+      operationId: createOrganizationBranch
+      security: [{sessionCookie: []}]
+      description: Owner-only operation requiring the current password
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BranchCreate'
+      responses:
+        '201':
+          description: Branch created
+        '401':
+          description: Missing or stale session
+        '403':
+          description: Permission denied
+        '404':
+          description: Disabled pilot or scoped record not found
+        '419':
+          description: Invalid CSRF token
+        '422':
+          description: Invalid fields or current password
+        '429':
+          description: Rate limited
+  /organization/branches/{branch}:
+    patch:
+      operationId: updateOrganizationBranch
+      security: [{sessionCookie: []}]
+      description: Owner-only operation requiring the current password
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+        - name: branch
+          in: path
+          required: true
+          schema: {type: string, pattern: '^[1-9][0-9]{0,17}$'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BranchWrite'
+      responses:
+        '200':
+          description: Branch updated
+        '401':
+          description: Missing or stale session
+        '403':
+          description: Permission denied
+        '404':
+          description: Disabled pilot or scoped record not found
+        '419':
+          description: Invalid CSRF token
+        '422':
+          description: Invalid fields or current password
+        '429':
+          description: Rate limited
+  /identity/users/{user}:
+    patch:
+      operationId: updateIdentityUser
+      security: [{sessionCookie: []}]
+      description: Owner-only operation requiring the current password
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+        - name: user
+          in: path
+          required: true
+          schema: {type: string, pattern: '^[1-9][0-9]{0,17}$'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserWrite'
+      responses:
+        '200':
+          description: Staff updated and previous sessions invalidated
+        '401':
+          description: Missing or stale session
+        '403':
+          description: Permission denied
+        '404':
+          description: Disabled pilot or scoped record not found
+        '419':
+          description: Invalid CSRF token
+        '422':
+          description: Invalid fields or current password
+        '429':
+          description: Rate limited
+  /identity/roles/{role}:
+    patch:
+      operationId: updateIdentityRole
+      security: [{sessionCookie: []}]
+      description: Owner-only operation requiring the current password
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+        - name: role
+          in: path
+          required: true
+          schema: {type: string, pattern: '^[1-9][0-9]{0,17}$'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoleWrite'
+      responses:
+        '200':
+          description: Role updated
+        '401':
+          description: Missing or stale session
+        '403':
+          description: Permission denied
+        '404':
+          description: Disabled pilot or scoped record not found
+        '419':
+          description: Invalid CSRF token
+        '422':
+          description: Invalid fields or current password
+        '429':
+          description: Rate limited
+  /identity/permissions:
+    get:
+      operationId: getIdentityPermissions
+      security: [{sessionCookie: []}]
+      responses:
+        '200':
+          description: Delegable and protected capability registry
+        '401':
+          description: Missing or stale session
+        '403':
+          description: Permission denied
+        '404':
+          description: Pilot disabled
+        '429':
+          description: Rate limited
+  /catalog/{kind}/types:
+    get:
+      operationId: listCatalogTypes
+      security: [{sessionCookie: []}]
+      parameters:
+        - name: kind
+          in: path
+          required: true
+          schema: {type: string, enum: [product, service, bundle]}
+      responses:
+        '200':
+          description: Up to 100 immutable scoped type definitions
+        '401':
+          description: Missing or stale session
+        '403':
+          description: Permission denied
+        '404':
+          description: Pilot disabled or scoped record missing
+        '422':
+          description: Invalid input
+        '429':
+          description: Rate limited
+    post:
+      operationId: createCatalogType
+      security: [{sessionCookie: []}]
+      parameters:
+        - name: kind
+          in: path
+          required: true
+          schema: {type: string, enum: [product, service, bundle]}
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CatalogTypeWrite'
+      responses:
+        '201':
+          description: Type definition version one created
+        '401':
+          description: Missing or stale session
+        '403':
+          description: Permission denied
+        '404':
+          description: Pilot disabled or scoped record missing
+        '419':
+          description: Invalid CSRF token
+        '422':
+          description: Invalid input
+        '429':
+          description: Rate limited
+  /catalog/{kind}/items:
+    get:
+      operationId: listCatalogItems
+      security: [{sessionCookie: []}]
+      parameters:
+        - name: kind
+          in: path
+          required: true
+          schema: {type: string, enum: [product, service, bundle]}
+        - name: page
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 10000}
+        - name: q
+          in: query
+          schema: {type: string, maxLength: 100}
+        - name: status
+          in: query
+          schema: {type: string, enum: [draft, ready, archived]}
+        - name: sort
+          in: query
+          schema: {type: string, enum: [newest, name, code]}
+      responses:
+        '200':
+          description: Scoped filtered page of 20 catalog records
+        '401':
+          description: Missing or stale session
+        '403':
+          description: Permission denied
+        '404':
+          description: Pilot disabled or scoped record missing
+        '422':
+          description: Invalid input
+        '429':
+          description: Rate limited
+    post:
+      operationId: createCatalogItem
+      security: [{sessionCookie: []}]
+      parameters:
+        - name: kind
+          in: path
+          required: true
+          schema: {type: string, enum: [product, service, bundle]}
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CatalogItemCreate'
+      responses:
+        '201':
+          description: Catalog record created; not publicly published
+        '401':
+          description: Missing or stale session
+        '403':
+          description: Permission denied
+        '404':
+          description: Pilot disabled or scoped record missing
+        '419':
+          description: Invalid CSRF token
+        '422':
+          description: Invalid input
+        '429':
+          description: Rate limited
+  /catalog/{kind}/items/{item}:
+    patch:
+      operationId: updateCatalogItem
+      security: [{sessionCookie: []}]
+      parameters:
+        - name: kind
+          in: path
+          required: true
+          schema: {type: string, enum: [product, service, bundle]}
+        - name: item
+          in: path
+          required: true
+          schema: {type: string, pattern: '^[1-9][0-9]{0,17}$'}
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CatalogItemUpdate'
+      responses:
+        '200':
+          description: Catalog record updated with incremented revision
+        '401':
+          description: Missing or stale session
+        '403':
+          description: Permission denied
+        '404':
+          description: Pilot disabled or scoped record missing
+        '419':
+          description: Invalid CSRF token
+        '422':
+          description: Invalid input
+        '429':
+          description: Rate limited
+        '409':
+          description: Revision conflict; reload before editing
+  /catalog/{kind}/items/{item}/media:
+    get:
+      operationId: listCatalogMedia
+      summary: Media attached to one catalog record in display order
+      security: [{sessionCookie: []}]
+      parameters:
+        - name: kind
+          in: path
+          required: true
+          schema: {type: string, enum: [product, service, bundle]}
+        - name: item
+          in: path
+          required: true
+          schema: {type: string, pattern: '^[1-9][0-9]{0,17}$'}
+      responses:
+        '200':
+          description: Up to 20 media records
+        '401':
+          description: Missing or stale session
+        '403':
+          description: Permission denied
+        '404':
+          description: Pilot disabled or scoped record missing
+        '429':
+          description: Rate limited
+    post:
+      operationId: uploadCatalogMedia
+      summary: Upload one image, video or document to the catalog media storage
+      security: [{sessionCookie: []}]
+      parameters:
+        - name: kind
+          in: path
+          required: true
+          schema: {type: string, enum: [product, service, bundle]}
+        - name: item
+          in: path
+          required: true
+          schema: {type: string, pattern: '^[1-9][0-9]{0,17}$'}
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [media_kind, file]
+              properties:
+                media_kind: {type: string, enum: [image, video, document]}
+                file: {type: string, format: binary}
+                title: {type: string, maxLength: 160}
+                title_en: {type: string, maxLength: 160}
+                current_password: {type: string, format: password, maxLength: 72}
+      responses:
+        '201':
+          description: Media stored and attached to the record
+        '401':
+          description: Missing or stale session
+        '403':
+          description: Permission denied
+        '404':
+          description: Pilot disabled or scoped record missing
+        '413':
+          description: Upload exceeds the server post size
+        '419':
+          description: Invalid CSRF token
+        '422':
+          description: Invalid input or unsupported file type
+        '429':
+          description: Rate limited
+  /catalog/{kind}/items/{item}/media/links:
+    post:
+      operationId: linkCatalogMedia
+      summary: Attach one external HTTPS media link to a catalog record
+      security: [{sessionCookie: []}]
+      parameters:
+        - name: kind
+          in: path
+          required: true
+          schema: {type: string, enum: [product, service, bundle]}
+        - name: item
+          in: path
+          required: true
+          schema: {type: string, pattern: '^[1-9][0-9]{0,17}$'}
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CatalogMediaLink'
+      responses:
+        '201':
+          description: External link attached to the record
+        '401':
+          description: Missing or stale session
+        '403':
+          description: Permission denied
+        '404':
+          description: Pilot disabled or scoped record missing
+        '419':
+          description: Invalid CSRF token
+        '422':
+          description: Invalid input
+        '429':
+          description: Rate limited
+  /catalog/{kind}/items/{item}/media/{media}:
+    patch:
+      operationId: updateCatalogMedia
+      summary: Update the title and display order of one media record
+      security: [{sessionCookie: []}]
+      parameters:
+        - name: kind
+          in: path
+          required: true
+          schema: {type: string, enum: [product, service, bundle]}
+        - name: item
+          in: path
+          required: true
+          schema: {type: string, pattern: '^[1-9][0-9]{0,17}$'}
+        - name: media
+          in: path
+          required: true
+          schema: {type: string, pattern: '^[1-9][0-9]{0,17}$'}
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CatalogMediaUpdate'
+      responses:
+        '200':
+          description: Media record updated
+        '401':
+          description: Missing or stale session
+        '403':
+          description: Permission denied
+        '404':
+          description: Pilot disabled or scoped record missing
+        '419':
+          description: Invalid CSRF token
+        '422':
+          description: Invalid input
+        '429':
+          description: Rate limited
+    delete:
+      operationId: deleteCatalogMedia
+      summary: Detach one media record and remove its uploaded file
+      security: [{sessionCookie: []}]
+      parameters:
+        - name: kind
+          in: path
+          required: true
+          schema: {type: string, enum: [product, service, bundle]}
+        - name: item
+          in: path
+          required: true
+          schema: {type: string, pattern: '^[1-9][0-9]{0,17}$'}
+        - name: media
+          in: path
+          required: true
+          schema: {type: string, pattern: '^[1-9][0-9]{0,17}$'}
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CatalogConfirmation'
+      responses:
+        '200':
+          description: Media record removed
+        '401':
+          description: Missing or stale session
+        '403':
+          description: Permission denied
+        '404':
+          description: Pilot disabled or scoped record missing
+        '419':
+          description: Invalid CSRF token
+        '422':
+          description: Invalid input
+        '429':
+          description: Rate limited
+  /media/catalog/{organization}/{kind}/{item}/{file}:
+    get:
+      operationId: readCatalogMediaFile
+      summary: Stream one uploaded catalog file to a session that may read the catalog
+      description: The url of an uploaded CatalogMedia record; documents are sent as attachments.
+      security: [{sessionCookie: []}]
+      parameters:
+        - name: organization
+          in: path
+          required: true
+          schema: {type: string, pattern: '^[1-9][0-9]{0,17}$'}
+        - name: kind
+          in: path
+          required: true
+          schema: {type: string, enum: [product, service, bundle]}
+        - name: item
+          in: path
+          required: true
+          schema: {type: string, pattern: '^[1-9][0-9]{0,17}$'}
+        - name: file
+          in: path
+          required: true
+          schema: {type: string, pattern: '^[0-9a-fA-F-]{36}\.[a-z0-9]{1,10}$'}
+      responses:
+        '200':
+          description: File content with its stored media type; range requests are supported
+          content:
+            image/*:
+              schema: {type: string, format: binary}
+            video/*:
+              schema: {type: string, format: binary}
+            application/pdf:
+              schema: {type: string, format: binary}
+        '401':
+          description: Missing or stale session
+        '403':
+          description: Permission denied or another organization
+        '404':
+          description: Pilot disabled or file missing
+        '429':
+          description: Rate limited
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: al_riyada_control_session
+      description: Laravel session cookie; actual name configurable via SESSION_COOKIE
+  parameters:
+    CsrfHeader:
+      name: X-CSRF-TOKEN
+      in: header
+      required: true
+      schema: {type: string}
+  schemas:
+    CatalogTypeWrite:
+      allOf:
+        - $ref: '#/components/schemas/CatalogConfirmation'
+        - type: object
+          required: [key, name, fields]
+          properties:
+            key: {type: string, pattern: '^[a-z][a-z0-9_]{0,63}$'}
+            name: {type: string, maxLength: 160}
+            fields:
+              type: array
+              maxItems: 20
+              items:
+                type: object
+                additionalProperties: false
+                required: [key, label, kind, required]
+                properties:
+                  key: {type: string, pattern: '^[a-z][a-z0-9_]{0,63}$'}
+                  label: {type: string, maxLength: 160}
+                  kind: {type: string, enum: [text, integer, boolean, select]}
+                  required: {type: boolean}
+                  options:
+                    type: array
+                    maxItems: 30
+                    items:
+                      type: object
+                      required: [value, label]
+                      properties:
+                        value: {type: string, pattern: '^[a-z][a-z0-9_]{0,63}$'}
+                        label: {type: string, maxLength: 160}
+    CatalogItemCreate:
+      allOf:
+        - $ref: '#/components/schemas/CatalogConfirmation'
+        - type: object
+          required: [type_id, code, name, price_mode, amount, status, attributes]
+          properties:
+            type_id: {type: string, pattern: '^[1-9][0-9]{0,17}$'}
+            code: {type: string, pattern: '^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$'}
+            name: {type: string, maxLength: 160}
+            name_en: {type: string, nullable: true, maxLength: 160}
+            category: {type: string, nullable: true, maxLength: 120}
+            description: {type: string, nullable: true, maxLength: 5000}
+            description_en: {type: string, nullable: true, maxLength: 5000}
+            price_mode: {type: string, enum: [fixed, quote]}
+            amount: {type: string, nullable: true, pattern: '^(0|[1-9][0-9]{0,11})(\.[0-9]{1,2})?$'}
+            status: {type: string, enum: [draft, ready, published, archived]}
+            attributes: {type: object, additionalProperties: true, maxProperties: 20}
+    CatalogItemUpdate:
+      allOf:
+        - $ref: '#/components/schemas/CatalogItemCreate'
+        - type: object
+          required: [revision]
+          properties:
+            revision: {type: integer, minimum: 1, maximum: 2147483646}
+    OwnerConfirmation:
+      type: object
+      required: [current_password]
+      properties:
+        current_password: {type: string, format: password, maxLength: 72}
+    CatalogConfirmation:
+      type: object
+      description: Required for the owner and prohibited for a delegated catalog manager.
+      properties:
+        current_password: {type: string, format: password, maxLength: 72}
+    CatalogMediaLink:
+      allOf:
+        - $ref: '#/components/schemas/CatalogConfirmation'
+        - type: object
+          required: [media_kind, url]
+          properties:
+            media_kind: {type: string, enum: [image, video, document]}
+            url: {type: string, format: uri, maxLength: 500, pattern: '^https://'}
+            title: {type: string, nullable: true, maxLength: 160}
+            title_en: {type: string, nullable: true, maxLength: 160}
+    CatalogMediaUpdate:
+      allOf:
+        - $ref: '#/components/schemas/CatalogConfirmation'
+        - type: object
+          required: [title, title_en, sort_order]
+          properties:
+            title: {type: string, nullable: true, maxLength: 160}
+            title_en: {type: string, nullable: true, maxLength: 160}
+            sort_order: {type: integer, minimum: 0, maximum: 1000}
+    OrganizationWrite:
+      allOf:
+        - $ref: '#/components/schemas/OwnerConfirmation'
+        - type: object
+          required: [name, currency_code, timezone]
+          properties:
+            name: {type: string, maxLength: 160}
+            name_en: {type: string, nullable: true, maxLength: 160}
+            email: {type: string, format: email, nullable: true, maxLength: 254}
+            phone: {type: string, nullable: true, maxLength: 40}
+            address: {type: string, nullable: true, maxLength: 500}
+            currency_code: {type: string, pattern: '^[A-Z]{3}$'}
+            timezone: {type: string, maxLength: 64}
+    BranchCreate:
+      allOf:
+        - $ref: '#/components/schemas/OwnerConfirmation'
+        - type: object
+          required: [code, name]
+          properties:
+            code: {type: string, pattern: '^[a-z][a-z0-9_-]{0,63}$'}
+            name: {type: string, maxLength: 160}
+    BranchWrite:
+      allOf:
+        - $ref: '#/components/schemas/OwnerConfirmation'
+        - type: object
+          required: [name, active]
+          properties:
+            name: {type: string, maxLength: 160}
+            active: {type: boolean}
+    RoleWrite:
+      allOf:
+        - $ref: '#/components/schemas/OwnerConfirmation'
+        - type: object
+          required: [name, permissions]
+          properties:
+            name: {type: string, maxLength: 160}
+            permissions:
+              type: array
+              uniqueItems: true
+              maxItems: 6
+              items:
+                type: string
+                enum: [organization.profile.read, identity.user.read, identity.role.read, identity.audit.read, catalog.read, catalog.manage]
+    RoleCreate:
+      allOf:
+        - $ref: '#/components/schemas/RoleWrite'
+        - type: object
+          required: [key]
+          properties:
+            key: {type: string, pattern: '^[a-z][a-z0-9_]{0,63}$'}
+    UserCommon:
+      allOf:
+        - $ref: '#/components/schemas/OwnerConfirmation'
+        - type: object
+          required: [name, email, role_ids]
+          properties:
+            name: {type: string, maxLength: 160}
+            email: {type: string, format: email, maxLength: 254}
+            role_ids:
+              type: array
+              uniqueItems: true
+              maxItems: 20
+              items:
+                oneOf:
+                  - {type: integer, minimum: 1}
+                  - {type: string, pattern: '^[1-9][0-9]{0,17}$'}
+    UserCreate:
+      allOf:
+        - $ref: '#/components/schemas/UserCommon'
+        - type: object
+          required: [password, password_confirmation]
+          properties:
+            password: {type: string, format: password, minLength: 12, maxLength: 72}
+            password_confirmation: {type: string, format: password}
+    UserWrite:
+      allOf:
+        - $ref: '#/components/schemas/UserCommon'
+        - type: object
+          required: [active]
+          properties:
+            active: {type: boolean}
+    CsrfResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [csrf_token]
+          properties:
+            csrf_token: {type: string}
+    IdentityPreferences:
+      type: object
+      additionalProperties: false
+      required: [theme, density, motion, sidebarCollapsed, searchHistory, searchSuggestions]
+      properties:
+        theme: {type: string, enum: [light, dark, system]}
+        density: {type: string, enum: [compact, comfortable]}
+        motion: {type: string, enum: [system, reduced]}
+        sidebarCollapsed: {type: boolean}
+        searchHistory: {type: boolean}
+        searchSuggestions: {type: boolean}
+
+    Health:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [status]
+          properties:
+            status:
+              type: string
+              enum: [ok]
+    Ready:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [status]
+          properties:
+            status:
+              type: string
+              enum: [ready]
+    Unavailable:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              enum: [SERVICE_UNAVAILABLE]
+            message:
+              type: string
