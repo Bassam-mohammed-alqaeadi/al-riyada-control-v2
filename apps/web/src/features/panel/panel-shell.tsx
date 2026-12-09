@@ -26,7 +26,7 @@ export function PanelShell({ children }: { children: React.ReactNode }) {
       <div className="rp-main">
         <PanelTopbar />
         {hasDemoItems(catalog) && (
-          <div className="rp-banner" data-tone="gold">
+          <div className="rp-banner rp-banner--quiet">
             <Sparkles size={18} aria-hidden="true" />
             <span>بيانات تجريبية للمعاينة، وتُمسح من زر «مسح بيانات المعاينة».</span>
           </div>

@@ -1,17 +1,15 @@
 "use client"
-// The home page: the promise, then the sections the owner arranged (services, the service guide, the reasons,
-// products, plans, the owner's own statements, coverage and questions) in his order and without the ones he hid,
-// and the closing call to action. The request steps sit in the hero card, so they are not repeated below.
+// The home page: a calm hero with one clear action, the trust numbers, how ordering works, then the sections
+// the owner arranged in his order and without the ones he hid, and the closing call to action.
 import { Fragment, type ReactNode } from "react"
 import Link from "next/link"
-import { ArrowLeft, CheckCircle2, ClipboardList, MapPin, MessageCircle, Phone } from "lucide-react"
+import { ArrowLeft, ClipboardList, MapPin, MessageCircle } from "lucide-react"
 import { useSettings } from "@/features/settings/store"
 import { usePreviewState } from "@/features/catalog/use-preview"
 import { whatsappUrl } from "@/features/business/model"
-import { areaCount, categoryViews, contactLinks, coverImage, displayLimit, heroButtons, heroMedia, insectsOnPage, itemViews } from "../model"
+import { areaCount, categoryViews, contactLinks, coverImage, displayLimit, heroButtons, heroMedia, itemViews } from "../model"
 import { CoverageChecker } from "./coverage-checker"
 import { HeroMedia } from "./hero-media"
-import { InsectLayer } from "./insect-layer"
 import { ReviewsCarousel } from "./reviews-carousel"
 import { ServiceGuide } from "./service-guide"
 import { CategoryCard, ContactBand, CoverageList, FaqList, ItemCard, PlanCard, QuickLinks, ReviewsGrid, SectionHead, SiteEmptyCatalog, SiteGuard, StatsStrip, StepsList, TrustCards, WhyGrid } from "./site-ui"
@@ -39,6 +37,7 @@ export function SiteHome() {
       <section className={section(white)} id="services">
         <div className="st-wrap">
           <SectionHead title="خدماتنا" action={services.length > 0 ? <Link href="/services" className="st-link">كل الخدمات <ArrowLeft size={16} aria-hidden="true" /></Link> : undefined} />
+          <QuickLinks views={services} limit={displayLimit(settings, "quickLinks")} />
           {services.length === 0 ? <SiteEmptyCatalog kind="service" /> : <div className="st-grid st-grid--3">{services.map(view => <CategoryCard key={view.category.id} view={view} kind="service" />)}</div>}
         </div>
       </section>
@@ -118,40 +117,35 @@ export function SiteHome() {
     <SiteGuard page="home">
       <section className={"st-hero" + (hero ? " st-hero--media" : "")}>
         {hero && <HeroMedia media={hero} label={company.name} />}
-        <InsectLayer mode={insectsOnPage(settings, "home", false) ? website.insects : "off"} />
         <div className="st-wrap st-hero-grid">
           <div className="st-hero-copy">
-            <span className="st-eyebrow st-eyebrow--on-dark">{company.name}{company.tagline && " · " + company.tagline}</span>
             <h1>{title}</h1>
             {website.heroSubtitle && <p className="st-lead">{website.heroSubtitle}</p>}
-            {website.promise && <p className="st-promise"><CheckCircle2 size={20} aria-hidden="true" />{website.promise}</p>}
+            {website.promise && <p className="st-promise">{website.promise}</p>}
             <div className="st-hero-actions">
               <Link href={heroCtas.primary.href} className="st-btn st-btn-primary st-btn-lg">{heroCtas.primary.label}<ArrowLeft size={18} aria-hidden="true" /></Link>
-              {heroCtas.secondary && <Link href={heroCtas.secondary.href} className="st-btn st-btn-on-dark st-btn-lg">{heroCtas.secondary.label}</Link>}
+              {heroCtas.secondary && <Link href={heroCtas.secondary.href} className="st-hero-secondary">{heroCtas.secondary.label}</Link>}
             </div>
-            {(tel || whatsapp) && (
-              <div className="st-hero-contact">
-                {tel && <a href={tel}><Phone size={17} aria-hidden="true" /><span className="st-num">{company.phone}</span></a>}
-                {whatsapp && <a href={whatsapp} target="_blank" rel="noreferrer noopener"><MessageCircle size={17} aria-hidden="true" />واتساب</a>}
-              </div>
-            )}
-            <ul className="st-hero-points">
-              <li><ClipboardList size={17} aria-hidden="true" />طلب مباشر برقم مرجعي</li>
-              {whatsapp && <li><MessageCircle size={17} aria-hidden="true" />متابعة عبر واتساب</li>}
-              {settings.coverage.length > 0 && <li><MapPin size={17} aria-hidden="true" />نخدم {areaCount(settings.coverage.length)}</li>}
-            </ul>
-            <QuickLinks views={services} limit={displayLimit(settings, "quickLinks")} />
           </div>
-          {website.steps.length > 0 && (
-            <aside className="st-hero-card" aria-label="خطوات الطلب">
-              <h2>كيف تطلب الخدمة؟</h2>
-              <StepsList steps={website.steps} compact />
-              <Link href={heroCtas.primary.href} className="st-btn st-btn-primary st-btn-block">ابدأ الطلب</Link>
-            </aside>
-          )}
+          <aside className="st-hero-trust" aria-label="لماذا يطلب العملاء منا">
+            <ul className="st-hero-points">
+              <li><ClipboardList size={18} aria-hidden="true" /><span><strong>طلب مباشر</strong> برقم مرجعي يصلك فوراً</span></li>
+              {whatsapp && <li><MessageCircle size={18} aria-hidden="true" /><span><strong>متابعة واتساب</strong> حتى تنفيذ الخدمة</span></li>}
+              {settings.coverage.length > 0 && <li><MapPin size={18} aria-hidden="true" /><span><strong>نخدم {areaCount(settings.coverage.length)}</strong> ونصل إلى موقعك</span></li>}
+            </ul>
+            {tel && <a className="st-hero-phone" href={tel}>أو اتصل بنا: <span className="st-num">{company.phone}</span></a>}
+          </aside>
         </div>
       </section>
       {website.stats.length > 0 && <section className="st-stats-band"><div className="st-wrap"><StatsStrip stats={website.stats} /></div></section>}
+      {website.steps.length > 0 && (
+        <section className="st-section st-section--tight">
+          <div className="st-wrap">
+            <SectionHead title="كيف نعمل؟" />
+            <StepsList steps={website.steps} />
+          </div>
+        </section>
+      )}
       {present.map((entry, index) => <Fragment key={entry.id}>{entry.render(index % 2 === 1)}</Fragment>)}
       <ContactBand />
     </SiteGuard>

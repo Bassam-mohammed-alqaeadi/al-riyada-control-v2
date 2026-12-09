@@ -1,17 +1,16 @@
 "use client"
 
-// The public website frame: preview notice, announcement, header with the owner's pages, footer and the sticky
+// The public website frame: announcement, header with the owner's pages, footer and the sticky
 // actions on small screens. Navigation comes from the website settings, so hiding a page removes it everywhere.
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import Link from "next/link"
 import Image from "next/image"
 import { usePathname } from "next/navigation"
-import { Clock, Globe, Mail, MapPin, Menu, MessageCircle, Phone, Sparkles, X } from "lucide-react"
+import { Clock, Mail, MapPin, Menu, MessageCircle, Phone, X } from "lucide-react"
 import { useIndicator } from "@/lib/use-indicator"
 import { useSettings } from "@/features/settings/store"
 import { usePreviewState } from "@/features/catalog/use-preview"
-import { previewIsEmpty } from "@/features/catalog/preview-store"
-import { hasDemoItems, loadPreviewDemo, useDemoAutoload } from "@/features/catalog/demo"
+import { useDemoAutoload } from "@/features/catalog/demo"
 import { usePreviewPersistence } from "@/features/preview/persist"
 import { whatsappUrl } from "@/features/business/model"
 import { activePage, contactLinks, sitePages, trackHref, type SitePage } from "../model"
@@ -99,16 +98,6 @@ export function SiteShell({ year, children }: { year: number; children: ReactNod
   return (
     <div className="site">
       <a className="st-skip" href="#site-main">تخطَّ إلى المحتوى</a>
-      <div className="st-preview" role="region" aria-label="معاينة الموقع">
-        <div className="st-preview-text">
-          <strong>معاينة الموقع الإلكتروني</strong>
-          <span>{hasDemoItems(catalog) ? "بيانات تجريبية للمعاينة فقط." : "البيانات في متصفحك فقط، ولا تصل إلى خادم."}</span>
-        </div>
-        <div className="st-preview-actions">
-          {previewIsEmpty(catalog) && <button type="button" className="st-preview-btn" onClick={loadPreviewDemo}><Sparkles size={15} aria-hidden="true" />تحميل بيانات تجريبية</button>}
-          <Link href="/admin" className="st-preview-btn"><Globe size={15} aria-hidden="true" />لوحة التحكم</Link>
-        </div>
-      </div>
       {website.announcement && <div className="st-announce">{website.announcement}</div>}
       {/* The dimmed page behind the open menu: it covers the whole screen, under the header and the menu panel. */}
       {menuOpen && <div className="st-menu-backdrop" aria-hidden="true" />}
@@ -156,18 +145,19 @@ export function SiteShell({ year, children }: { year: number; children: ReactNod
               {mail && <li><a href={mail}><Mail size={16} aria-hidden="true" /><span className="st-num">{company.email}</span></a></li>}
               {company.address && <li><span><MapPin size={16} aria-hidden="true" />{company.address}</span></li>}
               {company.hours && <li><span><Clock size={16} aria-hidden="true" />{company.hours}</span></li>}
-              {!tel && !whatsapp && !mail && !company.address && <li className="st-footer-empty">أضف بيانات التواصل من إعدادات الشركة في لوحة التحكم.</li>}
+              {!tel && !whatsapp && !mail && !company.address && <li className="st-footer-empty">بيانات التواصل ستظهر هنا قريباً.</li>}
             </ul>
           </div>
           <div>
             <h3>مناطق التغطية</h3>
             {settings.coverage.length > 0
               ? <ul className="st-footer-areas">{settings.coverage.map(area => <li key={area}>{area}</li>)}</ul>
-              : <p className="st-footer-empty">أضف المناطق التي تغطيها الشركة من إعدادات لوحة التحكم.</p>}
+              : <p className="st-footer-empty">مناطق خدمتنا ستظهر هنا قريباً.</p>}
           </div>
         </div>
         <div className="st-wrap st-footer-bottom">
           <span>© {year} {company.name}. جميع الحقوق محفوظة.</span>
+          <Link href="/admin" className="st-footer-admin">لوحة التحكم</Link>
           {company.taxNote && <span>{company.taxNote}</span>}
         </div>
       </footer>

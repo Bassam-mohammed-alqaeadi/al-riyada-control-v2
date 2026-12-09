@@ -121,14 +121,7 @@
 .st-message--soft { background: var(--st-surface); border: 1px dashed var(--st-line-2); border-radius: var(--st-radius); }
 
 /* ---------- preview notice, announcement, header ---------- */
-.st-preview { display: flex; align-items: center; justify-content: space-between; gap: 8px 20px; flex-wrap: wrap; padding: 9px 24px; background: #060919; color: #dfe3ff; font-size: 13px; }
-.st-preview-text { display: flex; gap: 6px 14px; flex-wrap: wrap; align-items: baseline; }
-.st-preview-text strong { color: #f7c46b; font-weight: 800; }
-.st-preview-text span { color: #aab1d8; }
-.st-preview-actions { display: flex; gap: 8px; flex-wrap: wrap; }
-.st-preview-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 13px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .24); background: rgba(255, 255, 255, .06); color: #fff; font-size: 13px; font-weight: 700; }
-.st-preview-btn:hover { background: rgba(255, 255, 255, .16); }
-.st-announce { padding: 9px 16px; text-align: center; background: linear-gradient(135deg, #f7c46b, var(--st-gold)); color: #1c1203; font-size: 14.5px; font-weight: 800; }
+.st-announce { padding: 9px 16px; text-align: center; background: #f7c46b; color: #1c1203; font-size: 14.5px; font-weight: 700; }
 /* Whatever the browser scrolls into view (a link target, a control that takes the focus) stays clear of the sticky header. */
 html:has(.site) { scroll-padding-top: 96px; }
 .st-header { position: sticky; top: 0; z-index: 50; background: rgba(255, 255, 255, .92); backdrop-filter: blur(16px) saturate(150%); border-bottom: 1px solid var(--st-line); transition: background-color var(--st-dur-3) var(--st-ease), box-shadow var(--st-dur-3) var(--st-ease), border-color var(--st-dur-3) var(--st-ease); }
@@ -540,8 +533,7 @@ html:has(.site) { scroll-padding-top: 96px; }
   .st-summary { position: static; }
   /* Touch targets at tablet widths too (701–1024px), not only on the phone: the small button, the view
      switch, the order menu, the search clear button and the quantity buttons are all 44px tall here. */
-  .st-btn-sm, .st-view button, .st-seg button, .st-sort select, .st-preview-btn { min-height: 44px; }
-  .st-search input { height: 44px; }
+  .st-btn-sm, .st-view button, .st-seg button, .st-sort select,   .st-search input { height: 44px; }
   .st-search button, .st-qty button { width: 44px; height: 44px; min-height: 44px; }
   .st-link, .st-cat h3 a, .st-cat-list li a, .st-hero-contact a, .st-map-link, .st-terms summary, .st-crumbs a { min-height: 44px; }
 }
@@ -549,8 +541,7 @@ html:has(.site) { scroll-padding-top: 96px; }
   .site { padding-bottom: 74px; }
   .site { font-size: 15.5px; }
   .st-wrap { padding-inline: 16px; }
-  .st-preview { padding-inline: 16px; }
-  .st-section { padding-block: 52px; }
+    .st-section { padding-block: 52px; }
   .st-section--tight { padding-block: 32px 48px; }
   .st-head { margin-bottom: 22px; }
   .st-head h2 { font-size: 25px; }
@@ -586,7 +577,7 @@ html:has(.site) { scroll-padding-top: 96px; }
   .st-sticky[data-visible] { transform: none; visibility: visible; transition: transform var(--st-dur-3) var(--st-ease), visibility 0s; }
   .st-sticky .st-btn { flex: 1; min-height: 46px; padding: 0 8px; }
   /* Every control is at least 44px tall on the phone layout. */
-  .st-quick a, .st-btn-sm, .st-seg button, .st-qty button, .st-search button, .st-preview-btn, .st-social a { min-height: 44px; }
+  .st-quick a, .st-btn-sm, .st-seg button, .st-qty button, .st-search button, .st-social a { min-height: 44px; }
   .st-qty button, .st-search button { width: 44px; }
   .st-footer ul a { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; }
   .st-footer ul { gap: 0; }
@@ -771,3 +762,40 @@ html[data-vt="true"] .st-main { animation: none; }
 .st-main[data-vt-done] { animation: none; }
 html[data-vt="true"] .st-detail-enter .st-gallery, html[data-vt="true"] .st-detail-enter .st-detail-info,
 .st-main[data-vt-done] .st-detail-enter .st-gallery, .st-main[data-vt-done] .st-detail-enter .st-detail-info { animation: none; }
+
+/* ---------- calm hero and human rhythm (owner order 2026-12-09) ---------- */
+.st-hero { padding-block: 84px 96px; }
+.st-hero-grid { grid-template-columns: minmax(0, 1.35fr) minmax(0, .65fr); gap: 64px; }
+.st-hero .st-promise { display: block; margin-top: 22px; padding: 2px 14px 2px 0; border: 0; border-inline-start: 3px solid var(--st-gold); border-radius: 0; background: transparent; color: #ffdca8; font-size: 16.5px; }
+.st-hero-actions { align-items: center; margin-top: 34px; }
+.st-hero-secondary { color: #fff; font-weight: 700; text-decoration: underline; text-underline-offset: 6px; text-decoration-color: rgba(238, 149, 43, .7); }
+.st-hero-secondary:hover { color: #ffdca8; }
+.st-hero-trust { padding-inline-start: 32px; border-inline-start: 1px solid rgba(255, 255, 255, .16); }
+.st-hero-trust .st-hero-points { display: grid; gap: 22px; margin-top: 0; font-size: 15.5px; }
+.st-hero-trust .st-hero-points li { align-items: flex-start; line-height: 1.6; }
+.st-hero-trust .st-hero-points strong { color: #fff; }
+.st-hero-phone { display: inline-block; margin-top: 26px; color: rgba(255, 255, 255, .78); font-weight: 700; }
+.st-hero-phone:hover { color: #ffdca8; }
+.st-section { padding-block: 88px; }
+.st-head { margin-bottom: 38px; }
+.st-cat-icon { width: auto; height: auto; border-radius: 0; background: transparent; }
+.st-why, .st-trust, .st-review { background: transparent; border: 0; border-top: 2px solid var(--st-gold-soft); border-radius: 0; box-shadow: none; padding-inline: 2px; }
+.st-why:hover, .st-trust:hover, .st-review:hover { transform: none; box-shadow: none; border-color: var(--st-gold); }
+.st-why-icon, .st-trust-icon { background: transparent; width: auto; height: auto; border-radius: 0; }
+.st-quick { margin-top: 0; margin-bottom: 28px; }
+.st-quick a { border-radius: var(--st-radius-sm); background: var(--st-surface); border-color: var(--st-line); color: var(--st-ink); }
+.st-quick a:hover { background: var(--st-gold-soft); border-color: var(--st-gold); }
+.st-quick svg { color: var(--st-gold-deep); }
+.st-chips li, .st-chips--pick button { border-radius: var(--st-radius-sm); }
+.st-footer-admin { color: rgba(255, 255, 255, .55); }
+.st-footer-admin:hover { color: #ffdca8; }
+@media (max-width: 1024px) {
+  .st-hero-grid { grid-template-columns: minmax(0, 1fr); gap: 40px; }
+  .st-hero-trust { padding-inline-start: 0; padding-top: 28px; border-inline-start: 0; border-top: 1px solid rgba(255, 255, 255, .16); }
+}
+@media (max-width: 700px) {
+  .st-hero { padding-block: 52px 60px; }
+  .st-section { padding-block: 60px; }
+  .st-head { margin-bottom: 26px; }
+}
+@media (max-width: 700px) { .st-hero-trust .st-hero-points { grid-template-columns: minmax(0, 1fr); gap: 16px; } }

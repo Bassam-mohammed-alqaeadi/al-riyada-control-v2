@@ -4,14 +4,12 @@
 // is hard-coded about the company. Plain elements styled by site.css; no component library is added.
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
 import Link from "next/link"
-import { usePathname } from "next/navigation"
 import { ArrowLeft, BadgeCheck, Bug, Building2, Bird, Check, ChevronDown, Droplets, Home, Layers, LayoutGrid, List, MapPin, Package, Rat, Search, ShieldCheck, Sparkles, SprayCan, Star, Trees, Wrench, X, type LucideIcon } from "lucide-react"
 import { useIndicator } from "@/lib/use-indicator"
 import { useSettings } from "@/features/settings/store"
 import { mediaThumb, type CatalogItem, type CatalogKind, type CatalogMedia } from "@/features/catalog/model"
-import { CATALOG_SORTS, activePage, catalogSortLabels, coverImage, excerpt, formatStatNumber, iconFor, insectsOnPage, kindCount, kindPlural, kindRoute, pageVisible, priceLabel, propertyRows, splitStatValue, type CatalogSort, type CategoryView, type ItemView, type SiteIcon } from "../model"
+import { CATALOG_SORTS, catalogSortLabels, coverImage, excerpt, formatStatNumber, iconFor, kindCount, kindPlural, kindRoute, pageVisible, priceLabel, propertyRows, splitStatValue, type CatalogSort, type CategoryView, type ItemView, type SiteIcon } from "../model"
 import { useReducedMotion } from "../use-reduced-motion"
-import { InsectLayer } from "./insect-layer"
 import type { WebsitePageId, WebsiteReview, WebsiteStat, WebsiteWhy } from "@/features/settings/model"
 
 const COUNT_MS = 1200
@@ -85,11 +83,8 @@ export function SiteMessage({ title, text, action }: { title: string; text: stri
 }
 
 export function SitePageHead({ title, text, crumb, icon }: { title: string; text?: string; crumb?: { label: string; href: string }; icon?: SiteIcon }) {
-  const settings = useSettings()
-  const page = activePage(usePathname())
   return (
     <section className="st-pagehead">
-      <InsectLayer mode={insectsOnPage(settings, page, false) ? settings.website.insects : "off"} />
       <div className="st-wrap">
         <nav className="st-crumbs" aria-label="مسار الصفحة">
           <Link href="/">الرئيسية</Link>
