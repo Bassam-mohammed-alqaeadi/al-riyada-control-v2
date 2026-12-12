@@ -22,6 +22,9 @@ services:
         value: production
       - key: APP_DEBUG
         value: "false"
+      # Hosted logs must go to stderr or Render's log view never shows errors.
+      - key: LOG_CHANNEL
+        value: stderr
       - key: APP_KEY
         sync: false
       - key: APP_URL
