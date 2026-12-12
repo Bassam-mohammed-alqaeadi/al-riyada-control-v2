@@ -44,6 +44,10 @@ services:
         value: "true"
       - key: SESSION_DRIVER
         value: database
+      # No cache table migration exists; the framework default (database)
+      # makes every identity request fail with relation "cache" missing.
+      - key: CACHE_STORE
+        value: file
       - key: SESSION_SECURE_COOKIE
         value: "true"
 
