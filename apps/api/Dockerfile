@@ -55,4 +55,10 @@ ENV PHP_CLI_SERVER_WORKERS=4
 # tables, then serve on all interfaces. Migrations run on every start so a fresh hosted
 # database works without a manual shell step; they are idempotent. The port comes from the
 # host environment (Render sets $PORT) and defaults to 8000 for a plain local container run.
-CMD php artisan package:discover --ansi && php artisan migrate --force && php artisan serve --host=0.0.0.0 --port=${PORT:-8000}
+# Optional one-time owner bootstrap for hosts without shell access: set
+# OWNER_BOOTSTRAP_EMAIL / OWNER_BOOTSTRAP_NAME / OWNER_BOOTSTRAP_PASSWORD in the
+# service environment, redeploy once, then delete those variables. The command
+# refuses to run twice, so leaving them set cannot create a second owner.
+CMD php artisan package:discover --ansi && php artisan migrate --force && \
+    if [ -n "$OWNER_BOOTSTRAP_EMAIL" ]; then php artisan identity:bootstrap --email="$OWNER_BOOTSTRAP_EMAIL" --name="${OWNER_BOOTSTRAP_NAME:-Owner}" --password="$OWNER_BOOTSTRAP_PASSWORD" --yes || true; fi && \
+    php artisan serve --host=0.0.0.0 --port=${PORT:-8000}
