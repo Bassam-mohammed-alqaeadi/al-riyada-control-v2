@@ -66,6 +66,8 @@ services:
     envVars:
       - key: NODE_VERSION
         value: "22"
+      - key: NEXT_TELEMETRY_DISABLED
+        value: "1"
       - key: PUBLIC_SITE
         value: "true"
       - key: IDENTITY_PILOT
