@@ -60,5 +60,5 @@ ENV PHP_CLI_SERVER_WORKERS=4
 # service environment, redeploy once, then delete those variables. The command
 # refuses to run twice, so leaving them set cannot create a second owner.
 CMD php artisan package:discover --ansi && php artisan migrate --force && \
-    if [ -n "$OWNER_BOOTSTRAP_EMAIL" ]; then php artisan identity:bootstrap --email="$OWNER_BOOTSTRAP_EMAIL" --name="${OWNER_BOOTSTRAP_NAME:-Owner}" --password="$OWNER_BOOTSTRAP_PASSWORD" --yes || true; fi && \
+    if [ -n "$OWNER_BOOTSTRAP_EMAIL" ]; then echo "OWNER_BOOTSTRAP: creating owner account for $OWNER_BOOTSTRAP_EMAIL"; php artisan identity:bootstrap --email="$OWNER_BOOTSTRAP_EMAIL" --name="${OWNER_BOOTSTRAP_NAME:-Owner}" --password="$OWNER_BOOTSTRAP_PASSWORD" --yes && echo "OWNER_BOOTSTRAP: done" || echo "OWNER_BOOTSTRAP: FAILED (see error above; password must be 12-72 bytes)"; else echo "OWNER_BOOTSTRAP: skipped, OWNER_BOOTSTRAP_EMAIL is not set"; fi && \
     php artisan serve --host=0.0.0.0 --port=${PORT:-8000}
