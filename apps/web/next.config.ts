@@ -4,7 +4,9 @@ import type { NextConfig } from "next";
 // API origin comes from API_ORIGIN (server-side) so a hosted build can point at the deployed API;
 // it defaults to the fixed local loopback used by the local pilot.
 const pilot = process.env.IDENTITY_PILOT === "true";
-const apiOrigin = process.env.API_ORIGIN ?? "http://127.0.0.1:8000";
+// A hosted blueprint may inject only the API hostname (no scheme); normalize it to an origin.
+const rawApiOrigin = process.env.API_ORIGIN ?? "http://127.0.0.1:8000";
+const apiOrigin = /^https?:\/\//.test(rawApiOrigin) ? rawApiOrigin : `https://${rawApiOrigin}`;
 const identityPaths = [
   "auth/csrf", "auth/login", "auth/me", "auth/logout",
   "profile/preferences", "profile/password", "organization",

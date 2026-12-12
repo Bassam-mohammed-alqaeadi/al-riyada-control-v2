@@ -4,6 +4,16 @@ Two services plus one PostgreSQL database, all from this branch. The public webs
 panel are hidden in a production build until their switches below are set — that is deliberate,
 so a build with no configuration shows only the readiness page.
 
+## Fastest path: Blueprint (recommended)
+
+`render.yaml` in the repository root defines all three pieces — database, API, web — on the
+working branch, with every switch preset. In Render: **New → Blueprint**, pick this repository,
+**Apply**. Render asks only for `APP_KEY` (generate once locally with
+`php artisan key:generate --show`, keep it stable). After the API is Live, create the owner
+once from its shell (step 2 below). The manual steps that follow are the same setup done by
+hand, kept for reference and troubleshooting. Note the free PostgreSQL plan expires after
+30 days on Render; upgrade the database plan before real use.
+
 ## 1. Database
 
 Create a PostgreSQL instance. Its internal connection string becomes the API's `DATABASE_URL`.
