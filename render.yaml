@@ -29,7 +29,9 @@ services:
           name: al-riyada-control-api
           type: web
           property: host
-      - key: DATABASE_URL
+      # Laravel reads the connection string from DB_URL (there is no
+      # config/database.php override), not DATABASE_URL.
+      - key: DB_URL
         fromDatabase:
           name: al-riyada-control-db
           property: connectionString

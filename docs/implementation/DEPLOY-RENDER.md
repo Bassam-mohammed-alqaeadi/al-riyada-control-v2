@@ -16,7 +16,7 @@ hand, kept for reference and troubleshooting. Note the free PostgreSQL plan expi
 
 ## 1. Database
 
-Create a PostgreSQL instance. Its internal connection string becomes the API's `DATABASE_URL`.
+Create a PostgreSQL instance. Its internal connection string becomes the API's `DB_URL` (Laravel's key; `DATABASE_URL` is ignored).
 
 ## 2. API service (`apps/api`, Docker)
 
@@ -28,7 +28,7 @@ Root directory `apps/api`, runtime Docker (the `Dockerfile` there). Environment:
 | `APP_DEBUG` | `false` |
 | `APP_KEY` | generate once (`php artisan key:generate --show` locally) and keep it stable |
 | `APP_URL` | the API service's public URL |
-| `DATABASE_URL` | the database connection string |
+| `DB_URL` | the database connection string (Laravel reads `DB_URL`, not `DATABASE_URL`) |
 | `DB_CONNECTION` | `pgsql` |
 | `IDENTITY_ENABLED` | `true` |
 | `SESSION_DRIVER` | `database` (the local disk is wiped on every redeploy) |
