@@ -28,10 +28,7 @@ services:
       - key: APP_KEY
         sync: false
       - key: APP_URL
-        fromService:
-          name: al-riyada-control-api
-          type: web
-          property: host
+        value: https://al-riyada-control-api.onrender.com
       # Laravel reads the connection string from DB_URL (there is no
       # config/database.php override), not DATABASE_URL.
       - key: DB_URL
@@ -72,8 +69,7 @@ services:
         value: "true"
       - key: IDENTITY_PILOT
         value: "true"
+      # fromService host yields only the internal name, which the public
+      # proxy cannot reach; use the service's public URL explicitly.
       - key: API_ORIGIN
-        fromService:
-          name: al-riyada-control-api
-          type: web
-          property: host
+        value: https://al-riyada-control-api.onrender.com
