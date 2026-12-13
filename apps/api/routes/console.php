@@ -21,13 +21,34 @@ Artisan::command('identity:bootstrap {--email= : Owner email} {--name= : Owner n
     $name = trim((string) ($this->option('name') ?: $this->ask('Owner name')));
     $password = (string) ($this->option('password') ?: $this->secret('Owner password (12-72 bytes)'));
     $confirm = $this->option('password') !== null && $this->option('password') !== '' ? $password : (string) $this->secret('Confirm password');
-    if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 254 || $name === '' || mb_strlen($name) > 160 || strlen($password) < 12 || strlen($password) > 72 || $password !== $confirm) {
-        $this->error('Invalid owner details. Password must be 12-72 bytes and match its confirmation.');
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 254) {
+        $this->error('Invalid owner email.');
+        return 1;
+    }
+    if ($name === '' || mb_strlen($name) > 160) {
+        $this->error('Invalid owner name (required, max 160 characters).');
+        return 1;
+    }
+    if (strlen($password) < 12 || strlen($password) > 72 || $password !== $confirm) {
+        $this->error('Invalid owner password: it must be 12-72 bytes and match its confirmation. Current length: '.strlen($password).' bytes.');
         return 1;
     }
     if (!$this->option('yes') && !$this->confirm('Create the first organization and owner for '.$email.'?')) return 1;
     $created = DB::transaction(function () use ($email, $name, $password): bool {
         DB::select('select pg_advisory_xact_lock(74102602)');
+        // Recovery path for shell-less hosts: whoever controls the service
+        // environment already controls the deployment, so re-running with the
+        // existing owner's email resets that owner's password instead of
+        // locking the owner out forever. Delete the bootstrap variables
+        // after signing in.
+        $existing = User::query()->where('email', $email)->first();
+        if ($existing !== null) {
+            $existing->password = Hash::make($password);
+            $existing->active = true;
+            $existing->save();
+            app(Audit::class)->record($existing, 'identity.owner.password_reset');
+            return true;
+        }
         if (DB::table('organizations')->exists() || DB::table('users')->exists()) return false;
         $now = now();
         $org = DB::table('organizations')->insertGetId(['code' => 'al_riyada', 'name' => 'الريادة كنترول', 'name_en' => 'Al-Riyada Control', 'created_at' => $now, 'updated_at' => $now]);
