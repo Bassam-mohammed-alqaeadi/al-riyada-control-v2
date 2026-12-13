@@ -187,9 +187,9 @@ export function defaultSettings(): PanelSettings {
     defaultStatus: "draft",
     website: {
       heroTitle: "",
-      // Opening text that only describes how the site works and the pricing model the owner confirmed; it makes no
-      // statement about materials, guarantees or results.
-      heroSubtitle: "خدمات ومنتجات بأسعار واضحة، وطلبك يصلنا مباشرة من الموقع.",
+      // No opening text by default: the hero is the title, the promise line below and the one action. The owner
+      // can write his own subtitle in the website settings.
+      heroSubtitle: "",
       announcement: "",
       promise: "السعر ثابت حيث يظهر، وما عداه بعرض سعر بعد المعاينة.",
       heroPrimaryLabel: DEFAULT_HERO_PRIMARY_LABEL,

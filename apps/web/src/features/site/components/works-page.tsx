@@ -16,7 +16,7 @@ export function SiteWorks() {
   const [viewer, setViewer] = useState<CaseView | null>(null)
   return (
     <SiteGuard page="works">
-      <SitePageHead title="أعمالنا" text="قبل التنفيذ وبعده. حرّك المؤشر للمقارنة." />
+      <SitePageHead title="أعمالنا" text="حرّك المؤشر للمقارنة بين قبل التنفيذ وبعده." />
       {cases.length === 0
         ? <SiteMessage title="لا توجد أعمال معروضة حالياً" text="سنضيف صور أعمالنا هنا قريباً." />
         : (

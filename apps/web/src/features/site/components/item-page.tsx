@@ -2,11 +2,11 @@
 
 // One product, service or bundle in full: pictures, description, the properties of its category, and the request action.
 import Link from "next/link"
-import { ArrowLeft, ClipboardList, FileText, MapPin, MessageCircle, Tag } from "lucide-react"
+import { ArrowLeft, FileText, MessageCircle } from "lucide-react"
 import { mediaSrc, videoEmbedUrl, videoPoster } from "@/features/catalog/model"
 import { useSiteCatalog } from "../public-api"
 import { whatsappUrl } from "@/features/business/model"
-import { areaCount, coverImage, findItem, hasFixedPrice, itemViews, kindPlural, kindRoute, propertyRows } from "../model"
+import { coverImage, findItem, itemViews, kindPlural, kindRoute, propertyRows } from "../model"
 import { ItemGallery } from "./item-gallery"
 import { ContactBand, FaqList, ItemCard, ItemThumb, PriceTag, SectionHead, SiteCatalogNotice, SiteGuard, SiteMessage } from "./site-ui"
 import { useDetailTransition } from "./card-detail-transition"
@@ -68,11 +68,6 @@ export function SiteItem({ id }: { id: string }) {
                 <Link href={"/request?item=" + item.id} className="st-btn st-btn-primary st-btn-lg">اطلب الآن</Link>
                 {whatsapp && <a href={whatsapp} target="_blank" rel="noreferrer noopener" className="st-btn st-btn-wa st-btn-lg"><MessageCircle size={18} aria-hidden="true" />استفسر عبر واتساب</a>}
               </div>
-              <ul className="st-assure">
-                <li><ClipboardList size={16} aria-hidden="true" />طلب مباشر برقم مرجعي</li>
-                <li><Tag size={16} aria-hidden="true" />{hasFixedPrice(item) ? "سعر ثابت معلن" : "عرض سعر بعد المعاينة"}</li>
-                {settings.coverage.length > 0 && <li><MapPin size={16} aria-hidden="true" />نخدم {areaCount(settings.coverage.length)}</li>}
-              </ul>
               {settings.company.terms && <details className="st-terms"><summary>الشروط</summary><p>{settings.company.terms}</p></details>}
             </div>
           </div>
@@ -81,7 +76,7 @@ export function SiteItem({ id }: { id: string }) {
       {questions.length > 0 && (
         <section className="st-section st-section--white">
           <div className="st-wrap st-narrow">
-            <SectionHead eyebrow="الأسئلة الشائعة" title="أسئلة قد تهمك" action={<Link href="/faq" className="st-link">كل الأسئلة <ArrowLeft size={16} aria-hidden="true" /></Link>} />
+            <SectionHead title="أسئلة شائعة" action={<Link href="/faq" className="st-link">كل الأسئلة <ArrowLeft size={16} aria-hidden="true" /></Link>} />
             <FaqList items={questions} />
           </div>
         </section>

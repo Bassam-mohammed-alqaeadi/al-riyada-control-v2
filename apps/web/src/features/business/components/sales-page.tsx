@@ -1,7 +1,9 @@
 "use client"
 
-// Sales: customer requests and price quotes. In the design preview the data is temporary and stays in the browser;
-// the backend connection for this section comes after the owner approves the structure.
+// Sales: customer requests and price quotes. In the pilot/production panel the requests tab is the company's
+// real incoming visitor requests from the server, and quotes are honestly unavailable until the server carries
+// them — no browser preview data is shown there. The design preview (pilot off) keeps the temporary in-browser
+// requests and quotes so the structure can still be tried without a server.
 import { useCallback, useMemo, useRef, useState, type CSSProperties, type FormEvent } from "react"
 import Link from "next/link"
 import { ClipboardList, Download, FileText, MessageCircle, Plus, Printer, Search, Trash2 } from "lucide-react"
@@ -21,6 +23,7 @@ import { useSettings } from "@/features/settings/store"
 import { useAccess } from "@/features/team/store"
 import { clearPreviewDemo, loadPreviewDemo } from "@/features/catalog/demo"
 import { recordActivity } from "@/features/activity/store"
+import { IncomingRequests } from "./incoming-requests"
 import { useBusiness } from "../use-business"
 import { updateBusiness } from "../preview-store"
 import { MAX_LINES, QUOTE_STATUSES, REQUEST_STATUSES, businessIsEmpty, channelLabels, customerKindLabels, money, nextReference, quoteStatusLabels, quoteTotal, requestStatusLabels, validateQuote, validateRequest, whatsappUrl, type Customer, type Quote, type QuoteLine, type QuoteStatus, type RequestChannel, type RequestLine, type RequestStatus, type SaleRequest } from "../model"
@@ -53,7 +56,41 @@ export function NoAccess({ title }: { title: string }) {
   return <PanelEmpty icon={<ClipboardList size={30} />} title={"لا تملك صلاحية الوصول إلى «" + title + "»"} description="تواصل مع مالك اللوحة لمنحك صلاحية العرض." />
 }
 
-export function SalesPage({ tab, open, quote }: { tab: "requests" | "quotes"; open?: string; quote?: boolean }) {
+export function SalesPage({ tab, open, quote, pilot = false }: { tab: "requests" | "quotes"; open?: string; quote?: boolean; pilot?: boolean }) {
+  if (pilot) return <PilotSales tab={tab} open={open} />
+  return <PreviewSales tab={tab} open={open} quote={quote} />
+}
+
+// The production sales section: real incoming requests from the server. Quotes have no server records yet,
+// so that tab says so plainly instead of showing browser preview data as if it were the company's.
+function PilotSales({ tab, open }: { tab: "requests" | "quotes"; open?: string }) {
+  const tabsMarker = useIndicator<HTMLElement>('[aria-current="page"]', tab)
+  return (
+    <>
+      <div className="rp-page-head">
+        <div><h1>المبيعات</h1><p>طلبات الزوار الواردة من الموقع الإلكتروني ومتابعة حالتها حتى الإغلاق.</p></div>
+      </div>
+      <nav ref={tabsMarker} className="rp-tabs" aria-label="أقسام المبيعات">
+        <Link href="/admin/sales?tab=requests" aria-current={tab === "requests" ? "page" : undefined}>الطلبات الواردة</Link>
+        <Link href="/admin/sales?tab=quotes" aria-current={tab === "quotes" ? "page" : undefined}>عروض الأسعار</Link>
+      </nav>
+      {tab === "requests"
+        ? <IncomingRequests open={open} />
+        : (
+          <section className="rp-card rp-card-pad">
+            <PanelEmpty
+              icon={<FileText size={30} />}
+              title="عروض الأسعار غير مربوطة بالخادم بعد"
+              description="لا توجد عروض أسعار محفوظة على الخادم حتى الآن، لذلك لا نعرض هنا بيانات معاينة. تابع الطلبات الواردة وتواصل مع الزائر، وستظهر العروض هنا عند ربطها."
+              action={<Link className="rp-btn rp-btn-primary" href="/admin/sales?tab=requests">فتح الطلبات الواردة</Link>}
+            />
+          </section>
+        )}
+    </>
+  )
+}
+
+function PreviewSales({ tab, open, quote }: { tab: "requests" | "quotes"; open?: string; quote?: boolean }) {
   // A link from the operations board names the record to open; the screen starts once the stored data is loaded.
   const ready = usePreviewReady()
   if (!ready) return <p role="status" className="rp-muted">جاري تحميل البيانات…</p>

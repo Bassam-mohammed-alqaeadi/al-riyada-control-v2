@@ -25,7 +25,7 @@ export function SiteContact() {
   ].filter((entry): entry is { key: string; icon: typeof Phone; label: string; value: string; href: string | null; external: boolean } => Boolean(entry))
   return (
     <SiteGuard page="contact">
-      <SitePageHead title="تواصل معنا" text="اتصل، أو راسلنا واتساب، أو أرسل طلبك من الموقع." />
+      <SitePageHead title="تواصل معنا" />
       <section className="st-section st-section--tight">
         <div className="st-wrap st-contact">
           <div className="st-contact-cards">
@@ -41,7 +41,7 @@ export function SiteContact() {
           </div>
           <aside className="st-card st-contact-side">
             <h3>أرسل طلباً</h3>
-            <p>اختر ما تحتاجه وأدخل اسمك ورقم هاتفك. يظهر رقم مرجعي لطلبك فوراً.</p>
+            <p>يظهر رقم مرجعي لطلبك فوراً بعد الإرسال.</p>
             <Link href="/request" className="st-btn st-btn-primary st-btn-block">اطلب خدمة الآن</Link>
             {settings.coverage.length > 0 && <><h3>مناطق التغطية</h3><CoverageList areas={settings.coverage} />{website.showCoverageCheck && <CoverageChecker />}</>}
             {social.some(([, url]) => url) && <><h3>حسابات التواصل</h3><div className="st-social">{social.filter(([, url]) => url).map(([label, url]) => <a key={label} href={url} target="_blank" rel="noreferrer noopener">{label}</a>)}</div></>}

@@ -45,7 +45,7 @@ export function ItemGallery({ images, name, fallback }: { images: CatalogMedia[]
             <>
               <button type="button" className="st-gallery-arrow st-gallery-arrow--prev" aria-label="الصورة السابقة" onClick={() => embla?.scrollPrev(jump)}><ChevronRight size={20} aria-hidden="true" /></button>
               <button type="button" className="st-gallery-arrow st-gallery-arrow--next" aria-label="الصورة التالية" onClick={() => embla?.scrollNext(jump)}><ChevronLeft size={20} aria-hidden="true" /></button>
-              <span className="st-gallery-count st-num" aria-hidden="true">{selected + 1} / {images.length}</span>
+              <span className="st-gallery-count" aria-hidden="true">{selected + 1} من {images.length}</span>
             </>
           )}
         </>

@@ -45,7 +45,7 @@ export function SiteHome() {
     guide: website.showGuide && services.length > 0 ? white => (
       <section className={section(white)}>
         <div className="st-wrap st-narrow">
-          <SectionHead title="لست متأكداً مما تحتاجه؟" text="ثلاثة أسئلة قصيرة، ونقترح عليك الخدمة الأقرب." />
+          <SectionHead title="لست متأكداً مما تحتاجه؟" />
           <ServiceGuide />
         </div>
       </section>

@@ -14,6 +14,7 @@ const identityPaths = [
   "identity/users", "identity/users/:id([1-9][0-9]{0,17})",
   "identity/roles", "identity/roles/:id([1-9][0-9]{0,17})",
   "identity/permissions", "identity/audit",
+  "identity/requests", "identity/requests/:id([1-9][0-9]{0,17})",
   "catalog/:kind(product|service|bundle)/types", "catalog/:kind(product|service|bundle)/items",
   "catalog/:kind(product|service|bundle)/items/:id([1-9][0-9]{0,17})",
   "catalog/:kind(product|service|bundle)/items/:id([1-9][0-9]{0,17})/media",

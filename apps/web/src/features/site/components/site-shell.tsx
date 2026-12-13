@@ -111,7 +111,6 @@ export function SiteShell({ year, children }: { year: number; children: ReactNod
             {pages.map(page => <Link key={page.id} href={page.href} aria-current={current === page.id ? "page" : undefined}>{page.label}</Link>)}
           </nav>
           <div className="st-header-actions">
-            {tel && <a href={tel} className="st-btn st-btn-ghost st-btn-sm st-hide-narrow st-header-icon" aria-label={"اتصل بنا: " + company.phone} title={company.phone}><Phone size={16} aria-hidden="true" /></a>}
             {whatsapp && <a href={whatsapp} target="_blank" rel="noreferrer noopener" className="st-btn st-btn-wa st-btn-sm st-hide-narrow st-header-icon" aria-label="تواصل عبر واتساب" title="واتساب"><MessageCircle size={16} aria-hidden="true" /><span>واتساب</span></a>}
             <Link href="/request" className="st-btn st-btn-primary st-btn-sm st-header-cta">اطلب خدمة</Link>
             <SiteMenu pages={pages} current={current} tel={tel} phone={company.phone} whatsapp={whatsapp} open={menuOpen} onOpen={openMenu} onClose={closeMenu} />
@@ -121,13 +120,12 @@ export function SiteShell({ year, children }: { year: number; children: ReactNod
       {/* A new address is a new main: the page that arrives fades in once, and the old one does not linger. */}
       <main id="site-main" className="st-main" key={pathname}>{children}</main>
       <footer className="st-footer">
-        <div className="st-wrap st-footer-grid">
+        <div className={"st-wrap st-footer-grid" + (settings.coverage.length > 0 ? "" : " st-footer-grid--no-areas")}>
           <div className="st-footer-brand">
             <div className="st-brand">
               <span className="st-brand-mark"><Image src="/brand/company-logo.webp" alt="" width={44} height={44} unoptimized /></span>
               <span className="st-brand-copy"><strong>{company.name}</strong>{company.tagline && <small>{company.tagline}</small>}</span>
             </div>
-            {website.heroSubtitle && <p>{website.heroSubtitle}</p>}
             {social.some(([, url]) => url) && <div className="st-social">{social.filter(([, url]) => url).map(([label, url]) => <a key={label} href={url} target="_blank" rel="noreferrer noopener">{label}</a>)}</div>}
           </div>
           <div>
@@ -145,15 +143,14 @@ export function SiteShell({ year, children }: { year: number; children: ReactNod
               {mail && <li><a href={mail}><Mail size={16} aria-hidden="true" /><span className="st-num">{company.email}</span></a></li>}
               {company.address && <li><span><MapPin size={16} aria-hidden="true" />{company.address}</span></li>}
               {company.hours && <li><span><Clock size={16} aria-hidden="true" />{company.hours}</span></li>}
-              {!tel && !whatsapp && !mail && !company.address && <li className="st-footer-empty">بيانات التواصل ستظهر هنا قريباً.</li>}
             </ul>
           </div>
-          <div>
-            <h3>مناطق التغطية</h3>
-            {settings.coverage.length > 0
-              ? <ul className="st-footer-areas">{settings.coverage.map(area => <li key={area}>{area}</li>)}</ul>
-              : <p className="st-footer-empty">مناطق خدمتنا ستظهر هنا قريباً.</p>}
-          </div>
+          {settings.coverage.length > 0 && (
+            <div>
+              <h3>مناطق التغطية</h3>
+              <ul className="st-footer-areas">{settings.coverage.map(area => <li key={area}>{area}</li>)}</ul>
+            </div>
+          )}
         </div>
         <div className="st-wrap st-footer-bottom">
           <span>© {year} {company.name}. جميع الحقوق محفوظة.</span>

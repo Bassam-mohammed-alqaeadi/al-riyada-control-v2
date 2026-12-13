@@ -31,11 +31,11 @@ export function SiteServices() {
   const steps = settings.website.steps
   return (
     <SiteGuard page="services">
-      <SitePageHead title="الخدمات" text="اختر الخدمة، واطلبها مباشرة." />
+      <SitePageHead title="الخدمات" />
       <section className="st-section st-section--tight">
         <div className="st-wrap">
           {all.length > 0 && (
-            <CatalogToolbar query={query} onQuery={search} label="ابحث في الخدمات" sort={sort} onSort={chooseSort} views={VIEWS} view={view} onView={chooseView} count={flat ? "عدد النتائج: " + kindCount("service", shown.length) : undefined} />
+            <CatalogToolbar query={query} onQuery={search} label="ابحث في الخدمات" sort={sort} onSort={chooseSort} views={VIEWS} view={view} onView={chooseView} count={flat ? kindCount("service", shown.length) : undefined} />
           )}
           {searching && results.length === 0
             ? <p className="st-search-empty">لا توجد خدمات تطابق «{query.trim()}». جرّب كلمة أخرى أو أرسل طلبك مباشرة.</p>
@@ -49,7 +49,7 @@ export function SiteServices() {
       {!searching && all.length > 0 && (
         <section className="st-section st-section--white" aria-label="مقارنة سريعة بين الخدمات">
           <div className="st-wrap">
-            <SectionHead eyebrow="مقارنة سريعة" title="قارن بين الخدمات قبل أن تختار" text="السعر وأهم ثلاث خصائص لكل خدمة، وزر طلب واضح." />
+            <SectionHead title="قارن بين الخدمات" />
             <div className="st-grid st-grid--3 st-compare">{all.slice(0, 3).map(entry => <ItemCard key={entry.item.id} kind="service" item={entry.item} cover={coverImage(entry.media)} compare />)}</div>
           </div>
         </section>
@@ -57,7 +57,7 @@ export function SiteServices() {
       {!searching && settings.website.showGuide && categories.length > 0 && (
         <section className="st-section st-section--white">
           <div className="st-wrap st-narrow">
-            <SectionHead eyebrow="مساعد اختيار الخدمة" title="لست متأكداً من الخدمة المناسبة؟" text="أجب عن ثلاثة أسئلة قصيرة لنعرض لك الخدمات الأقرب لما تحتاجه." />
+            <SectionHead title="لست متأكداً من الخدمة المناسبة؟" />
             <ServiceGuide />
           </div>
         </section>
@@ -65,7 +65,7 @@ export function SiteServices() {
       {!searching && steps.length > 0 && (
         <section className="st-section st-section--white">
           <div className="st-wrap">
-            <SectionHead eyebrow="طريقة العمل" title="كيف تُنفَّذ الخدمة" />
+            <SectionHead title="كيف تُنفَّذ الخدمة" />
             <StepsList steps={steps} />
           </div>
         </section>
@@ -73,7 +73,7 @@ export function SiteServices() {
       {!searching && bundles.length > 0 && pageVisible(settings, "bundles") && (
         <section className="st-section">
           <div className="st-wrap">
-            <SectionHead eyebrow="الباقات والعقود" title="باقات جاهزة بسعر واضح" action={<Link href="/bundles" className="st-link">كل الباقات <ArrowLeft size={16} aria-hidden="true" /></Link>} />
+            <SectionHead title="الباقات والعقود" action={<Link href="/bundles" className="st-link">كل الباقات <ArrowLeft size={16} aria-hidden="true" /></Link>} />
             <div className="st-grid st-grid--3">{bundles.slice(0, 3).map(entry => <PlanCard key={entry.item.id} view={entry} />)}</div>
           </div>
         </section>

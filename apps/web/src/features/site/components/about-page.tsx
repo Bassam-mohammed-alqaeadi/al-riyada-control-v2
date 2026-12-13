@@ -19,14 +19,12 @@ export function SiteAbout() {
   ].filter((entry): entry is { key: string; icon: typeof Phone; label: string; value: string; href: string | null } => Boolean(entry))
   return (
     <SiteGuard page="about">
-      <SitePageHead title="من نحن" text={company.tagline || undefined} />
+      <SitePageHead title="من نحن" />
       <section className="st-section st-section--tight">
         <div className="st-wrap st-about">
           <div className="st-about-text">
             <h2>{company.name}</h2>
-            {website.about
-              ? <p className="st-text">{website.about}</p>
-              : <p className="st-muted">نبذة الشركة ستظهر هنا قريباً.</p>}
+            {website.about && <p className="st-text">{website.about}</p>}
             {(website.safety || website.guarantee) && <TrustCards safety={website.safety} guarantee={website.guarantee} />}
           </div>
           <aside className="st-card st-about-card">
@@ -37,16 +35,16 @@ export function SiteAbout() {
                 const body = <><span className="st-contact-icon"><Icon size={18} aria-hidden="true" /></span><div><small>{entry.label}</small><strong className="st-num">{entry.value}</strong></div></>
                 return <li key={entry.key}>{entry.href ? <a href={entry.href}>{body}</a> : <div>{body}</div>}</li>
               })}</ul>
-              : <p className="st-muted">بيانات التواصل ستظهر هنا قريباً.</p>}
+              : null}
             {settings.coverage.length > 0 && <><h3>مناطق التغطية</h3><CoverageList areas={settings.coverage} /></>}
           </aside>
         </div>
       </section>
-      {website.stats.length > 0 && <section className="st-section st-section--white"><div className="st-wrap"><SectionHead eyebrow="أرقام" title="الشركة في أرقام" /><StatsStrip stats={website.stats} /></div></section>}
+      {website.stats.length > 0 && <section className="st-section st-section--white"><div className="st-wrap"><SectionHead title="الشركة في أرقام" /><StatsStrip stats={website.stats} /></div></section>}
       {website.steps.length > 0 && (
         <section className="st-section">
           <div className="st-wrap">
-            <SectionHead eyebrow="طريقة العمل" title="كيف نتعامل مع طلبك" />
+            <SectionHead title="كيف نتعامل مع طلبك" />
             <StepsList steps={website.steps} />
           </div>
         </section>
@@ -54,7 +52,7 @@ export function SiteAbout() {
       {website.reviews.length > 0 && (
         <section className="st-section st-section--white">
           <div className="st-wrap">
-            <SectionHead eyebrow="آراء العملاء" title="ماذا يقول عملاؤنا" />
+            <SectionHead title="آراء عملائنا" />
             <ReviewsGrid reviews={website.reviews} />
           </div>
         </section>

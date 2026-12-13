@@ -27,14 +27,14 @@ export function SiteProducts() {
   const shown = searching ? results : all
   return (
     <SiteGuard page="products">
-      <SitePageHead title="المنتجات" text="منتجات بأسعار واضحة، تطلبها من هنا." />
+      <SitePageHead title="المنتجات" />
       {all.length === 0
         ? <section className="st-section st-section--tight"><div className="st-wrap">{status === "ready" ? <SiteEmptyCatalog kind="product" /> : <SiteCatalogNotice status={status} onRetry={retry} />}</div></section>
         : (
           <>
             <section className="st-section st-section--tight">
               <div className="st-wrap">
-                <CatalogToolbar query={query} onQuery={search} label="ابحث في المنتجات" sort={sort} onSort={chooseSort} views={VIEWS} view={view} onView={chooseView} count={flat ? "عدد النتائج: " + kindCount("product", shown.length) : undefined} />
+                <CatalogToolbar query={query} onQuery={search} label="ابحث في المنتجات" sort={sort} onSort={chooseSort} views={VIEWS} view={view} onView={chooseView} count={flat ? kindCount("product", shown.length) : undefined} />
                 {searching && results.length === 0 && <p className="st-search-empty">لا توجد منتجات تطابق «{query.trim()}».</p>}
                 {flat && shown.length > 0 && (view === "list"
                   ? <div className="st-list">{shown.map(entry => <ItemRow key={entry.item.id} view={entry} />)}</div>

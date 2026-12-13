@@ -15,7 +15,7 @@ export function SiteFaq() {
   const results = searching ? items.filter(entry => matchesText(entry.question + " " + entry.answer, query)) : items
   return (
     <SiteGuard page="faq">
-      <SitePageHead title="الأسئلة الشائعة" text="أكثر ما يسألنا عنه العملاء." />
+      <SitePageHead title="الأسئلة الشائعة" />
       <section className="st-section st-section--tight">
         <div className="st-wrap st-narrow">
           {items.length === 0
@@ -23,7 +23,7 @@ export function SiteFaq() {
             : (
               <>
                 {settings.website.showFaqSearch && items.length > 1 && <CatalogSearch value={query} onChange={setQuery} label="ابحث في الأسئلة" />}
-                {searching && <p className="st-muted st-faq-count" role="status">نتائج البحث: <span className="st-num">{results.length}</span> من <span className="st-num">{items.length}</span></p>}
+                {searching && <p className="st-muted st-faq-count" role="status">نتائج البحث: {results.length} من {items.length}</p>}
                 {searching && results.length === 0
                   ? <p className="st-search-empty">لا توجد أسئلة تطابق «{query.trim()}».</p>
                   : <FaqList items={results} />}

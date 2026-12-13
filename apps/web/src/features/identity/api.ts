@@ -8,6 +8,9 @@ export type Branch = { id: string | number; code: string; name: string; active: 
 export type Staff = { id: string | number; name: string; email: string; active: boolean; role_ids: string[]; must_change_password: boolean }
 export type Role = { id: string | number; key: string; name: string; permissions: string[] }
 export type AuditEvent = { id: string | number; actor_id: string | number; action: string; occurred_at: string; correlation_id: string; resource_type: string | null; resource_id: string | number | null }
+export type VisitorRequestStatus = "new" | "contacted" | "in_progress" | "completed" | "cancelled"
+export type VisitorRequestItem = { kind: "product" | "service" | "bundle"; id: string; code: string; name: string; quantity: number }
+export type VisitorRequest = { id: string; name: string; phone: string; area: string | null; notes: string | null; reference: string; status: VisitorRequestStatus; items: VisitorRequestItem[]; custom: string | null; created_at: string; updated_at: string }
 
 export const SESSION_EXPIRED_EVENT = "riyada-identity-session-expired"
 export class IdentityError extends Error {
@@ -26,17 +29,23 @@ export class IdentityError extends Error {
 }
 export function messageFor(error: unknown) { return error instanceof IdentityError ? error.message : "تعذر الاتصال بالخادم. تحقق من تشغيل الخدمة." }
 
-const paths = /^(?:auth\/(?:csrf|login|me|logout)|profile\/(?:preferences|password)|organization(?:\/branches(?:\/[1-9][0-9]{0,17})?)?|identity\/(?:users(?:\/[1-9][0-9]{0,17})?|roles(?:\/[1-9][0-9]{0,17})?|permissions|audit)|catalog\/(?:product|service|bundle)\/(?:types|items(?:\/[1-9][0-9]{0,17}(?:\/media(?:\/links|\/[1-9][0-9]{0,17})?)?)?))$/
+const paths = /^(?:auth\/(?:csrf|login|me|logout)|profile\/(?:preferences|password)|organization(?:\/branches(?:\/[1-9][0-9]{0,17})?)?|identity\/(?:users(?:\/[1-9][0-9]{0,17})?|roles(?:\/[1-9][0-9]{0,17})?|permissions|audit|requests(?:\/[1-9][0-9]{0,17})?)|catalog\/(?:product|service|bundle)\/(?:types|items(?:\/[1-9][0-9]{0,17}(?:\/media(?:\/links|\/[1-9][0-9]{0,17})?)?)?))$/
 export function identityUrl(path: string, page?: number, filters?: { q?: string; status?: string; sort?: string }) {
   if (!paths.test(path)) throw new Error("Unsupported identity API path")
   if (page !== undefined && (!Number.isSafeInteger(page) || page < 1 || page > 10000)) throw new Error("Invalid page")
   const query = new URLSearchParams()
   if (page !== undefined) query.set("page", String(page))
   if (filters) {
-    if (!/^catalog\/(product|service|bundle)\/items$/.test(path)) throw new Error("Filters require a catalog list")
-    if (filters.q !== undefined) { if (filters.q.length > 100) throw new Error("Invalid search"); query.set("q", filters.q) }
-    if (filters.status) { if (!["draft","ready","published","archived"].includes(filters.status)) throw new Error("Invalid status"); query.set("status", filters.status) }
-    if (filters.sort) { if (!["newest","name","code"].includes(filters.sort)) throw new Error("Invalid sort"); query.set("sort", filters.sort) }
+    const catalogList = /^catalog\/(product|service|bundle)\/items$/.test(path)
+    const requestList = path === "identity/requests"
+    if (!catalogList && !requestList) throw new Error("Filters require a catalog or request list")
+    if (filters.q !== undefined) { if (filters.q.length > 100) throw new Error("Invalid search"); if (filters.q) query.set("q", filters.q) }
+    if (filters.status) {
+      const statuses = requestList ? ["new","contacted","in_progress","completed","cancelled"] : ["draft","ready","published","archived"]
+      if (!statuses.includes(filters.status)) throw new Error("Invalid status")
+      query.set("status", filters.status)
+    }
+    if (filters.sort) { if (!catalogList || !["newest","name","code"].includes(filters.sort)) throw new Error("Invalid sort"); query.set("sort", filters.sort) }
   }
   return "/identity-api/" + path + (query.size ? "?" + query.toString() : "")
 }
@@ -85,5 +94,6 @@ export function profileIsValid(value: unknown): value is IdentityProfile {
 export const permissionLabels: Record<string,string> = {
  "organization.profile.read":"قراءة بيانات الشركة","organization.profile.update":"تعديل بيانات الشركة",
  "organization.branch.manage":"إدارة الفروع","identity.user.read":"قراءة الموظفين","identity.user.manage":"إدارة الموظفين",
- "identity.role.read":"قراءة الأدوار","identity.role.manage":"إدارة الأدوار","identity.audit.read":"قراءة التدقيق", "catalog.read":"قراءة الكتالوج", "catalog.manage":"إدارة الكتالوج"
+ "identity.role.read":"قراءة الأدوار","identity.role.manage":"إدارة الأدوار","identity.audit.read":"قراءة التدقيق", "catalog.read":"قراءة الكتالوج", "catalog.manage":"إدارة الكتالوج",
+ "requests.read":"قراءة طلبات الزوار","requests.manage":"إدارة طلبات الزوار"
 }

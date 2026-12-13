@@ -42,11 +42,10 @@ export function ServiceGuide() {
 
   return (
     <div className="st-card st-guide">
-      <p className="st-guide-steps" aria-hidden="true"><span className="st-num">{Math.min(step, 3)}</span> من <span className="st-num">3</span></p>
+      <p className="st-guide-steps" aria-hidden="true">الخطوة {Math.min(step, 3)} من 3</p>
       {step === 1 && (
         <>
           <h2 ref={heading} tabIndex={-1}>ما نوع الخدمة التي تبحث عنها؟</h2>
-          <p className="st-muted">اختر المجال الأقرب لما تحتاجه.</p>
           <div className="st-guide-options" role="group" aria-label="نوع الخدمة">
             {categories.map(view => (
               <button key={view.category.id} type="button" className="st-guide-option" onClick={() => { setCategory(view.category.id); go(2) }}>

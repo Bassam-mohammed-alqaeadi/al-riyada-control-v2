@@ -92,7 +92,7 @@ export function SiteTrack({ initialReference }: { initialReference?: string }) {
   }
   return (
     <>
-      <SitePageHead title="تتبّع الطلب" text="برقمك المرجعي ورقم هاتفك." />
+      <SitePageHead title="تتبّع الطلب" />
       <section className="st-section st-section--tight">
         <div className="st-wrap st-narrow st-track-wrap">
           <form className="st-card st-form-main" onSubmit={submit} noValidate>

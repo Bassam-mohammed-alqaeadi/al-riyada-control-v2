@@ -30,7 +30,7 @@ export function AdminSectionView({ section, query }: { section: AdminSection; qu
       </>
     )
   }
-  if (section.id === "sales") return <SalesPage key={first(query.tab)} tab={first(query.tab) === "quotes" ? "quotes" : "requests"} open={first(query.open)} quote={first(query.quote) === "1"} />
+  if (section.id === "sales") return <SalesPage key={first(query.tab)} tab={first(query.tab) === "quotes" ? "quotes" : "requests"} open={first(query.open)} quote={first(query.quote) === "1"} pilot={pilot} />
   if (section.id === "customers") return <CustomersPage key={first(query.open) ?? ""} open={first(query.open)} />
   if (section.id === "website") {
     const tab = first(query.tab)

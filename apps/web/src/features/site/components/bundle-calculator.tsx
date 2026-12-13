@@ -24,7 +24,6 @@ export function BundleCalculator({ bundles }: { bundles: ItemView[] }) {
   return (
     <section className="st-card st-calc" aria-labelledby="st-calc-title">
       <h2 id="st-calc-title">حاسبة الباقات</h2>
-      <p className="st-muted">اختر الباقة والعدد لترى الإجمالي.</p>
       <label className="st-field">
         <span>الباقة</span>
         <select value={selected.item.id} onChange={event => setChosen(event.target.value)}>
@@ -40,7 +39,7 @@ export function BundleCalculator({ bundles }: { bundles: ItemView[] }) {
         </div>
       </div>
       <p className="st-calc-total"><span>الإجمالي التقديري</span><strong className="st-num" role="status">{money(total, settings.company.currency)}</strong></p>
-      <p className="st-muted st-num">{amount} × {qty}</p>
+      <p className="st-muted">سعر الباقة: <span className="st-num">{amount}</span></p>
       <Link href={requestHref({ item: selected.item.id, qty })} className="st-btn st-btn-primary st-btn-block">اطلب بهذا العدد</Link>
       <p className="st-muted">نؤكد لك الإجمالي عند التواصل.</p>
     </section>

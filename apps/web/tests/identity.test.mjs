@@ -75,3 +75,14 @@ test("catalog media paths and multipart or delete writes stay inside the allowli
  assert.equal(calls[3].options.headers.get("Content-Type"),"application/json")
  assert.equal(calls[3].options.body,JSON.stringify({current_password:"synthetic"}))
 })
+
+test("visitor request transport accepts the panel list, details and status filters only",()=>{
+ assert.equal(identityUrl("identity/requests",2,{q:"RQ-ABC",status:"in_progress"}),"/identity-api/identity/requests?page=2&q=RQ-ABC&status=in_progress")
+ assert.equal(identityUrl("identity/requests/12"),"/identity-api/identity/requests/12")
+ assert.equal(identityUrl("identity/requests",1,{}),"/identity-api/identity/requests?page=1")
+ for(const status of ["new","contacted","in_progress","completed","cancelled"])assert.equal(identityUrl("identity/requests",1,{status}),"/identity-api/identity/requests?page=1&status="+status)
+ assert.throws(()=>identityUrl("identity/requests",1,{status:"draft"}))
+ assert.throws(()=>identityUrl("identity/requests",1,{sort:"newest"}))
+ assert.throws(()=>identityUrl("identity/requests",1,{q:"x".repeat(101)}))
+ for(const path of ["identity/requests/0","identity/requests/abc","identity/requests/12/status","identity/requests?status=new"])assert.throws(()=>identityUrl(path))
+})

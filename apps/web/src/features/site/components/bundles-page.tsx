@@ -30,14 +30,14 @@ export function SiteBundles() {
   const shown = searching ? results : bundles
   return (
     <SiteGuard page="bundles">
-      <SitePageHead title="الباقات والعقود" text="باقات جاهزة، وسعر كل باقة وما تشمله واضح." />
+      <SitePageHead title="الباقات والعقود" />
       <section className="st-section st-section--tight">
         <div className="st-wrap">
           {bundles.length === 0
             ? status === "ready" ? <SiteEmptyCatalog kind="bundle" /> : <SiteCatalogNotice status={status} onRetry={retry} />
             : (
               <>
-                <CatalogToolbar query={query} onQuery={search} label="ابحث في الباقات" sort={sort} onSort={chooseSort} views={VIEWS} view={view} onView={chooseView} count={flat ? "عدد النتائج: " + kindCount("bundle", shown.length) : undefined} />
+                <CatalogToolbar query={query} onQuery={search} label="ابحث في الباقات" sort={sort} onSort={chooseSort} views={VIEWS} view={view} onView={chooseView} count={flat ? kindCount("bundle", shown.length) : undefined} />
                 {searching && results.length === 0
                   ? <p className="st-search-empty">لا توجد باقات تطابق «{query.trim()}».</p>
                   : !flat
@@ -52,7 +52,7 @@ export function SiteBundles() {
       {!searching && bundles.length > 0 && (
         <section className="st-section st-section--white" aria-label="مقارنة سريعة بين الباقات">
           <div className="st-wrap">
-            <SectionHead eyebrow="مقارنة سريعة" title="قارن بين الباقات قبل أن تختار" text="السعر وأهم ثلاث خصائص لكل باقة، وزر طلب واضح." />
+            <SectionHead title="قارن بين الباقات" />
             <div className="st-grid st-grid--3 st-compare">{bundles.slice(0, 3).map(entry => <ItemCard key={entry.item.id} kind="bundle" item={entry.item} cover={coverImage(entry.media)} compare />)}</div>
           </div>
         </section>

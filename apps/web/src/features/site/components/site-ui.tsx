@@ -113,11 +113,10 @@ export function SitePageHead({ title, text, crumb, icon }: { title: string; text
   )
 }
 
-export function SectionHead({ eyebrow, title, text, action }: { eyebrow?: string; title: string; text?: string; action?: ReactNode }) {
+export function SectionHead({ title, text, action }: { title: string; text?: string; action?: ReactNode }) {
   return (
     <div className="st-head">
       <div>
-        {eyebrow && <span className="st-eyebrow">{eyebrow}</span>}
         <h2>{title}</h2>
         {text && <p>{text}</p>}
       </div>
@@ -388,13 +387,13 @@ export function CatalogToolbar({ query, onQuery, label, sort, onSort, views, vie
   )
 }
 
-/** Shown while the catalog has nothing published; in the preview it tells the owner what to do next. */
+/** Shown while the catalog has nothing published: one line and the request form as the next step. */
 export function SiteEmptyCatalog({ kind }: { kind: CatalogKind }) {
   return (
     <div className="st-message st-message--soft">
-      <h3>لا توجد {kindPlural[kind]} منشورة بعد</h3>
-      <p>لا توجد {kindPlural[kind]} منشورة حالياً. تواصل معنا وسنساعدك مباشرة.</p>
-      <Link href="/admin/catalog" className="st-btn st-btn-navy">فتح الكتالوج</Link>
+      <h3>لا توجد {kindPlural[kind]} منشورة حالياً</h3>
+      <p>أرسل طلبك وسنتواصل معك.</p>
+      <Link href="/request" className="st-btn st-btn-primary">أرسل طلباً</Link>
     </div>
   )
 }
@@ -407,8 +406,9 @@ export function ContactBand() {
       <div className="st-wrap">
         <div className="st-band">
           <div>
-            <h2>جاهزون لخدمتك</h2>
-            <p>أرسل طلبك من الموقع وسيصلك رقم مرجعي فوراً{company.phone || company.whatsapp ? "، أو تواصل معنا مباشرة" : ""}.</p>
+            <h2>أرسل طلبك من الموقع</h2>
+            <p>يصلك رقم مرجعي فوراً بعد الإرسال.</p>
+            {company.phone && <p className="st-band-phone st-num">{company.phone}</p>}
           </div>
           <div className="st-band-actions">
             <Link href="/request" className="st-btn st-btn-primary st-btn-lg">اطلب خدمة الآن</Link>
