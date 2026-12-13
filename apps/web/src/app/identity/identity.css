@@ -17,3 +17,5 @@
 .identity-status{font-size:.82rem;font-weight:600}
 .identity-cell{overflow-wrap:anywhere}
 @media(max-width:760px){.identity-grid{grid-template-columns:1fr}.identity-banner{align-items:flex-start}.identity-nav>*{flex:1 1 130px}.identity-card{padding:12px}}
+.identity-form button[type="submit"]{min-height:44px;background:#0f1136;color:#fff;border:0;border-radius:10px;font:inherit;font-weight:700;cursor:pointer;padding:10px 18px}
+.identity-form button[type="submit"]:disabled{opacity:.55;cursor:wait}

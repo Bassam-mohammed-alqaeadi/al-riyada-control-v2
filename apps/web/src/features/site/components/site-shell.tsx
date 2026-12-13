@@ -157,7 +157,6 @@ export function SiteShell({ year, children }: { year: number; children: ReactNod
         </div>
         <div className="st-wrap st-footer-bottom">
           <span>© {year} {company.name}. جميع الحقوق محفوظة.</span>
-          <Link href="/admin" className="st-footer-admin">لوحة التحكم</Link>
           {company.taxNote && <span>{company.taxNote}</span>}
         </div>
       </footer>

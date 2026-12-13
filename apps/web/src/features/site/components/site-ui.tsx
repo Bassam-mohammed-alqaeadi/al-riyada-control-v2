@@ -379,7 +379,7 @@ export function SiteEmptyCatalog({ kind }: { kind: CatalogKind }) {
   return (
     <div className="st-message st-message--soft">
       <h3>لا توجد {kindPlural[kind]} منشورة بعد</h3>
-      <p>أضف {kindPlural[kind]} من لوحة التحكم ثم انشرها لتظهر هنا. في وضع المعاينة يمكنك تحميل بيانات تجريبية من الشريط العلوي.</p>
+      <p>لا توجد {kindPlural[kind]} منشورة حالياً. تواصل معنا وسنساعدك مباشرة.</p>
       <Link href="/admin/catalog" className="st-btn st-btn-navy">فتح الكتالوج</Link>
     </div>
   )

@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\Catalog\Controllers\CatalogController;
+use App\Modules\Catalog\Controllers\PublicCatalogController;
 use App\Modules\Catalog\Controllers\CatalogMediaController;
 use App\Modules\Catalog\Controllers\CatalogMediaFileController;
 use App\Modules\Identity\Controllers\OrganizationController;
@@ -17,6 +18,10 @@ Route::prefix('api/v1')->middleware([IdentityEnabled::class, RequireActiveSessio
     Route::get('media/catalog/{organization}/{kind}/{item}/{file}', [CatalogMediaFileController::class, 'show'])
         ->where(['organization' => '[1-9][0-9]{0,17}', 'kind' => 'product|service|bundle', 'item' => '[1-9][0-9]{0,17}', 'file' => '[0-9a-fA-F-]{36}\.[a-z0-9]{1,10}'])
         ->middleware('throttle:240,1,catalog-media-file');
+});
+// Public read-only catalog (published items only); no session required.
+Route::prefix('api/v1')->middleware([IdentityEnabled::class, 'throttle:120,1,public-catalog'])->group(function (): void {
+    Route::get('public/catalog/{kind}/items', [PublicCatalogController::class, 'items'])->whereIn('kind', ['product','service','bundle']);
 });
 Route::prefix('api/v1')->middleware([IdentityEnabled::class, 'throttle:60,1,identity-api'])->group(function (): void {
     Route::get('auth/csrf', [SessionController::class, 'csrf']);

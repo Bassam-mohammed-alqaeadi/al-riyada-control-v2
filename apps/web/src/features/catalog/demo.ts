@@ -75,7 +75,14 @@ export function clearPreviewDemo() {
 export function useDemoAutoload() {
   const ready = usePreviewReady()
   useEffect(() => {
-    if (!ready || demoState()) return
+    if (!ready) return
+    // Production must never show demo content: do not load it, and purge a demo
+    // an earlier build auto-loaded into this browser.
+    if (process.env.NODE_ENV === "production") {
+      if (demoState() === "loaded") clearPreviewDemo()
+      return
+    }
+    if (demoState()) return
     if (!previewIsEmpty(previewSnapshot()) || !businessIsEmpty(businessSnapshot())) return
     if (teamSnapshot().members.length > 0 || activitySnapshot().entries.length > 0) return
     if (!settingsArePristine(getSettings())) return

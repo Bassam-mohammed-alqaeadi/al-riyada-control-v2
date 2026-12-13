@@ -559,6 +559,20 @@ paths:
           description: Invalid input
         '429':
           description: Rate limited
+  /public/catalog/{kind}/items:
+    get:
+      operationId: listPublicCatalogItems
+      security: []
+      parameters:
+        - name: kind
+          in: path
+          required: true
+          schema: {type: string, enum: [product, service, bundle]}
+      responses:
+        '200':
+          description: Published catalog items for the public website
+        '429':
+          description: Rate limited
   /catalog/{kind}/items:
     get:
       operationId: listCatalogItems
