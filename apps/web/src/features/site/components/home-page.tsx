@@ -4,22 +4,20 @@
 import { Fragment, type ReactNode } from "react"
 import Link from "next/link"
 import { ArrowLeft, ClipboardList, MapPin, MessageCircle } from "lucide-react"
-import { useSettings } from "@/features/settings/store"
-import { usePreviewState } from "@/features/catalog/use-preview"
 import { whatsappUrl } from "@/features/business/model"
+import { useSiteCatalog } from "../public-api"
 import { areaCount, categoryViews, contactLinks, coverImage, displayLimit, heroButtons, heroMedia, itemViews } from "../model"
 import { CoverageChecker } from "./coverage-checker"
 import { HeroMedia } from "./hero-media"
 import { ReviewsCarousel } from "./reviews-carousel"
 import { ServiceGuide } from "./service-guide"
-import { CategoryCard, ContactBand, CoverageList, FaqList, ItemCard, PlanCard, QuickLinks, ReviewsGrid, SectionHead, SiteEmptyCatalog, SiteGuard, StatsStrip, StepsList, TrustCards, WhyGrid } from "./site-ui"
+import { CategoryCard, ContactBand, CoverageList, FaqList, ItemCard, PlanCard, QuickLinks, ReviewsGrid, SectionHead, SiteCatalogNotice, SiteEmptyCatalog, SiteGuard, StatsStrip, StepsList, TrustCards, WhyGrid } from "./site-ui"
 import type { HomeSectionId } from "@/features/settings/model"
 
 const productColumns = (count: number) => "st-grid st-grid--" + (count >= 4 ? "4" : count === 3 ? "3" : "2")
 
 export function SiteHome() {
-  const settings = useSettings()
-  const state = usePreviewState()
+  const { settings, state, status, retry } = useSiteCatalog()
   const { company, website } = settings
   const services = categoryViews(settings, state, "service")
   const products = itemViews(settings, state, "product")
@@ -38,7 +36,9 @@ export function SiteHome() {
         <div className="st-wrap">
           <SectionHead title="خدماتنا" action={services.length > 0 ? <Link href="/services" className="st-link">كل الخدمات <ArrowLeft size={16} aria-hidden="true" /></Link> : undefined} />
           <QuickLinks views={services} limit={displayLimit(settings, "quickLinks")} />
-          {services.length === 0 ? <SiteEmptyCatalog kind="service" /> : <div className="st-grid st-grid--3">{services.map(view => <CategoryCard key={view.category.id} view={view} kind="service" />)}</div>}
+          {services.length === 0
+            ? status === "ready" ? <SiteEmptyCatalog kind="service" /> : <SiteCatalogNotice status={status} onRetry={retry} />
+            : <div className="st-grid st-grid--3">{services.map(view => <CategoryCard key={view.category.id} view={view} kind="service" />)}</div>}
         </div>
       </section>
     ),
@@ -145,6 +145,9 @@ export function SiteHome() {
             <StepsList steps={website.steps} />
           </div>
         </section>
+      )}
+      {status !== "ready" && !present.some(entry => entry.id === "services") && (
+        <section className="st-section st-section--tight"><div className="st-wrap"><SiteCatalogNotice status={status} onRetry={retry} /></div></section>
       )}
       {present.map((entry, index) => <Fragment key={entry.id}>{entry.render(index % 2 === 1)}</Fragment>)}
       <ContactBand />

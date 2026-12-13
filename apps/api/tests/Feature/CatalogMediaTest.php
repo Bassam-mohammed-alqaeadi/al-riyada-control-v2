@@ -138,7 +138,7 @@ final class CatalogMediaTest extends IsolatedDatabaseTestCase
         $owner = $this->owner('role_owner');
         $this->asSession($owner);
         $this->getJson('/api/v1/identity/permissions')->assertOk()
-            ->assertJsonPath('data.delegable', ['organization.profile.read','identity.user.read','identity.role.read','identity.audit.read','catalog.read','catalog.manage'])
+            ->assertJsonPath('data.delegable', ['organization.profile.read','identity.user.read','identity.role.read','identity.audit.read','catalog.read','catalog.manage','requests.read','requests.manage'])
             ->assertJsonPath('data.protected', ['organization.profile.update','organization.branch.manage','identity.user.manage','identity.role.manage']);
         $role = $this->postJson('/api/v1/identity/roles', ['key'=>'catalog_manager','name'=>'مدير الكتالوج','permissions'=>['catalog.read','catalog.manage'],'current_password'=>self::PASSWORD])->assertCreated()->json('data.id');
         $staff = $this->postJson('/api/v1/identity/users', ['name'=>'Staff','email'=>'manager@example.test','password'=>'Temporary-pass-456','password_confirmation'=>'Temporary-pass-456','role_ids'=>[$role],'current_password'=>self::PASSWORD])->assertCreated()->json('data.id');

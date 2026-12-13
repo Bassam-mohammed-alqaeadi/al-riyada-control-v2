@@ -1,19 +1,19 @@
 "use client"
 
-// The request form: three short steps, then a reference number. The request is stored the same way the panel stores
-// its own requests (source "website", status "new"), so it appears in the sales section without any other channel.
+// The request form: three short steps, then the reference number the server issued. In production the request is
+// sent to the company through the public API and nothing is kept in the visitor's browser; the local preview
+// store is used in development only, and says so on its result screen.
 import { useState, type FormEvent } from "react"
 import Link from "next/link"
 import { ArrowLeft, ArrowRight, Check, CheckCircle2, MessageCircle, Minus, Plus } from "lucide-react"
 import type { CatalogKind } from "@/features/catalog/model"
-import { useSettings } from "@/features/settings/store"
-import { usePreviewState } from "@/features/catalog/use-preview"
+import { PublicApiError, submitPublicRequest, useSiteCatalog } from "../public-api"
 import { usePreviewReady } from "@/features/preview/persist"
 import { businessSnapshot, updateBusiness } from "@/features/business/preview-store"
 import { recordActivity } from "@/features/activity/store"
 import { money, nextReference, validateRequest, whatsappUrl, type SaleRequest } from "@/features/business/model"
 import { KINDS, buildSiteRequest, findItem, itemViews, kindPlural, requestText, stepIssues, trackHref, type SiteRequestDraft, type SiteRequestIssue } from "../model"
-import { PriceTag, SitePageHead } from "./site-ui"
+import { PriceTag, SiteCatalogNotice, SitePageHead } from "./site-ui"
 
 const stepTitles = ["ما الذي تحتاجه؟", "بياناتك", "مراجعة وإرسال"]
 const MAX_QTY = 99
@@ -28,8 +28,7 @@ export function SiteRequest(props: SiteRequestProps) {
 }
 
 function SiteRequestForm({ initialItem, initialArea, initialQty }: SiteRequestProps) {
-  const settings = useSettings()
-  const state = usePreviewState()
+  const { settings, state, status, retry, live } = useSiteCatalog()
   const ready = usePreviewReady()
   const initial = initialItem ? findItem(settings, state, initialItem) : undefined
   const [step, setStep] = useState(1)
@@ -45,7 +44,8 @@ function SiteRequestForm({ initialItem, initialArea, initialQty }: SiteRequestPr
   const [issue, setIssue] = useState<string | null>(null)
   const [errors, setErrors] = useState<Partial<Record<SiteRequestIssue["field"], string>>>({})
   const [attempt, setAttempt] = useState(0)
-  const [result, setResult] = useState<SaleRequest | null>(null)
+  const [result, setResult] = useState<{ reference: string; lines: { name: string; qty: number }[] } | null>(null)
+  const [sending, setSending] = useState(false)
   // Two identical keyframes, alternating, so a second failed attempt shakes again.
   const shake = attempt % 2 === 0 ? "a" : "b"
 
@@ -87,24 +87,50 @@ function SiteRequestForm({ initialItem, initialArea, initialQty }: SiteRequestPr
     setIssue(null)
     setStep(next)
   }
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (sending) return
     const input = buildSiteRequest(draft)
     const problem = validateRequest(input)
     if (problem) { setIssue(problem); return }
-    const current = businessSnapshot()
-    const request: SaleRequest = { ...input, id: crypto.randomUUID(), reference: nextReference("RQ", current.requests), created_at: new Date().toISOString() }
-    updateBusiness(latest => ({ ...latest, requests: [request, ...latest.requests] }))
-    recordActivity("site", "طلب جديد من الموقع", request.reference + " — " + request.customer_name)
     setIssue(null)
     setErrors({})
-    setResult(request)
-    setStep(4)
+    if (!live) {
+      // Development preview only: the request stays in this browser, exactly as the result screen states.
+      const current = businessSnapshot()
+      const request: SaleRequest = { ...input, id: crypto.randomUUID(), reference: nextReference("RQ", current.requests), created_at: new Date().toISOString() }
+      updateBusiness(latest => ({ ...latest, requests: [request, ...latest.requests] }))
+      recordActivity("site", "طلب جديد من الموقع", request.reference + " — " + request.customer_name)
+      setResult(request)
+      setStep(4)
+      return
+    }
+    setSending(true)
+    try {
+      const { reference } = await submitPublicRequest({
+        name: name.trim(),
+        phone: phone.trim(),
+        area: area.trim(),
+        notes: notes.trim(),
+        custom: custom.trim(),
+        items: selected.map(view => ({ kind: view.kind, id: view.item.id, quantity: quantity(picked[view.item.id]) })),
+      })
+      setResult({ reference, lines })
+      setStep(4)
+    } catch (error) {
+      // The entries stay in place so the visitor can correct or retry; no reference is shown for a request
+      // the server did not confirm.
+      setIssue(error instanceof PublicApiError ? error.message : "تعذر إرسال الطلب الآن. حاول مجدداً بعد قليل.")
+    } finally {
+      setSending(false)
+    }
   }
 
-  // Until what was stored in this browser is loaded, the list of published items is empty for the wrong reason;
-  // the form waits instead of telling the visitor that nothing is published.
-  if (!ready) {
+  // Until what was stored in this browser is loaded (development preview), the list of published items is empty
+  // for the wrong reason; the form waits instead of telling the visitor that nothing is published. In production
+  // the form opens at once and the catalog area itself reports loading or failure, so a written request can
+  // still be sent when the catalog cannot be loaded.
+  if (!live && !ready) {
     return (
       <>
         <SitePageHead title="اطلب خدمة" text="ثلاث خطوات، ويظهر رقم طلبك." />
@@ -121,12 +147,12 @@ function SiteRequestForm({ initialItem, initialArea, initialQty }: SiteRequestPr
     const whatsapp = settings.company.whatsapp ? whatsappUrl(settings.company.whatsapp, requestText(result, settings.company.name)) : null
     return (
       <>
-        <SitePageHead title="تم حفظ طلبك" />
+        <SitePageHead title={live ? "تم إرسال طلبك" : "تم حفظ طلبك"} />
         <section className="st-section st-section--tight">
           <div className="st-wrap st-narrow">
             <div className="st-card st-done" role="status">
               <span className="st-done-icon"><CheckCircle2 size={36} aria-hidden="true" /></span>
-              <h2>حُفظ طلبك</h2>
+              <h2>{live ? "وصل طلبك إلى " + settings.company.name : "حُفظ طلبك"}</h2>
               <p>رقم طلبك <strong className="st-ref st-num">{result.reference}</strong>. احتفظ به عند التواصل مع {settings.company.name}.</p>
               <ul className="st-done-lines">{result.lines.map(line => <li key={line.name}><span>{line.name}</span><b className="st-num">× {line.qty}</b></li>)}</ul>
               <div className="st-done-actions">
@@ -134,7 +160,9 @@ function SiteRequestForm({ initialItem, initialArea, initialQty }: SiteRequestPr
                 {settings.website.showTracking && <Link href={trackHref(result.reference)} className="st-btn st-btn-ghost st-btn-lg">تتبّع حالة الطلب</Link>}
                 <Link href="/" className="st-btn st-btn-ghost st-btn-lg">العودة إلى الرئيسية</Link>
               </div>
-              <p className="st-muted">هذا الطلب محفوظ في متصفحك فقط ولم يصلنا بعد.</p>
+              {live
+                ? <p className="st-muted">احتفظ برقمك المرجعي؛ به وبنفس رقم هاتفك تستطيع تتبّع حالة الطلب.</p>
+                : <p className="st-muted">هذا الطلب محفوظ في متصفحك فقط ولم يصلنا بعد.</p>}
             </div>
           </div>
         </section>
@@ -163,7 +191,9 @@ function SiteRequestForm({ initialItem, initialArea, initialQty }: SiteRequestPr
                 <div className="st-seg" role="group" aria-label="نوع الطلب">
                   {KINDS.map(kind => <button key={kind} type="button" aria-pressed={tab === kind} onClick={() => setTabChoice(kind)}>{kindPlural[kind]}</button>)}
                 </div>
-                {options.length === 0
+                {status !== "ready"
+                  ? <SiteCatalogNotice status={status} onRetry={retry} />
+                  : options.length === 0
                   ? <p className="st-muted">لا توجد {kindPlural[tab]} منشورة حالياً. اكتب ما تحتاجه في الحقل أدناه.</p>
                   : (
                     <ul className="st-options" data-shake={errors.items ? shake : undefined}>
@@ -238,8 +268,8 @@ function SiteRequestForm({ initialItem, initialArea, initialQty }: SiteRequestPr
                   <textarea value={notes} maxLength={1000} rows={4} onChange={event => setNotes(event.target.value)} placeholder="أي تفاصيل تساعدنا في خدمتك" />
                 </label>
                 <div className="st-form-actions">
-                  <button type="button" className="st-btn st-btn-ghost st-btn-lg" onClick={() => go(2)}><ArrowRight size={18} aria-hidden="true" />السابق</button>
-                  <button type="submit" className="st-btn st-btn-primary st-btn-lg">إرسال الطلب</button>
+                  <button type="button" className="st-btn st-btn-ghost st-btn-lg" disabled={sending} onClick={() => go(2)}><ArrowRight size={18} aria-hidden="true" />السابق</button>
+                  <button type="submit" className="st-btn st-btn-primary st-btn-lg" disabled={sending}>{sending ? "جاري إرسال الطلب…" : "إرسال الطلب"}</button>
                 </div>
                 <p className="st-form-note">نستخدم رقم هاتفك للرد على طلبك فقط.</p>
               </div>

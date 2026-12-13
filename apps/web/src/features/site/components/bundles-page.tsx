@@ -5,17 +5,15 @@
 // reachable from the index. A comparison strip shows up to three bundles side by side with their price, up to
 // three key properties and the one primary action.
 import { useState } from "react"
-import { useSettings } from "@/features/settings/store"
-import { usePreviewState } from "@/features/catalog/use-preview"
+import { useSiteCatalog } from "../public-api"
 import { categoryViews, coverImage, itemViews, kindCount, matchesQuery, sortViews, type CatalogSort } from "../model"
 import { BundleCalculator } from "./bundle-calculator"
-import { CatalogToolbar, CategoryCard, ContactBand, ItemCard, ItemRow, PlanCard, SectionHead, SiteEmptyCatalog, SiteGuard, SitePageHead, type CatalogView } from "./site-ui"
+import { CatalogToolbar, CategoryCard, ContactBand, ItemCard, ItemRow, PlanCard, SectionHead, SiteCatalogNotice, SiteEmptyCatalog, SiteGuard, SitePageHead, type CatalogView } from "./site-ui"
 
 const VIEWS = ["categories", "grid", "list"] as const
 
 export function SiteBundles() {
-  const settings = useSettings()
-  const state = usePreviewState()
+  const { settings, state, status, retry } = useSiteCatalog()
   const [query, setQuery] = useState("")
   const [sort, setSort] = useState<CatalogSort>("default")
   const [view, setView] = useState<CatalogView>("categories")
@@ -36,7 +34,7 @@ export function SiteBundles() {
       <section className="st-section st-section--tight">
         <div className="st-wrap">
           {bundles.length === 0
-            ? <SiteEmptyCatalog kind="bundle" />
+            ? status === "ready" ? <SiteEmptyCatalog kind="bundle" /> : <SiteCatalogNotice status={status} onRetry={retry} />
             : (
               <>
                 <CatalogToolbar query={query} onQuery={search} label="ابحث في الباقات" sort={sort} onSort={chooseSort} views={VIEWS} view={view} onView={chooseView} count={flat ? "عدد النتائج: " + kindCount("bundle", shown.length) : undefined} />

@@ -4,16 +4,17 @@
 import Link from "next/link"
 import { ArrowLeft } from "lucide-react"
 import type { CatalogKind } from "@/features/catalog/model"
-import { useSettings } from "@/features/settings/store"
-import { usePreviewState } from "@/features/catalog/use-preview"
+import { useSiteCatalog } from "../public-api"
 import { categoryViews, findCategoryView, iconFor, kindPlural, kindRoute, pageVisible, visibleMedia } from "../model"
-import { CategoryCard, ContactBand, ItemRow, SectionHead, SiteGuard, SiteMessage, SitePageHead } from "./site-ui"
+import { CategoryCard, ContactBand, ItemRow, SectionHead, SiteCatalogNotice, SiteGuard, SiteMessage, SitePageHead } from "./site-ui"
 
 export function SiteCategory({ kind, id }: { kind: CatalogKind; id: string }) {
-  const settings = useSettings()
-  const state = usePreviewState()
-  const page = kind === "product" ? "products" : "services"
+  const { settings, state, status, retry } = useSiteCatalog()
+  const page = kind === "product" ? "products" : kind === "bundle" ? "bundles" : "services"
   const view = findCategoryView(settings, state, kind, id)
+  if (!view && status !== "ready") return (
+    <section className="st-section st-section--tight"><div className="st-wrap"><SiteCatalogNotice status={status} onRetry={retry} /></div></section>
+  )
   if (!view) return <SiteMessage title="هذا التصنيف غير متاح" text="تصفح بقية التصنيفات من الصفحة الرئيسية." />
   const others = categoryViews(settings, state, kind).filter(entry => entry.category.id !== id).slice(0, 3)
   return (

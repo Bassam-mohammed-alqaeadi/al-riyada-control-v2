@@ -2,17 +2,15 @@
 // Products index: every product category with the published products inside it. The visitor can search across all
 // published products, order them by price or name, and see them by category, as cards or as a list.
 import { useState } from "react"
-import { useSettings } from "@/features/settings/store"
-import { usePreviewState } from "@/features/catalog/use-preview"
+import { useSiteCatalog } from "../public-api"
 import { categoryViews, coverImage, itemViews, kindCount, matchesQuery, sortViews, type CatalogSort } from "../model"
-import { CatalogToolbar, ContactBand, ItemCard, ItemRow, SectionHead, SiteEmptyCatalog, SiteGuard, SitePageHead, type CatalogView } from "./site-ui"
+import { CatalogToolbar, ContactBand, ItemCard, ItemRow, SectionHead, SiteCatalogNotice, SiteEmptyCatalog, SiteGuard, SitePageHead, type CatalogView } from "./site-ui"
 
 const columns = (count: number) => "st-grid st-grid--" + (count >= 4 ? "4" : count === 3 ? "3" : "2")
 const VIEWS = ["categories", "grid", "list"] as const
 
 export function SiteProducts() {
-  const settings = useSettings()
-  const state = usePreviewState()
+  const { settings, state, status, retry } = useSiteCatalog()
   const [query, setQuery] = useState("")
   const [sort, setSort] = useState<CatalogSort>("default")
   const [view, setView] = useState<CatalogView>("categories")
@@ -31,7 +29,7 @@ export function SiteProducts() {
     <SiteGuard page="products">
       <SitePageHead title="المنتجات" text="منتجات بأسعار واضحة، تطلبها من هنا." />
       {all.length === 0
-        ? <section className="st-section st-section--tight"><div className="st-wrap"><SiteEmptyCatalog kind="product" /></div></section>
+        ? <section className="st-section st-section--tight"><div className="st-wrap">{status === "ready" ? <SiteEmptyCatalog kind="product" /> : <SiteCatalogNotice status={status} onRetry={retry} />}</div></section>
         : (
           <>
             <section className="st-section st-section--tight">

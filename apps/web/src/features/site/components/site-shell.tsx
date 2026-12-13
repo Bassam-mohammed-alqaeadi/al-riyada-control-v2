@@ -9,7 +9,7 @@ import { usePathname } from "next/navigation"
 import { Clock, Mail, MapPin, Menu, MessageCircle, Phone, X } from "lucide-react"
 import { useIndicator } from "@/lib/use-indicator"
 import { useSettings } from "@/features/settings/store"
-import { usePreviewState } from "@/features/catalog/use-preview"
+import { useSiteCatalog } from "../public-api"
 import { useDemoAutoload } from "@/features/catalog/demo"
 import { usePreviewPersistence } from "@/features/preview/persist"
 import { whatsappUrl } from "@/features/business/model"
@@ -61,7 +61,7 @@ export function SiteShell({ year, children }: { year: number; children: ReactNod
   useDemoAutoload()
   useReveal()
   const settings = useSettings()
-  const catalog = usePreviewState()
+  const { state: catalog } = useSiteCatalog()
   const pathname = usePathname()
   const header = useRef<HTMLElement>(null)
   const sticky = useRef<HTMLDivElement>(null)

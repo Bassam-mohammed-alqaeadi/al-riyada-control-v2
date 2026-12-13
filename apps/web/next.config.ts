@@ -20,6 +20,8 @@ const identityPaths = [
   "catalog/:kind(product|service|bundle)/items/:id([1-9][0-9]{0,17})/media/links",
   "catalog/:kind(product|service|bundle)/items/:id([1-9][0-9]{0,17})/media/:media([1-9][0-9]{0,17})",
   "public/catalog/:kind(product|service|bundle)/items",
+  "public/requests",
+  "public/requests/:reference([A-Za-z0-9_-]{1,64})",
 ];
 const nextConfig: NextConfig = {
   poweredByHeader: false,
@@ -62,7 +64,8 @@ const nextConfig: NextConfig = {
         destination: apiOrigin + "/api/v1/" + path
           .replace(":id([1-9][0-9]{0,17})", ":id")
           .replace(":media([1-9][0-9]{0,17})", ":media")
-          .replace(":kind(product|service|bundle)", ":kind"),
+          .replace(":kind(product|service|bundle)", ":kind")
+          .replace(":reference([A-Za-z0-9_-]{1,64})", ":reference"),
       })),
       // Uploaded catalog media is streamed by the API for the signed-in session; no public storage symlink is required.
       { source: "/identity-media/:path*", destination: apiOrigin + "/api/v1/media/:path*" },

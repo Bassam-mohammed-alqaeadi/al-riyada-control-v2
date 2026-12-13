@@ -4,20 +4,21 @@
 import Link from "next/link"
 import { ArrowLeft, ClipboardList, FileText, MapPin, MessageCircle, Tag } from "lucide-react"
 import { mediaSrc, videoEmbedUrl, videoPoster } from "@/features/catalog/model"
-import { useSettings } from "@/features/settings/store"
-import { usePreviewState } from "@/features/catalog/use-preview"
+import { useSiteCatalog } from "../public-api"
 import { whatsappUrl } from "@/features/business/model"
 import { areaCount, coverImage, findItem, hasFixedPrice, itemViews, kindPlural, kindRoute, propertyRows } from "../model"
 import { ItemGallery } from "./item-gallery"
-import { ContactBand, FaqList, ItemCard, ItemThumb, PriceTag, SectionHead, SiteGuard, SiteMessage } from "./site-ui"
+import { ContactBand, FaqList, ItemCard, ItemThumb, PriceTag, SectionHead, SiteCatalogNotice, SiteGuard, SiteMessage } from "./site-ui"
 import { useDetailTransition } from "./card-detail-transition"
 
 export function SiteItem({ id }: { id: string }) {
-  const settings = useSettings()
-  const state = usePreviewState()
+  const { settings, state, status, retry } = useSiteCatalog()
   const view = findItem(settings, state, id)
   // The names this page's picture and title carry when the visitor arrived from the card; null otherwise.
   const transition = useDetailTransition(view?.item.id ?? "")
+  if (!view && status !== "ready") return (
+    <section className="st-section st-section--tight"><div className="st-wrap"><SiteCatalogNotice status={status} onRetry={retry} /></div></section>
+  )
   if (!view) return <SiteMessage title="هذا العنصر غير متاح" text="تصفح خدماتنا ومنتجاتنا من الصفحة الرئيسية." />
   const { kind, item, category, media } = view
   const page = kind === "product" ? "products" : kind === "service" ? "services" : "bundles"

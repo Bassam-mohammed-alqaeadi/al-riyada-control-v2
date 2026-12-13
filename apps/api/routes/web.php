@@ -10,6 +10,8 @@ use App\Modules\Identity\Controllers\ProfileController;
 use App\Modules\Identity\Controllers\SessionController;
 use App\Modules\Identity\Http\IdentityEnabled;
 use App\Modules\Identity\Http\RequireActiveSession;
+use App\Modules\Requests\Controllers\PublicVisitorRequestController;
+use App\Modules\Requests\Controllers\VisitorRequestController;
 use Illuminate\Support\Facades\Route;
 
 // Native Laravel web session and CSRF middleware; same-origin integration only.
@@ -22,6 +24,15 @@ Route::prefix('api/v1')->middleware([IdentityEnabled::class, RequireActiveSessio
 // Public read-only catalog (published items only); no session required.
 Route::prefix('api/v1')->middleware([IdentityEnabled::class, 'throttle:120,1,public-catalog'])->group(function (): void {
     Route::get('public/catalog/{kind}/items', [PublicCatalogController::class, 'items'])->whereIn('kind', ['product','service','bundle']);
+});
+// Public visitor requests: no session, but same-origin CSRF still applies to the
+// POST (fetch GET auth/csrf first). Per-IP+phone limits live in the controller.
+Route::prefix('api/v1')->middleware([IdentityEnabled::class])->group(function (): void {
+    Route::post('public/requests', [PublicVisitorRequestController::class, 'store'])
+        ->middleware('throttle:30,1,public-requests');
+    Route::get('public/requests/{reference}', [PublicVisitorRequestController::class, 'track'])
+        ->where('reference', '[A-Za-z0-9-]{1,32}')
+        ->middleware('throttle:60,1,public-request-track');
 });
 Route::prefix('api/v1')->middleware([IdentityEnabled::class, 'throttle:60,1,identity-api'])->group(function (): void {
     Route::get('auth/csrf', [SessionController::class, 'csrf']);
@@ -37,6 +48,10 @@ Route::prefix('api/v1')->middleware([IdentityEnabled::class, 'throttle:60,1,iden
         Route::get('identity/audit', [OrganizationController::class, 'audit']);
         Route::get('organization/branches', [OrganizationController::class, 'branches']);
         Route::get('identity/permissions', [OrganizationController::class, 'permissions']);
+        Route::get('identity/requests', [VisitorRequestController::class, 'index']);
+        Route::get('identity/requests/{id}', [VisitorRequestController::class, 'show'])->where('id', '[1-9][0-9]{0,17}');
+        Route::patch('identity/requests/{id}', [VisitorRequestController::class, 'updateStatus'])
+            ->where('id', '[1-9][0-9]{0,17}')->middleware('throttle:30,1,identity-requests');
         Route::get('catalog/{kind}/types', [CatalogController::class, 'types'])->whereIn('kind', ['product','service','bundle']);
         Route::get('catalog/{kind}/items', [CatalogController::class, 'items'])->whereIn('kind', ['product','service','bundle']);
         Route::get('catalog/{kind}/items/{item}/media', [CatalogMediaController::class, 'index'])->whereIn('kind', ['product','service','bundle'])->where('item', '[1-9][0-9]{0,17}');

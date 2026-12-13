@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\DB;
 final class Permissions
 {
     // Capabilities a non-owner role may hold when the owner assigns them to it.
-    public const DELEGABLE = ['organization.profile.read', 'identity.user.read', 'identity.role.read', 'identity.audit.read', 'catalog.read', 'catalog.manage'];
+    public const DELEGABLE = ['organization.profile.read', 'identity.user.read', 'identity.role.read', 'identity.audit.read', 'catalog.read', 'catalog.manage', 'requests.read', 'requests.manage'];
     // Capabilities reserved to the owner role.
     public const PROTECTED = ['organization.profile.update', 'organization.branch.manage', 'identity.user.manage', 'identity.role.manage'];
     public const REGISTERED = [...self::DELEGABLE, ...self::PROTECTED];

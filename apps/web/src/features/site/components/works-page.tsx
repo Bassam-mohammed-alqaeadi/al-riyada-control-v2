@@ -3,8 +3,7 @@
 // The works page: the owner's before/after cases, each with a comparison the visitor moves, and the full-screen
 // viewer for both pictures. Only cases that have both pictures are shown.
 import { useState } from "react"
-import { useSettings } from "@/features/settings/store"
-import { usePreviewState } from "@/features/catalog/use-preview"
+import { useSiteCatalog } from "../public-api"
 import { mediaAlt, mediaSrc } from "@/features/catalog/model"
 import { caseViews, type CaseView } from "../model"
 import { BeforeAfter } from "./before-after"
@@ -12,8 +11,7 @@ import { MediaLightbox } from "./media-lightbox"
 import { ContactBand, SiteGuard, SiteMessage, SitePageHead } from "./site-ui"
 
 export function SiteWorks() {
-  const settings = useSettings()
-  const state = usePreviewState()
+  const { settings, state } = useSiteCatalog()
   const cases = caseViews(settings, state)
   const [viewer, setViewer] = useState<CaseView | null>(null)
   return (

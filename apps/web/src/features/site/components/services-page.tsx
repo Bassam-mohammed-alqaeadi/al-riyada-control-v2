@@ -4,17 +4,15 @@
 import { useState } from "react"
 import Link from "next/link"
 import { ArrowLeft } from "lucide-react"
-import { useSettings } from "@/features/settings/store"
-import { usePreviewState } from "@/features/catalog/use-preview"
+import { useSiteCatalog } from "../public-api"
 import { categoryViews, coverImage, itemViews, kindCount, matchesQuery, pageVisible, sortViews, type CatalogSort } from "../model"
 import { ServiceGuide } from "./service-guide"
-import { CatalogToolbar, CategoryCard, ContactBand, ItemCard, ItemRow, PlanCard, SectionHead, SiteEmptyCatalog, SiteGuard, SitePageHead, StepsList, type CatalogView } from "./site-ui"
+import { CatalogToolbar, CategoryCard, ContactBand, ItemCard, ItemRow, PlanCard, SectionHead, SiteCatalogNotice, SiteEmptyCatalog, SiteGuard, SitePageHead, StepsList, type CatalogView } from "./site-ui"
 
 const VIEWS = ["categories", "grid", "list"] as const
 
 export function SiteServices() {
-  const settings = useSettings()
-  const state = usePreviewState()
+  const { settings, state, status, retry } = useSiteCatalog()
   const [query, setQuery] = useState("")
   const [sort, setSort] = useState<CatalogSort>("default")
   const [view, setView] = useState<CatalogView>("categories")
@@ -42,7 +40,7 @@ export function SiteServices() {
           {searching && results.length === 0
             ? <p className="st-search-empty">لا توجد خدمات تطابق «{query.trim()}». جرّب كلمة أخرى أو أرسل طلبك مباشرة.</p>
             : !flat
-              ? categories.length === 0 ? <SiteEmptyCatalog kind="service" /> : <div className="st-grid st-grid--3">{categories.map(category => <CategoryCard key={category.category.id} view={category} kind="service" />)}</div>
+              ? categories.length === 0 ? status === "ready" ? <SiteEmptyCatalog kind="service" /> : <SiteCatalogNotice status={status} onRetry={retry} /> : <div className="st-grid st-grid--3">{categories.map(category => <CategoryCard key={category.category.id} view={category} kind="service" />)}</div>
               : view === "list"
                 ? <div className="st-list">{shown.map(entry => <ItemRow key={entry.item.id} view={entry} />)}</div>
                 : <div className="st-grid st-grid--3">{shown.map(entry => <ItemCard key={entry.item.id} kind="service" item={entry.item} cover={coverImage(entry.media)} />)}</div>}

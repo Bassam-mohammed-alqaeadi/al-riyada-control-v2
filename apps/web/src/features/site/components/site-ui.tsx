@@ -82,6 +82,18 @@ export function SiteMessage({ title, text, action }: { title: string; text: stri
   )
 }
 
+/** The catalog itself is on its way, or could not be loaded: said plainly, with a way to try again, instead of
+ *  an empty page that looks like the company offers nothing. */
+export function SiteCatalogNotice({ status, onRetry }: { status: "loading" | "error"; onRetry: () => void }) {
+  if (status === "loading") return <p className="st-search-empty" role="status">جاري تحميل الكتالوج…</p>
+  return (
+    <div className="st-search-empty" role="alert">
+      <p>تعذر تحميل الكتالوج الآن. تحقق من اتصالك، أو تواصل معنا مباشرة وسنساعدك.</p>
+      <button type="button" className="st-btn st-btn-ghost st-btn-sm" onClick={onRetry}>إعادة المحاولة</button>
+    </div>
+  )
+}
+
 export function SitePageHead({ title, text, crumb, icon }: { title: string; text?: string; crumb?: { label: string; href: string }; icon?: SiteIcon }) {
   return (
     <section className="st-pagehead">
@@ -117,7 +129,9 @@ export function SectionHead({ eyebrow, title, text, action }: { eyebrow?: string
 export function PriceTag({ item, large }: { item: CatalogItem; large?: boolean }) {
   const settings = useSettings()
   const fixed = item.price_mode === "fixed" && item.amount !== null
-  return <span className={"st-price" + (fixed ? "" : " st-price--quote") + (large ? " st-price--large" : "")}>{priceLabel(item, settings.company.currency, settings.website.showPrices)}</span>
+  // A published item carries its own currency from the server; the settings currency is the preview's.
+  const currency = process.env.NODE_ENV === "production" && item.currency_code ? item.currency_code : settings.company.currency
+  return <span className={"st-price" + (fixed ? "" : " st-price--quote") + (large ? " st-price--large" : "")}>{priceLabel(item, currency, settings.website.showPrices)}</span>
 }
 
 export function ItemThumb({ kind, item, cover }: { kind: CatalogKind; item: CatalogItem; cover?: CatalogMedia }) {
@@ -132,7 +146,7 @@ export function ItemThumb({ kind, item, cover }: { kind: CatalogKind; item: Cata
     // eslint-disable-next-line @next/next/no-img-element
     return <img ref={ref} className={"st-thumb-img" + (ready ? "" : " st-thumb-img--loading")} src={mediaThumb(cover)} alt="" loading="lazy" onLoad={() => setReady(true)} />
   }
-  return <span className="st-thumb-icon"><SiteIconView icon={iconFor(category?.name ?? "", kind)} size={34} /></span>
+  return <span className="st-thumb-icon"><SiteIconView icon={iconFor(category?.name ?? item.category ?? "", kind)} size={34} /></span>
 }
 
 /** One catalog item as a card. In a comparison strip (`compare`) it shows up to three key properties, a larger
@@ -147,7 +161,7 @@ export function ItemCard({ kind, item, cover, compare }: { kind: CatalogKind; it
     <article className={"st-card st-item" + (compare ? " st-item--compare" : "")}>
       <Link href={href} className="st-item-media" aria-label={item.name}><ItemThumb kind={kind} item={item} cover={cover} /></Link>
       <div className="st-item-body">
-        {category && <span className="st-chip">{category.name}</span>}
+        {(category?.name ?? item.category) && <span className="st-chip">{category?.name ?? item.category}</span>}
         <h3><Link href={href}>{item.name}</Link></h3>
         {item.description && <p>{excerpt(item.description, 110)}</p>}
         {rows.length > 0 && <ul className="st-tags">{rows.map(row => <li key={row.label}><span>{row.label}:</span> {row.value}</li>)}</ul>}

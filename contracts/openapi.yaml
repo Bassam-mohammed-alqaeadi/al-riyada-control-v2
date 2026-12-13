@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Al-Riyada Control Bootstrap API
-  version: 0.4.0
+  version: 0.5.0
 servers:
   - url: http://127.0.0.1:8000/api/v1
 paths:
@@ -573,6 +573,178 @@ paths:
           description: Published catalog items for the public website
         '429':
           description: Rate limited
+  /public/requests:
+    post:
+      operationId: createVisitorRequest
+      summary: Visitor submits a request; same-origin CSRF required (GET /auth/csrf first), no session
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VisitorRequestCreate'
+      responses:
+        '201':
+          description: Request stored; reference is the tracking handle
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VisitorRequestCreated'
+        '404':
+          description: Pilot disabled
+        '419':
+          description: Invalid CSRF token
+        '422':
+          description: Invalid input, or a selected item is not currently published
+        '429':
+          description: Rate limited per IP and phone
+        '503':
+          description: No active organization to receive requests
+  /public/requests/{reference}:
+    get:
+      operationId: trackVisitorRequest
+      summary: Track a request by reference plus the phone used to submit it
+      security: []
+      parameters:
+        - name: reference
+          in: path
+          required: true
+          schema: {type: string, pattern: '^RQ-[A-Z0-9]{10}$'}
+        - name: phone
+          in: query
+          required: true
+          schema: {type: string, maxLength: 30}
+      responses:
+        '200':
+          description: Safe tracking view without contact details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VisitorRequestTracking'
+        '404':
+          description: Unknown reference, wrong phone or malformed input (uniform)
+        '429':
+          description: Rate limited
+  /identity/requests:
+    get:
+      operationId: listVisitorRequests
+      summary: Panel list of visitor requests for the actor organization (requests.read)
+      security: [{sessionCookie: []}]
+      parameters:
+        - name: page
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 10000}
+        - name: status
+          in: query
+          schema: {type: string, enum: [new, contacted, in_progress, completed, cancelled]}
+        - name: q
+          in: query
+          schema: {type: string, maxLength: 100}
+      responses:
+        '200':
+          description: Page of 25 requests, newest first, with meta
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/VisitorRequest'
+                  meta:
+                    type: object
+                    required: [page, last_page, total]
+                    properties:
+                      page: {type: integer}
+                      last_page: {type: integer}
+                      total: {type: integer}
+        '401':
+          description: Missing or stale session
+        '403':
+          description: Permission denied
+        '404':
+          description: Pilot disabled
+        '422':
+          description: Invalid input
+        '429':
+          description: Rate limited
+  /identity/requests/{id}:
+    get:
+      operationId: getVisitorRequest
+      summary: One visitor request in the actor organization (requests.read)
+      security: [{sessionCookie: []}]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, pattern: '^[1-9][0-9]{0,17}$'}
+      responses:
+        '200':
+          description: The request with contact details
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/VisitorRequest'
+        '401':
+          description: Missing or stale session
+        '403':
+          description: Permission denied
+        '404':
+          description: Pilot disabled or request missing in this organization
+        '429':
+          description: Rate limited
+    patch:
+      operationId: updateVisitorRequestStatus
+      summary: Change request status (requests.manage); audited
+      security: [{sessionCookie: []}]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, pattern: '^[1-9][0-9]{0,17}$'}
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [status]
+              properties:
+                status: {type: string, enum: [new, contacted, in_progress, completed, cancelled]}
+      responses:
+        '200':
+          description: Updated request
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/VisitorRequest'
+        '401':
+          description: Missing or stale session
+        '403':
+          description: Permission denied
+        '404':
+          description: Pilot disabled or request missing in this organization
+        '419':
+          description: Invalid CSRF token
+        '422':
+          description: Invalid input
+        '429':
+          description: Rate limited
   /catalog/{kind}/items:
     get:
       operationId: listCatalogItems
@@ -913,6 +1085,85 @@ components:
       required: true
       schema: {type: string}
   schemas:
+    VisitorRequestCreate:
+      type: object
+      description: Either items or custom (or both) is required. Selected items must be currently published. The website field is a honeypot and must stay empty.
+      required: [name, phone]
+      properties:
+        name: {type: string, minLength: 2, maxLength: 120}
+        phone: {type: string, minLength: 7, maxLength: 30, pattern: '^\+?[0-9\s\-()]+$'}
+        area: {type: string, nullable: true, maxLength: 120}
+        notes: {type: string, nullable: true, maxLength: 1000}
+        custom: {type: string, nullable: true, maxLength: 160}
+        website: {type: string, nullable: true, maxLength: 255}
+        items:
+          type: array
+          maxItems: 20
+          items:
+            type: object
+            required: [kind, id, quantity]
+            properties:
+              kind: {type: string, enum: [service, product, bundle]}
+              id:
+                oneOf:
+                  - {type: integer, minimum: 1}
+                  - {type: string, pattern: '^[1-9][0-9]{0,17}$'}
+              quantity: {type: integer, minimum: 1, maximum: 99}
+    VisitorRequestItem:
+      type: object
+      required: [kind, id, code, name, quantity]
+      properties:
+        kind: {type: string, enum: [service, product, bundle]}
+        id: {type: string}
+        code: {type: string}
+        name: {type: string}
+        quantity: {type: integer, minimum: 1, maximum: 99}
+    VisitorRequestCreated:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [reference, status, created_at]
+          properties:
+            reference: {type: string, pattern: '^RQ-[A-Z0-9]{10}$'}
+            status: {type: string, enum: [new, contacted, in_progress, completed, cancelled]}
+            created_at: {type: string, format: date-time}
+    VisitorRequestTracking:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [reference, status, items, custom, created_at, updated_at]
+          properties:
+            reference: {type: string, pattern: '^RQ-[A-Z0-9]{10}$'}
+            status: {type: string, enum: [new, contacted, in_progress, completed, cancelled]}
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/VisitorRequestItem'
+            custom: {type: string, nullable: true}
+            created_at: {type: string, format: date-time}
+            updated_at: {type: string, format: date-time}
+    VisitorRequest:
+      type: object
+      required: [id, name, phone, area, notes, reference, status, items, custom, created_at, updated_at]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        phone: {type: string}
+        area: {type: string, nullable: true}
+        notes: {type: string, nullable: true}
+        reference: {type: string, pattern: '^RQ-[A-Z0-9]{10}$'}
+        status: {type: string, enum: [new, contacted, in_progress, completed, cancelled]}
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/VisitorRequestItem'
+        custom: {type: string, nullable: true}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
     CatalogTypeWrite:
       allOf:
         - $ref: '#/components/schemas/CatalogConfirmation'
@@ -1034,10 +1285,10 @@ components:
             permissions:
               type: array
               uniqueItems: true
-              maxItems: 6
+              maxItems: 8
               items:
                 type: string
-                enum: [organization.profile.read, identity.user.read, identity.role.read, identity.audit.read, catalog.read, catalog.manage]
+                enum: [organization.profile.read, identity.user.read, identity.role.read, identity.audit.read, catalog.read, catalog.manage, requests.read, requests.manage]
     RoleCreate:
       allOf:
         - $ref: '#/components/schemas/RoleWrite'

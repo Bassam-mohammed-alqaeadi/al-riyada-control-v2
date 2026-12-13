@@ -6,8 +6,7 @@
 import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { ArrowLeft, ArrowRight, MapPin, RotateCcw, Search } from "lucide-react"
-import { useSettings } from "@/features/settings/store"
-import { usePreviewState } from "@/features/catalog/use-preview"
+import { useSiteCatalog } from "../public-api"
 import { categoryViews, excerpt, guideServices, iconFor, itemViews, kindCount, matchCoverage, requestHref } from "../model"
 import { PriceTag, SiteIconView } from "./site-ui"
 
@@ -15,8 +14,7 @@ const MAX_RESULTS = 6
 const MAX_AREAS = 12
 
 export function ServiceGuide() {
-  const settings = useSettings()
-  const state = usePreviewState()
+  const { settings, state } = useSiteCatalog()
   const categories = categoryViews(settings, state, "service")
   const services = itemViews(settings, state, "service")
   const [step, setStep] = useState(1)
