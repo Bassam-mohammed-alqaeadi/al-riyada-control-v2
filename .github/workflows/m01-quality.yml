@@ -1,0 +1,169 @@
+name: M01 quality checks
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'apps/**'
+      - 'contracts/**'
+      - 'scripts/**'
+      - '.github/workflows/m01-quality.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: m01-quality-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: al_riyada_control_test
+          POSTGRES_USER: ci_test
+          POSTGRES_PASSWORD: ci-only-local-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci_test -d al_riyada_control_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      APP_ENV: testing
+      APP_DEBUG: 'false'
+      DB_CONNECTION: pgsql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 5432
+      DB_DATABASE: al_riyada_control_test
+      DB_USERNAME: ci_test
+      DB_PASSWORD: ci-only-local-password
+      CACHE_STORE: array
+      SESSION_DRIVER: array
+      QUEUE_CONNECTION: sync
+      API_BASE_URL: http://127.0.0.1:8000
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Verify the actual PR head; synthetic merge ref was unavailable in run 46991225562.
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: pdo_pgsql, mbstring, dom, curl, zip
+          coverage: none
+          tools: composer:2.9.2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.2'
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      # Each verification step writes the tail of its output to the job summary, and a
+      # failure also becomes an error annotation, so that failures stay readable on the
+      # pull request without downloading the full log.
+      - name: Verify locked backend and tests
+        working-directory: apps/api
+        run: |
+          set -o pipefail
+          status=0
+          {
+            composer validate --strict \
+              && composer install --no-interaction --prefer-dist --no-progress \
+              && composer check-platform-reqs \
+              && cp .env.example .env \
+              && php artisan key:generate --force \
+              && php artisan test
+          } 2>&1 | tee /tmp/api-verify.log || status=$?
+          {
+            echo '### Backend verification (last 80 lines)'
+            echo '```text'
+            tail -n 80 /tmp/api-verify.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$status" -ne 0 ]; then
+            printf '::error title=Backend verification failed::%s\n' "$(tail -n 40 /tmp/api-verify.log | cut -c1-200 | tr -d '\r' | awk '{ gsub(/%/, "%25"); printf "%s%s", (NR > 1 ? "%0A" : ""), $0 }')"
+          fi
+          exit "$status"
+      - name: Verify locked frontend
+        working-directory: apps/web
+        run: |
+          set -o pipefail
+          status=0
+          {
+            node --version \
+              && npm --version \
+              && npm ci --no-audit --no-fund \
+              && npm run test:foundation \
+              && npm run test:contract \
+              && npm run test:identity \
+              && npm run lint \
+              && npm run typecheck \
+              && npm run build
+          } 2>&1 | tee /tmp/web-verify.log || status=$?
+          {
+            echo '### Frontend verification (last 80 lines)'
+            echo '```text'
+            tail -n 80 /tmp/web-verify.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$status" -ne 0 ]; then
+            printf '::error title=Frontend verification failed::%s\n' "$(tail -n 40 /tmp/web-verify.log | cut -c1-200 | tr -d '\r' | awk '{ gsub(/%/, "%25"); printf "%s%s", (NR > 1 ? "%0A" : ""), $0 }')"
+          fi
+          exit "$status"
+      - name: Local integration on isolated runner
+        shell: bash
+        run: |
+          set -o pipefail
+          status=0
+          {
+            set -u
+            set -o pipefail
+            (cd apps/api && exec php artisan serve --host=127.0.0.1 --port=8000) > /tmp/arc-api.log 2>&1 &
+            api_pid=$!
+            (cd apps/web && exec npm run start) > /tmp/arc-web.log 2>&1 &
+            web_pid=$!
+            trap 'kill "$api_pid" "$web_pid" 2>/dev/null || true' EXIT
+            curl --fail --silent --show-error --retry 20 --retry-connrefused --retry-delay 1 http://127.0.0.1:8000/up > /dev/null \
+              && curl --fail --silent --show-error http://127.0.0.1:8000/api/v1/health | jq -e '.data.status == "ok"' \
+              && curl --fail --silent --show-error http://127.0.0.1:8000/api/v1/ready | jq -e '.data.status == "ready"' \
+              && curl --fail --silent --show-error --retry 20 --retry-connrefused --retry-delay 1 http://localhost:3000 > /tmp/arc-web.html \
+              && grep -q 'data-connected="true"' /tmp/arc-web.html
+          } 2>&1 | tee /tmp/integration.log || status=$?
+          {
+            echo '### Integration (last 40 lines)'
+            echo '```text'
+            tail -n 40 /tmp/integration.log
+            echo '```'
+            echo '### API server log (last 20 lines)'
+            echo '```text'
+            tail -n 20 /tmp/arc-api.log 2>/dev/null || true
+            echo '```'
+            echo '### Web server log (last 20 lines)'
+            echo '```text'
+            tail -n 20 /tmp/arc-web.log 2>/dev/null || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$status" -ne 0 ]; then
+            printf '::error title=Local integration failed::%s\n' "$( { tail -n 20 /tmp/integration.log; tail -n 10 /tmp/arc-api.log 2>/dev/null; tail -n 10 /tmp/arc-web.log 2>/dev/null; } | cut -c1-200 | tr -d '\r' | awk '{ gsub(/%/, "%25"); printf "%s%s", (NR > 1 ? "%0A" : ""), $0 }')"
+          fi
+          exit "$status"
+      - name: Check lockfiles remain unchanged
+        run: |
+          status=0
+          git diff --exit-code -- apps/api/composer.lock apps/web/package-lock.json || status=$?
+          if [ "$status" -ne 0 ]; then
+            {
+              echo '### Lockfile changes'
+              echo '```text'
+              git diff --stat -- apps/api/composer.lock apps/web/package-lock.json
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit "$status"

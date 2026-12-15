@@ -1,0 +1,12 @@
+import type { Metadata } from "next"
+import { notFound } from "next/navigation"
+import { SiteAbout } from "@/features/site/components/about-page"
+import { sitePreviewEnabled } from "@/features/site/preview"
+
+export const dynamic = "force-dynamic"
+export const metadata: Metadata = { title: "من نحن" }
+
+export default function Page() {
+  if (!sitePreviewEnabled()) notFound()
+  return <SiteAbout  />
+}

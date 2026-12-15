@@ -1,0 +1,75 @@
+# Render Blueprint: one-click deployment of the whole platform.
+# In Render: New -> Blueprint -> pick this repository -> Apply.
+# It creates the database, the API service and the web service from the working
+# branch below, with every switch already set. The only value Render will ask
+# for is APP_KEY (generate once locally: php artisan key:generate --show).
+# Guide: docs/implementation/DEPLOY-RENDER.md
+databases:
+  - name: al-riyada-control-db
+    plan: free
+
+services:
+  # Laravel API (Dockerfile in apps/api). Runs migrations on every start.
+  - type: web
+    name: al-riyada-control-api
+    runtime: docker
+    rootDir: apps/api
+    branch: arena/234cf096-al-riyada-control-v2
+    plan: free
+    healthCheckPath: /up
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: APP_DEBUG
+        value: "false"
+      # Hosted logs must go to stderr or Render's log view never shows errors.
+      - key: LOG_CHANNEL
+        value: stderr
+      - key: APP_KEY
+        sync: false
+      - key: APP_URL
+        value: https://al-riyada-control-api.onrender.com
+      # Laravel reads the connection string from DB_URL (there is no
+      # config/database.php override), not DATABASE_URL.
+      - key: DB_URL
+        fromDatabase:
+          name: al-riyada-control-db
+          property: connectionString
+      - key: DB_CONNECTION
+        value: pgsql
+      - key: IDENTITY_ENABLED
+        value: "true"
+      - key: SESSION_DRIVER
+        value: database
+      # No cache table migration exists; the framework default (database)
+      # makes every identity request fail with relation "cache" missing.
+      - key: CACHE_STORE
+        value: file
+      - key: SESSION_SECURE_COOKIE
+        value: "true"
+
+  # Next.js public website + control panel.
+  # IDENTITY_PILOT and API_ORIGIN are read at build time; the blueprint sets
+  # them before the first build, so no manual rebuild dance is needed.
+  - type: web
+    name: al-riyada-control-web
+    runtime: node
+    rootDir: apps/web
+    branch: arena/234cf096-al-riyada-control-v2
+    plan: free
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NEXT_TELEMETRY_DISABLED
+        value: "1"
+      - key: PUBLIC_SITE
+        value: "true"
+      - key: IDENTITY_PILOT
+        value: "true"
+      # fromService host yields only the internal name, which the public
+      # proxy cannot reach; use the service's public URL explicitly.
+      - key: API_ORIGIN
+        value: https://al-riyada-control-api.onrender.com

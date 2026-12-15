@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1171" height="786" viewBox="0 0 1171 786" role="img" aria-labelledby="title desc"><title id="title">DIA-018</title><desc id="desc">classDiagram
+  class SchemaRegistry {
+    &lt;&lt;interface&gt;&gt;
+    +findVersion(schemaVersionId)
+  }
+  class SchemaVersion {
+    +id
+    +version
+    +contentHash
+  }
+  class FieldDefinition {
+    +key
+    +type
+    +constraints
+  }
+  class FieldTypeHandler {
+    &lt;&lt;interface&gt;&gt;
+    +validate(value, definition)
+    +normalize(value, definition)
+  }
+  class RecordValidator {
+    +validate(schemaVersionId, data, context)
+  }
+  class SettingsResolver {
+    +resolve(key, context, releaseId)
+  }
+  class ConfigurationRelease {
+    +id
+    +scopeId
+    +version
+    +contentHash
+  }
+  class CapabilityRegistry {
+    &lt;&lt;interface&gt;&gt;
+    +getHandler(capabilityKey)
+  }
+  class PolicyEvaluator {
+    &lt;&lt;interface&gt;&gt;
+    +authorize(actor, action, resource)
+  }
+  SchemaRegistry --&gt; SchemaVersion
+  SchemaVersion &quot;1&quot; *-- &quot;*&quot; FieldDefinition
+  RecordValidator --&gt; SchemaRegistry
+  RecordValidator --&gt; FieldTypeHandler
+  RecordValidator --&gt; PolicyEvaluator
+  SettingsResolver --&gt; ConfigurationRelease
+  SettingsResolver --&gt; PolicyEvaluator
+  CapabilityRegistry --&gt; FieldTypeHandler</desc><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#52647d"/></marker><marker id="diamond" viewBox="0 0 12 12" refX="1" refY="6" markerWidth="9" markerHeight="9" orient="auto"><path d="M0 6L6 0L12 6L6 12Z" fill="#52647d"/></marker></defs><rect width="100%" height="100%" fill="#ffffff"/><g font-family="Arial, sans-serif" font-size="14" fill="#17243a"><path d="M170.3 332 C170.3 383,585.1 383,585.1 434" fill="none" stroke="#52647d" stroke-width="1.4"  marker-end="url(#arrow)" /><path d="M585.1 544 C585.1 585,585.1 585,585.1 626" fill="none" stroke="#52647d" stroke-width="1.4"   marker-start="url(#diamond)"/><text x="598.1" y="557" text-anchor="middle" font-size="11" paint-order="stroke" stroke="#fff" stroke-width="4" stroke-linejoin="round">1</text><text x="598.1" y="618" text-anchor="middle" font-size="11" paint-order="stroke" stroke="#fff" stroke-width="4" stroke-linejoin="round">*</text><path d="M300.79999999999995 130 C300.79999999999995 186,170.3 186,170.3 242" fill="none" stroke="#52647d" stroke-width="1.4"  marker-end="url(#arrow)" /><path d="M300.79999999999995 130 C300.79999999999995 181,450.90000000000003 181,450.90000000000003 232" fill="none" stroke="#52647d" stroke-width="1.4"  marker-end="url(#arrow)" /><path d="M300.79999999999995 130 C300.79999999999995 186,977.7 186,977.7 242" fill="none" stroke="#52647d" stroke-width="1.4"  marker-end="url(#arrow)" /><path d="M640.6 130 C640.6 176,703.2 176,703.2 222" fill="none" stroke="#52647d" stroke-width="1.4"  marker-end="url(#arrow)" /><path d="M640.6 130 C640.6 186,977.7 186,977.7 242" fill="none" stroke="#52647d" stroke-width="1.4"  marker-end="url(#arrow)" /><path d="M924.9000000000001 140 C924.9000000000001 186,450.90000000000003 186,450.90000000000003 232" fill="none" stroke="#52647d" stroke-width="1.4"  marker-end="url(#arrow)" /><rect x="50" y="242" width="240.60000000000002" height="90" rx="4" fill="#f3f6fa" stroke="#6c819c"/><path d="M50 282H290.6" stroke="#6c819c"/><text x="170.3" y="262" text-anchor="middle" font-size="13" font-weight="bold">SchemaRegistry</text><text x="60" y="301" font-size="12" font-family="monospace">&lt;&lt;interface&gt;&gt;</text><text x="60" y="321" font-size="12" font-family="monospace">+findVersion(schemaVersionId)</text><rect x="515.1" y="434" width="140" height="110" rx="4" fill="#f3f6fa" stroke="#6c819c"/><path d="M515.1 474H655.1" stroke="#6c819c"/><text x="585.1" y="454" text-anchor="middle" font-size="13" font-weight="bold">SchemaVersion</text><text x="525.1" y="493" font-size="12" font-family="monospace">+id</text><text x="525.1" y="513" font-size="12" font-family="monospace">+version</text><text x="525.1" y="533" font-size="12" font-family="monospace">+contentHash</text><rect x="512.6" y="626" width="145" height="110" rx="4" fill="#f3f6fa" stroke="#6c819c"/><path d="M512.6 666H657.6" stroke="#6c819c"/><text x="585.1" y="646" text-anchor="middle" font-size="13" font-weight="bold">FieldDefinition</text><text x="522.6" y="685" font-size="12" font-family="monospace">+key</text><text x="522.6" y="705" font-size="12" font-family="monospace">+type</text><text x="522.6" y="725" font-size="12" font-family="monospace">+constraints</text><rect x="330.6" y="232" width="240.60000000000002" height="110" rx="4" fill="#f3f6fa" stroke="#6c819c"/><path d="M330.6 272H571.2" stroke="#6c819c"/><text x="450.90000000000003" y="252" text-anchor="middle" font-size="13" font-weight="bold">FieldTypeHandler</text><text x="340.6" y="291" font-size="12" font-family="monospace">&lt;&lt;interface&gt;&gt;</text><text x="340.6" y="311" font-size="12" font-family="monospace">+validate(value, definition)</text><text x="340.6" y="331" font-size="12" font-family="monospace">+normalize(value, definition)</text><rect x="136.09999999999997" y="60" width="329.40000000000003" height="70" rx="4" fill="#f3f6fa" stroke="#6c819c"/><path d="M136.09999999999997 100H465.5" stroke="#6c819c"/><text x="300.79999999999995" y="80" text-anchor="middle" font-size="13" font-weight="bold">RecordValidator</text><text x="146.09999999999997" y="119" font-size="12" font-family="monospace">+validate(schemaVersionId, data, context)</text><rect x="505.5" y="60" width="270.20000000000005" height="70" rx="4" fill="#f3f6fa" stroke="#6c819c"/><path d="M505.5 100H775.7" stroke="#6c819c"/><text x="640.6" y="80" text-anchor="middle" font-size="13" font-weight="bold">SettingsResolver</text><text x="515.5" y="119" font-size="12" font-family="monospace">+resolve(key, context, releaseId)</text><rect x="611.2" y="222" width="184" height="130" rx="4" fill="#f3f6fa" stroke="#6c819c"/><path d="M611.2 262H795.2" stroke="#6c819c"/><text x="703.2" y="242" text-anchor="middle" font-size="13" font-weight="bold">ConfigurationRelease</text><text x="621.2" y="281" font-size="12" font-family="monospace">+id</text><text x="621.2" y="301" font-size="12" font-family="monospace">+scopeId</text><text x="621.2" y="321" font-size="12" font-family="monospace">+version</text><text x="621.2" y="341" font-size="12" font-family="monospace">+contentHash</text><rect x="815.7" y="50" width="218.4" height="90" rx="4" fill="#f3f6fa" stroke="#6c819c"/><path d="M815.7 90H1034.1000000000001" stroke="#6c819c"/><text x="924.9000000000001" y="70" text-anchor="middle" font-size="13" font-weight="bold">CapabilityRegistry</text><text x="825.7" y="109" font-size="12" font-family="monospace">&lt;&lt;interface&gt;&gt;</text><text x="825.7" y="129" font-size="12" font-family="monospace">+getHandler(capabilityKey)</text><rect x="835.2" y="242" width="285" height="90" rx="4" fill="#f3f6fa" stroke="#6c819c"/><path d="M835.2 282H1120.2" stroke="#6c819c"/><text x="977.7" y="262" text-anchor="middle" font-size="13" font-weight="bold">PolicyEvaluator</text><text x="845.2" y="301" font-size="12" font-family="monospace">&lt;&lt;interface&gt;&gt;</text><text x="845.2" y="321" font-size="12" font-family="monospace">+authorize(actor, action, resource)</text></g></svg>
