@@ -10,7 +10,7 @@ import { CoverageChecker } from "./coverage-checker"
 import { CoverageList, SiteGuard, SitePageHead } from "./site-ui"
 
 export function SiteContact() {
-  const settings = useSettings()
+  const settings = useSettings(process.env.NODE_ENV === "production")
   const { company, website } = settings
   const { tel, mail } = contactLinks(company)
   const whatsapp = company.whatsapp ? whatsappUrl(company.whatsapp, "مرحباً " + company.name + "، أرغب في الاستفسار عن خدماتكم.") : null

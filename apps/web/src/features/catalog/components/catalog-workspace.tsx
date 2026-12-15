@@ -115,7 +115,7 @@ function PilotCatalog({ kind, newItem }: { kind: CatalogKind; newItem: boolean }
 function CatalogPanel({ kind, newItem, openItem, remote, canEdit, requiresPassword }: { kind: CatalogKind; newItem: boolean; openItem?: string; remote: boolean; canEdit: boolean; requiresPassword: boolean }) {
   const { toast } = usePanel()
   const access = useAccess("catalog")
-  const settings = useSettings()
+  const settings = useSettings(remote)
   const preview = usePreviewSlice(kind)
   const [filters, setFilters] = useState<CatalogFilters>(defaultFilters)
   const [search, setSearch] = useState("")
@@ -143,7 +143,7 @@ function CatalogPanel({ kind, newItem, openItem, remote, canEdit, requiresPasswo
   const viewMarker = useIndicator<HTMLDivElement>('[aria-pressed="true"]', view)
   const source = useCategories(kind, remote, refresh)
   const categories = source.categories
-  const editable = canEdit && access === "edit"
+  const editable = remote ? canEdit : canEdit && access === "edit"
 
   const requestKey = JSON.stringify([kind, page, filters, refresh])
   useEffect(() => {
@@ -434,7 +434,7 @@ function CatalogPanel({ kind, newItem, openItem, remote, canEdit, requiresPasswo
   return (
     <>
       {remote
-        ? <PanelNote tone="info">بيانات قاعدة التجربة المعزولة. الحالة «{statusSetting(settings, "published").label}» تسجل اعتماد النشر، ويظهر العنصر للزوار عند إطلاق الموقع العام.</PanelNote>
+        ? <PanelNote tone="info">البيانات محفوظة على الخادم. الحالة «{statusSetting(settings, "published").label}» تجعل العنصر متاحاً في الكتالوج العام.</PanelNote>
         : (
           <PanelNote
             tone="gold"
@@ -449,8 +449,8 @@ function CatalogPanel({ kind, newItem, openItem, remote, canEdit, requiresPasswo
       {kind === "bundle" && <PanelNote tone="info">الباقة عنصر مستقل بسعره وخصائصه. ربط الخدمات المكوّنة لها وكمياتها سيأتي مع قواعد الباقات؛ لا بيع أو حجز حالياً.</PanelNote>}
       <div className="rp-minis">
         <div className="rp-card rp-mini"><span><Package size={20} /></span><div><small>{"إجمالي " + kindLabels[kind]}</small><strong>{loaded ? <PanelCount value={loaded.total} /> : <span className="rp-num">—</span>}</strong></div></div>
-        <div className="rp-card rp-mini" style={{ "--rp-mini-soft": "var(--rp-success-soft)", "--rp-mini-ink": "var(--rp-success)" } as CSSProperties}><span><CheckCircle2 size={20} /></span><div><small>{statusSetting(settings, "published").label}</small><strong>{loaded ? <PanelCount value={publishedHere} delay={60} /> : <span className="rp-num">—</span>}</strong></div></div>
-        <div className="rp-card rp-mini" style={{ "--rp-mini-soft": "var(--rp-warn-soft)", "--rp-mini-ink": "var(--rp-warn)" } as CSSProperties}><span><Layers size={20} /></span><div><small>غير منشور</small><strong>{loaded ? <PanelCount value={loaded.items.length - publishedHere} delay={120} /> : <span className="rp-num">—</span>}</strong></div></div>
+        <div className="rp-card rp-mini" style={{ "--rp-mini-soft": "var(--rp-success-soft)", "--rp-mini-ink": "var(--rp-success)" } as CSSProperties}><span><CheckCircle2 size={20} /></span><div><small>{statusSetting(settings, "published").label}{remote ? " (الصفحة الحالية)" : ""}</small><strong>{loaded ? <PanelCount value={publishedHere} delay={60} /> : <span className="rp-num">—</span>}</strong></div></div>
+        <div className="rp-card rp-mini" style={{ "--rp-mini-soft": "var(--rp-warn-soft)", "--rp-mini-ink": "var(--rp-warn)" } as CSSProperties}><span><Layers size={20} /></span><div><small>غير منشور{remote ? " (الصفحة الحالية)" : ""}</small><strong>{loaded ? <PanelCount value={loaded.items.length - publishedHere} delay={120} /> : <span className="rp-num">—</span>}</strong></div></div>
         <div className="rp-card rp-mini" style={{ "--rp-mini-soft": "var(--rp-info-soft)", "--rp-mini-ink": "var(--rp-info)" } as CSSProperties}><span><FolderTree size={20} /></span><div><small>التصنيفات</small><strong>{source.loading ? <span className="rp-num">…</span> : <PanelCount value={categories.length} delay={180} />}</strong></div></div>
       </div>
       <PanelSplit
@@ -496,15 +496,22 @@ function CatalogPanel({ kind, newItem, openItem, remote, canEdit, requiresPasswo
                       formId="category-editor-form"
                       kind={kind}
                       category={categoryEdit === "new" ? undefined : categoryEdit}
+                      remote={remote}
+                      requiresPassword={requiresPassword}
+                      existing={categories}
                       onSaved={(category, saved) => {
                         setCategoryEdit(null)
+                        if (remote) update()
                         const message = saved ? "تم حفظ التصنيف «" + category.name + "»." : "تم حفظ التصنيف «" + category.name + "» لهذه الجلسة فقط؛ المتصفح لا يسمح بالتخزين الدائم."
                         toast("success", message)
                         if (!remote) recordActivity("catalog", "تعديل تصنيفات " + kindLabels[kind], message)
                       }}
                     />
                   )
-                  : <CategoryManager kind={kind} canEdit={editable} counts={remote ? {} : counts} onChanged={message => { toast("success", message); if (!remote) recordActivity("catalog", "تعديل تصنيفات " + kindLabels[kind], message) }} editing={null} onEdit={next => setCategoryEdit(next ? next.category ?? "new" : null)} />
+                  : remote ? <section className="rp-section">
+                      <div className="rp-card-head"><div><h2>التصنيفات المسجلة</h2><p>تعريفات فعلية من الخادم. التعديل والحذف غير متاحين لهذا الإصدار.</p></div>{editable && <PanelButton onClick={() => setCategoryEdit("new")}>تصنيف جديد</PanelButton>}</div>
+                      {source.error ? <PanelNote tone="danger" action={<PanelButton onClick={update}>إعادة المحاولة</PanelButton>}>{source.error}</PanelNote> : source.loading ? <p role="status">جارٍ تحميل التصنيفات…</p> : categories.length ? <ul className="rp-cat-list">{categories.map(category => <li key={category.id}><strong>{category.name}</strong><small>عدد الخصائص: {category.fields.length}</small></li>)}</ul> : <p>لا توجد تصنيفات مسجلة بعد.</p>}
+                    </section> : <CategoryManager kind={kind} canEdit={editable} counts={remote ? {} : counts} onChanged={message => { toast("success", message); if (!remote) recordActivity("catalog", "تعديل تصنيفات " + kindLabels[kind], message) }} editing={null} onEdit={next => setCategoryEdit(next ? next.category ?? "new" : null)} />
                 : (
                   <CatalogEditor
                     key={editor.kind + (editorItem?.id ?? "new") + ":" + editorSession}
@@ -801,7 +808,7 @@ function ItemEditor({ formId, kind, item, remote, categories, settings, busy, cu
     event.preventDefault()
     if (event.target !== event.currentTarget) return
     const form = event.currentTarget, data = new FormData(form), text = (key: string) => String(data.get(key) ?? "").trim()
-    await onSave({ type_id: categoryId, code: item?.code ?? suggestedCode, name: text("name"), name_en: text("name_en") || null, category: null, description: text("description") || null, description_en: text("description_en") || null, price_mode: mode, amount: mode === "fixed" ? text("amount") : null, status, attributes: attrs }, files, display)
+    await onSave({ type_id: categoryId, code: item?.code ?? suggestedCode, name: text("name"), name_en: text("name_en") || null, category: remote ? category?.name.slice(0, 120) ?? null : null, description: text("description") || null, description_en: text("description_en") || null, price_mode: mode, amount: mode === "fixed" ? text("amount") : null, status, attributes: attrs }, files, display)
   }
   const statuses = statusOptions.some(option => option.key === status) ? statusOptions : [...statusOptions, statusSetting(settings, status)]
   return (
@@ -815,7 +822,7 @@ function ItemEditor({ formId, kind, item, remote, categories, settings, busy, cu
               <option value="">اختر التصنيف</option>
               {categories.map(entry => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
             </PanelSelect>
-            {!item && <PanelButton variant="ghost" onClick={() => setCreating(true)}><Plus size={16} />تصنيف جديد</PanelButton>}
+            {!item && !remote && <PanelButton variant="ghost" onClick={() => setCreating(true)}><Plus size={16} />تصنيف جديد</PanelButton>}
           </div>
           {item && <p className="rp-muted">لا يتغير التصنيف بعد الحفظ. إذا لزم تصنيف آخر، أضف {kindSingular[kind]} جديداً.</p>}
         </section>
@@ -891,7 +898,7 @@ function ItemEditor({ formId, kind, item, remote, categories, settings, busy, cu
       </fieldset>
     </PanelForm>
     {/* The new-category sheet is portalled next to the item form, so its form is not nested inside the item form. */}
-    {!item && portal && createPortal(
+    {!item && !remote && portal && createPortal(
         <PanelSide
           open={creating}
           modal

@@ -32,7 +32,7 @@ const quoteLabel = (status: string) =>
   Object.hasOwn(quoteStatusLabels, status) ? quoteStatusLabels[status as QuoteStatus] : status
 
 export function SiteTrack({ initialReference }: { initialReference?: string }) {
-  const settings = useSettings()
+  const settings = useSettings(process.env.NODE_ENV === "production")
   const business = useBusiness()
   const [reference, setReference] = useState(initialReference ?? "")
   const [phone, setPhone] = useState("")

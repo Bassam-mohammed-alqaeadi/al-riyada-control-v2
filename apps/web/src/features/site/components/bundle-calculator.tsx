@@ -13,7 +13,7 @@ import { estimateTotal, formatAmount, hasFixedPrice, requestHref, type ItemView 
 const MAX_QTY = 99
 
 export function BundleCalculator({ bundles }: { bundles: ItemView[] }) {
-  const settings = useSettings()
+  const settings = useSettings(process.env.NODE_ENV === "production")
   const priced = bundles.filter(view => hasFixedPrice(view.item))
   const [chosen, setChosen] = useState("")
   const [qty, setQty] = useState(1)

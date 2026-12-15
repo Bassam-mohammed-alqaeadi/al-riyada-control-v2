@@ -2,13 +2,14 @@
 
 // Category editor: a category is a business name plus the properties the owner wants to fill in for every item in it.
 // Identifiers are generated here; the owner only writes names.
-import { useState, type FormEvent } from "react"
+import { useRef, useState, type FormEvent } from "react"
 import { ArrowDown, ArrowUp, FolderPlus, Plus, Trash2 } from "lucide-react"
 import { PanelButton, PanelEmpty, PanelField, PanelForm, PanelNote, PanelSelect, PanelTextarea } from "@/features/panel/ui"
 import { PanelSide, PanelSplit } from "@/features/panel/side"
-import { fieldKindLabels, kindLabels, kindSingular, type CatalogField, type CatalogKind } from "@/features/catalog/model"
-import { MAX_OPTIONS, MAX_PROPERTIES, nextPropertyKey, type Category } from "../model"
+import { fieldKindLabels, kindLabels, kindSingular, type CatalogField, type CatalogKind, type CatalogType } from "@/features/catalog/model"
+import { MAX_OPTIONS, MAX_PROPERTIES, nextPropertyKey, validateCategory, type Category } from "../model"
 import { saveCategory, deleteCategory } from "../actions"
+import { mutateIdentity, messageFor } from "@/features/identity/api"
 import { useSettings } from "../store"
 
 type FieldDraft = CatalogField & { rowId: string; optionText: string }
@@ -34,11 +35,15 @@ function toField(draft: FieldDraft): CatalogField {
   return field
 }
 
-export function CategoryEditorForm({ formId, kind, category, onSaved }: { formId: string; kind: CatalogKind; category?: Category; onSaved: (category: Category, saved: boolean) => void }) {
+export function CategoryEditorForm({ formId, kind, category, onSaved, remote, requiresPassword = false, existing = [] }: { formId: string; kind: CatalogKind; category?: Category; onSaved: (category: Category, saved: boolean) => void; remote?: boolean; requiresPassword?: boolean; existing?: Category[] }) {
   const [name, setName] = useState(category?.name ?? "")
   const [description, setDescription] = useState(category?.description ?? "")
   const [fields, setFields] = useState<FieldDraft[]>(() => category?.fields.map(toDraft) ?? [])
   const [error, setError] = useState<string | null>(null)
+  const [password, setPassword] = useState("")
+  const [saving, setSaving] = useState(false)
+  const pending = useRef(false)
+  const remoteKey = useRef<string | null>(null)
   function edit(rowId: string, patch: Partial<FieldDraft>) { setFields(current => current.map(field => field.rowId === rowId ? { ...field, ...patch } : field)) }
   function move(rowId: string, direction: -1 | 1) {
     setFields(current => {
@@ -51,13 +56,35 @@ export function CategoryEditorForm({ formId, kind, category, onSaved }: { formId
       return next
     })
   }
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (event.target !== event.currentTarget) return
+    if (event.target !== event.currentTarget || pending.current) return
     for (const draft of fields) {
       if (draft.kind !== "select") continue
       const labels = draft.optionText.split("\n").map(label => label.trim()).filter(Boolean)
       if (new Set(labels).size !== labels.length) { setError("توجد خيارات مكررة في القائمة «" + (draft.label || "بدون اسم") + "»."); return }
+    }
+    if (remote) {
+      const payload = { name: name.trim(), description: "", fields: fields.map(toField) }
+      const issue = validateCategory(payload, existing)
+      if (issue) { setError(issue); return }
+      if (payload.name.length > 120) { setError("اسم التصنيف لا يتجاوز 120 حرفاً في الكتالوج المنشور."); return }
+      if (category) { setError("تعديل تعريف التصنيف المنشور غير متاح حالياً."); return }
+      if (requiresPassword && !password) { setError("أدخل كلمة المرور الحالية لتأكيد الحفظ."); return }
+      pending.current = true; setSaving(true); setError(null)
+      remoteKey.current ??= "type_" + crypto.randomUUID().replaceAll("-", "")
+      try {
+        const { data } = await mutateIdentity<CatalogType>("catalog/" + kind + "/types", "POST", {
+          key: remoteKey.current,
+          name: payload.name,
+          fields: payload.fields.map(({ key, label, kind, required, options }) => ({ key, label, kind, required, ...(kind === "select" ? { options } : {}) })),
+          ...(requiresPassword ? { current_password: password } : {}),
+        })
+        if (!data || typeof data.id !== "string" || !Array.isArray(data.fields)) throw new Error("Invalid response")
+        onSaved({ id: data.id, key: data.key, name: data.name, description: "", fields: data.fields, demo: false }, true)
+      } catch (caught) { setError(messageFor(caught) + " حدّث قائمة التصنيفات للتحقق من نتيجة الحفظ قبل تكراره.") }
+      finally { pending.current = false; setSaving(false); setPassword("") }
+      return
     }
     const result = saveCategory(kind, { id: category?.id, name, description, fields: fields.map(toField) })
     if ("error" in result) { setError(result.error); return }
@@ -65,10 +92,11 @@ export function CategoryEditorForm({ formId, kind, category, onSaved }: { formId
   }
   return (
     <PanelForm id={formId} className="rp-form-stack" onSubmit={submit}>
+      <fieldset disabled={saving} className="rp-fieldset">
       <section className="rp-section">
         <h3>بيانات التصنيف</h3>
-        <PanelField label="اسم التصنيف" value={name} required maxLength={160} data-autofocus placeholder={kind === "product" ? "مثال: مبيدات منزلية" : kind === "service" ? "مثال: مكافحة الصراصير" : "مثال: عقود سنوية"} onChange={event => setName(event.target.value)} />
-        <PanelTextarea label="وصف مختصر (اختياري)" value={description} maxLength={500} onChange={event => setDescription(event.target.value)} />
+        <PanelField label="اسم التصنيف" value={name} required maxLength={remote ? 120 : 160} data-autofocus placeholder={kind === "product" ? "مثال: مبيدات منزلية" : kind === "service" ? "مثال: مكافحة الصراصير" : "مثال: عقود سنوية"} onChange={event => setName(event.target.value)} />
+        {!remote && <PanelTextarea label="وصف مختصر (اختياري)" value={description} maxLength={500} onChange={event => setDescription(event.target.value)} />}
       </section>
       <section className="rp-section">
         <h3>خصائص التصنيف</h3>
@@ -91,7 +119,7 @@ export function CategoryEditorForm({ formId, kind, category, onSaved }: { formId
             </div>
             <div className="rp-checks">
               <label className="rp-check"><input type="checkbox" checked={field.required} onChange={event => edit(field.rowId, { required: event.target.checked })} />مطلوبة</label>
-              <label className="rp-check"><input type="checkbox" checked={!!field.showInList} onChange={event => edit(field.rowId, { showInList: event.target.checked })} />تظهر في قائمة العناصر</label>
+              {!remote && <label className="rp-check"><input type="checkbox" checked={!!field.showInList} onChange={event => edit(field.rowId, { showInList: event.target.checked })} />تظهر في قائمة العناصر</label>}
             </div>
             {field.kind === "select" && <PanelTextarea label="الخيارات (خيار في كل سطر)" value={field.optionText} required maxLength={4800} placeholder={"تحلية\nرواسب\nكربون"} onChange={event => edit(field.rowId, { optionText: event.target.value })} />}
           </div>
@@ -101,8 +129,11 @@ export function CategoryEditorForm({ formId, kind, category, onSaved }: { formId
         </div>
         {fields.length >= MAX_PROPERTIES && <p className="rp-muted">الحد الأقصى {MAX_PROPERTIES} خاصية لكل تصنيف.</p>}
       </section>
+      {remote && requiresPassword && <PanelField type="password" label="كلمة مرور المالك الحالية" value={password} required maxLength={72} autoComplete="current-password" onChange={event => setPassword(event.target.value)} />}
+      </fieldset>
+      {saving && <p role="status">جارٍ حفظ التصنيف على الخادم…</p>}
       {error && <PanelNote tone="danger" action={<PanelButton size="sm" variant="ghost" onClick={() => setError(null)}>إخفاء</PanelButton>}>{error}</PanelNote>}
-      <PanelNote tone="info">الحد الأقصى للقوائم {MAX_OPTIONS} خياراً. تغيير خصائص تصنيف يحتوي على عناصر يحتفظ بالقيم المتوافقة فقط.</PanelNote>
+      <PanelNote tone="info">الحد الأقصى للقوائم {MAX_OPTIONS} خياراً. {remote ? "تعريف التصنيف المحفوظ ثابت في هذا الإصدار." : "تغيير خصائص تصنيف يحتوي على عناصر يحتفظ بالقيم المتوافقة فقط."}</PanelNote>
     </PanelForm>
   )
 }

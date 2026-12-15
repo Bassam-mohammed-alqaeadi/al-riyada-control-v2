@@ -183,7 +183,7 @@ export type SiteCatalog = {
  * public endpoint carries them yet). Development: the owner's preview exactly as before.
  */
 export function useSiteCatalog(): SiteCatalog {
-  const settings = useSettings()
+  const settings = useSettings(process.env.NODE_ENV === "production")
   const preview = usePreviewState()
   const live = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot)
   useEffect(() => {

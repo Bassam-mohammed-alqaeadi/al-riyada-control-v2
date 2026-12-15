@@ -63,7 +63,7 @@ export function SiteIconView({ icon, size = 22 }: { icon: SiteIcon; size?: numbe
 
 /** A page the owner switched off in the website settings is not shown. */
 export function SiteGuard({ page, children }: { page: WebsitePageId; children: ReactNode }) {
-  const settings = useSettings()
+  const settings = useSettings(process.env.NODE_ENV === "production")
   if (!pageVisible(settings, page)) return <SiteMessage title="هذه الصفحة غير متاحة حالياً" text="عد إلى الصفحة الرئيسية، أو تواصل معنا." />
   return <>{children}</>
 }
@@ -126,7 +126,7 @@ export function SectionHead({ title, text, action }: { title: string; text?: str
 }
 
 export function PriceTag({ item, large }: { item: CatalogItem; large?: boolean }) {
-  const settings = useSettings()
+  const settings = useSettings(process.env.NODE_ENV === "production")
   const fixed = item.price_mode === "fixed" && item.amount !== null
   // A published item carries its own currency from the server; the settings currency is the preview's.
   const currency = process.env.NODE_ENV === "production" && item.currency_code ? item.currency_code : settings.company.currency
@@ -134,7 +134,7 @@ export function PriceTag({ item, large }: { item: CatalogItem; large?: boolean }
 }
 
 export function ItemThumb({ kind, item, cover }: { kind: CatalogKind; item: CatalogItem; cover?: CatalogMedia }) {
-  const settings = useSettings()
+  const settings = useSettings(process.env.NODE_ENV === "production")
   const category = settings.categories[kind].find(entry => entry.id === item.type_id)
   // While the picture loads, the frame shows a calm shimmer; the picture fades in once it arrives. Without
   // JavaScript the picture is shown as it is, with no waiting state at all.
@@ -152,7 +152,7 @@ export function ItemThumb({ kind, item, cover }: { kind: CatalogKind; item: Cata
  *  price and the one primary action, so services and bundles can be weighed side by side; everywhere else it
  *  keeps its two properties and its small navy action. The price is the fixed amount, or «حسب الطلب». */
 export function ItemCard({ kind, item, cover, compare }: { kind: CatalogKind; item: CatalogItem; cover?: CatalogMedia; compare?: boolean }) {
-  const settings = useSettings()
+  const settings = useSettings(process.env.NODE_ENV === "production")
   const category = settings.categories[kind].find(entry => entry.id === item.type_id)
   const rows = propertyRows(category, item).slice(0, compare ? 3 : 2)
   const href = "/item/" + item.id
@@ -290,7 +290,7 @@ export function TrustCards({ safety, guarantee }: { safety: string; guarantee: s
 }
 
 export function StatsStrip({ stats }: { stats: WebsiteStat[] }) {
-  const settings = useSettings()
+  const settings = useSettings(process.env.NODE_ENV === "production")
   if (stats.length === 0) return null
   const count = settings.website.showCounters
   return <ul className="st-stats">{stats.map(stat => <li key={stat.id}><StatValue value={stat.value} count={count} /><span>{stat.label}</span></li>)}</ul>
@@ -399,7 +399,7 @@ export function SiteEmptyCatalog({ kind }: { kind: CatalogKind }) {
 }
 
 export function ContactBand() {
-  const settings = useSettings()
+  const settings = useSettings(process.env.NODE_ENV === "production")
   const { company } = settings
   return (
     <section className="st-section">

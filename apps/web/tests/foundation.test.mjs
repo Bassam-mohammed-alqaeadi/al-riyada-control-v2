@@ -1164,3 +1164,13 @@ test("P0 live tracking accepts Arabic digits and translates server statuses", ()
  assert.deepEqual(site.publicRequestStatuses, ["new","contacted","in_progress","completed"])
  for (const status of [...site.publicRequestStatuses, "cancelled", "unknown"]) assert.match(site.publicRequestStatusLabel(status), /[\u0600-\u06ff]/)
 })
+
+test("connected panel exposes only API-backed sections permitted by the real profile", async () => {
+ const {liveAdminSections,liveAdminAccess}=await load("../src/features/admin/live-access.ts")
+ const profile={permissions:["catalog.read","requests.read"],must_change_password:false}
+ assert.deepEqual(liveAdminSections(profile),["catalog","sales"])
+ assert.equal(liveAdminAccess(profile,"customers"),false)
+ assert.equal(liveAdminAccess(profile,"settings"),false)
+ assert.deepEqual(liveAdminSections({...profile,permissions:["requests.read"]}),["sales"])
+ assert.deepEqual(liveAdminSections({...profile,must_change_password:true}),[])
+})

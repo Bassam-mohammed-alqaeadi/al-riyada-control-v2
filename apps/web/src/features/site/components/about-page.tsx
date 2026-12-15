@@ -7,7 +7,7 @@ import { contactLinks } from "../model"
 import { ContactBand, CoverageList, ReviewsGrid, SectionHead, SiteGuard, SitePageHead, StatsStrip, StepsList, TrustCards } from "./site-ui"
 
 export function SiteAbout() {
-  const settings = useSettings()
+  const settings = useSettings(process.env.NODE_ENV === "production")
   const { company, website } = settings
   const { tel, mail } = contactLinks(company)
   const details = [

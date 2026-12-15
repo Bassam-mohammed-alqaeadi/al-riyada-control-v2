@@ -9,7 +9,7 @@ import { useSettings } from "@/features/settings/store"
 import { matchCoverage, requestHref } from "../model"
 
 export function CoverageChecker() {
-  const settings = useSettings()
+  const settings = useSettings(process.env.NODE_ENV === "production")
   const fieldId = useId()
   const [text, setText] = useState("")
   const [asked, setAsked] = useState<string | null>(null)

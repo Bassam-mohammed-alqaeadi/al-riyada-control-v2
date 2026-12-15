@@ -8,7 +8,7 @@ import { matchesText } from "../model"
 import { CatalogSearch, ContactBand, FaqList, SiteGuard, SiteMessage, SitePageHead } from "./site-ui"
 
 export function SiteFaq() {
-  const settings = useSettings()
+  const settings = useSettings(process.env.NODE_ENV === "production")
   const items = settings.website.faq
   const [query, setQuery] = useState("")
   const searching = query.trim().length > 0

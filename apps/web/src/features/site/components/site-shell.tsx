@@ -57,10 +57,10 @@ function SiteMenu({ pages, current, tel, phone, whatsapp, open, onOpen, onClose 
 }
 
 export function SiteShell({ year, children }: { year: number; children: ReactNode }) {
-  usePreviewPersistence()
+  usePreviewPersistence(process.env.NODE_ENV !== "production")
   useDemoAutoload()
   useReveal()
-  const settings = useSettings()
+  const settings = useSettings(process.env.NODE_ENV === "production")
   const { state: catalog } = useSiteCatalog()
   const pathname = usePathname()
   const header = useRef<HTMLElement>(null)

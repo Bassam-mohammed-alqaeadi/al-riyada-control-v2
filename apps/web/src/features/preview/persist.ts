@@ -105,10 +105,10 @@ async function start() {
 }
 
 /** Loads what was stored in this browser once and stores every later change. Mounted once per page. */
-export function usePreviewPersistence() {
+export function usePreviewPersistence(enabled = true) {
   useEffect(() => {
-    if (started) return
+    if (!enabled || started) return
     started = true
     void start()
-  }, [])
+  }, [enabled])
 }

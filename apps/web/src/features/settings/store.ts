@@ -30,8 +30,10 @@ function subscribe(notify: () => void) {
   return () => { window.removeEventListener("storage", sync); window.removeEventListener(event, notify) }
 }
 
-export function useSettings(): PanelSettings {
-  return useSyncExternalStore(subscribe, snapshot, () => SERVER_SNAPSHOT)
+const subscribePublished = () => () => {}
+const publishedSnapshot = () => SERVER_SNAPSHOT
+export function useSettings(published = false): PanelSettings {
+  return useSyncExternalStore(published ? subscribePublished : subscribe, published ? publishedSnapshot : snapshot, publishedSnapshot)
 }
 
 /** Current settings outside React (event handlers and actions). */
