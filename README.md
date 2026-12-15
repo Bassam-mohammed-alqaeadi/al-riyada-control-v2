@@ -13,6 +13,8 @@
 - سير العمل في هذه المرحلة: فرع عمل واحد وPR #1 واحد بقرار المالك ([سياسة المستودع](docs/governance/REPOSITORY-POLICY.md)).
 
 ## الحوكمة والتوثيق
+- [الخطة التنفيذية الموحدة GOV-08](docs/governance/EXECUTION-PLAN.md)
+- [سجل التقدم والقبول GOV-09](docs/governance/PROGRESS.md)
 - [إطار الحوكمة DOC-020](docs/governance/DOC-020-PROJECT-GOVERNANCE.md)
 - [سجل الوثائق المرجعية](docs/governance/DOCUMENT-REGISTRY.md)
 - [بوابات المعالم وحالة التنفيذ](docs/governance/MILESTONE-GATES.md)

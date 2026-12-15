@@ -32,6 +32,8 @@
 | GOV-05 | Control Register | [سجل الرقابة](CONTROL-REGISTER.md) | draft | مالك المشروع |
 | GOV-06 | Configuration Governance | [حوكمة التهيئة](CONFIGURATION-GOVERNANCE.md) | draft | المعماري والأمان |
 | GOV-07 | AI Engineering Governance | [حوكمة AI](AI-ENGINEERING-GOVERNANCE.md) | draft | المعماري والجودة |
+| GOV-08 | Execution plan | [الخطة](EXECUTION-PLAN.md) | approved (توجيه المالك 2026-12-15) | مالك المشروع |
+| GOV-09 | Progress and acceptance | [سجل التقدم](PROGRESS.md) | active | الجودة |
 | ARC-DIAGRAM-001 | Diagram Index | [المخططات](../foundation/DIAGRAM-INDEX.md) | draft | المعماري |
 | ARC-DIAGRAM-R1 | R1 Diagram Views | [مخططات R1](../foundation/R1-DIAGRAMS.md) | draft | المعماري |
 | M00-REVIEW | Foundation Review | [تقرير المراجعة](../foundation/M00-REVIEW.md) | draft | الجودة |
