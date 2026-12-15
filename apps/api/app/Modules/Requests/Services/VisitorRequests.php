@@ -22,12 +22,28 @@ final class VisitorRequests
         return $reference;
     }
 
+    public function latinDigits(string $value): string
+    {
+        return strtr($value, array_combine(
+            preg_split('//u', '٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹', -1, PREG_SPLIT_NO_EMPTY),
+            str_split('01234567890123456789')
+        ));
+    }
+
+    public function normalizeReference(string $value): string
+    {
+        $value = strtoupper(trim($this->latinDigits($value)));
+        return preg_replace('/^RQ[\s-]*([A-Z0-9]{10})$/D', 'RQ-$1', $value);
+    }
+
     // Keep digits and a single leading +; spaces, dashes and parentheses are formatting only.
     public function normalizePhone(string $phone): string
     {
-        $phone = trim($phone);
+        $phone = trim($this->latinDigits($phone));
         $prefix = str_starts_with($phone, '+') ? '+' : '';
-        return $prefix.preg_replace('/\D+/', '', $phone);
+        $digits = preg_replace('/\D+/', '', $phone);
+        if ($prefix === '' && str_starts_with($digits, '00')) return '+'.substr($digits, 2);
+        return $prefix.$digits;
     }
 
     // Yemeni numbers are commonly written 7xxxxxxxx, 9677xxxxxxxx or +9677xxxxxxxx;
@@ -35,10 +51,11 @@ final class VisitorRequests
     public function phoneVariants(string $normalized): array
     {
         $digits = ltrim($normalized, '+');
-        $variants = [$normalized, $digits, '+'.$digits];
+        $variants = [$normalized, $digits, '+'.$digits, '00'.$digits];
         if (preg_match('/^7\d{8}$/', $digits) === 1) {
             $variants[] = '967'.$digits;
             $variants[] = '+967'.$digits;
+            $variants[] = '00967'.$digits;
         }
         if (preg_match('/^967(7\d{8})$/', $digits, $matches) === 1) {
             $variants[] = $matches[1];

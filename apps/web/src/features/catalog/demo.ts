@@ -8,7 +8,7 @@ import { useEffect } from "react"
 import { CATALOG_KINDS, type PanelSettings } from "@/features/settings/model"
 import { getSettings, mutateSettings } from "@/features/settings/store"
 import { businessIsEmpty } from "@/features/business/model"
-import { businessSnapshot, clearBusiness, loadBusinessDemo } from "@/features/business/preview-store"
+import { businessSnapshot, clearBusinessDemo, loadBusinessDemo } from "@/features/business/preview-store"
 import { activitySnapshot, recordActivity, replaceActivity } from "@/features/activity/store"
 import { mutateTeam, teamSnapshot } from "@/features/team/store"
 import { usePreviewReady } from "@/features/preview/persist"
@@ -35,6 +35,11 @@ const withDemoCategories = (settings: PanelSettings, categories: ReturnType<type
   Object.fromEntries(CATALOG_KINDS.map(kind => [kind, [...settings.categories[kind].filter(category => !category.demo), ...categories[kind]]])) as PanelSettings["categories"]
 
 export function loadPreviewDemo() {
+  if (process.env.NODE_ENV === "production") return
+  if (!previewIsEmpty(previewSnapshot()) || !businessIsEmpty(businessSnapshot())) {
+    window.alert("توجد بيانات محلية. احفظ نسخة احتياطية واستخدم مساحة معاينة فارغة لتحميل البيانات التجريبية.")
+    return
+  }
   const demo = buildDemoState()
   const categories = demoCategories()
   for (const kind of CATALOG_KINDS) updatePreview(kind, () => demo[kind])
@@ -58,8 +63,9 @@ export function loadPreviewDemo() {
 }
 
 export function clearPreviewDemo() {
+  if (!window.confirm("سيتم حذف سجلات المعاينة التجريبية فقط، بما في ذلك تعديلاتك عليها. احتفظ بنسخة احتياطية قبل المتابعة. هل تريد المتابعة؟")) return
   clearDemoPreview()
-  clearBusiness()
+  clearBusinessDemo()
   mutateSettings(settings => ({ ...stripDemoSettings(settings), categories: Object.fromEntries(CATALOG_KINDS.map(kind => [kind, settings.categories[kind].filter(category => !category.demo)])) as PanelSettings["categories"] }))
   mutateTeam(team => ({ ...team, members: team.members.filter(member => !isDemoMember(member)) }))
   replaceActivity({ version: 1, entries: activitySnapshot().entries.filter(entry => !isDemoActivity(entry)) })
@@ -79,7 +85,7 @@ export function useDemoAutoload() {
     // Production must never show demo content: do not load it, and purge a demo
     // an earlier build auto-loaded into this browser.
     if (process.env.NODE_ENV === "production") {
-      if (demoState() === "loaded") clearPreviewDemo()
+      // Never delete persisted local records during automatic production startup.
       return
     }
     if (demoState()) return

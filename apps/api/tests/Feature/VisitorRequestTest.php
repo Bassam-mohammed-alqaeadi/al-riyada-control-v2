@@ -55,6 +55,24 @@ final class VisitorRequestTest extends IsolatedDatabaseTestCase
         $this->assertSame('خدمة 1', $items[0]['name']);
     }
 
+    public function test_arabic_phone_digits_and_international_prefix_track_same_request(): void
+    {
+        $this->owner('request_arabic_digits');
+        $response = $this->postJson('/api/v1/public/requests', [
+            'name' => 'زائر', 'phone' => '٠٠٩٦٧ ٧٧٧١٢٣٤٥٦', 'custom' => 'طلب معاينة',
+        ])->assertCreated();
+        $reference = $response->json('data.reference');
+        $this->assertDatabaseHas('visitor_requests', ['reference' => $reference, 'phone' => '+967777123456']);
+        foreach (['٧٧٧١٢٣٤٥٦', '00967777123456', '+967777123456'] as $phone) {
+            $this->getJson('/api/v1/public/requests/'.rawurlencode(strtolower(str_replace('-', ' ', $reference))).'?phone='.rawurlencode($phone))
+                ->assertOk()->assertJsonPath('data.reference', $reference);
+        }
+        $this->getJson('/api/v1/public/requests/'.$reference.'?phone=777123457')->assertNotFound();
+        // Existing records saved before canonicalization still track.
+        DB::table('visitor_requests')->where('reference', $reference)->update(['phone' => '00967777123456']);
+        $this->getJson('/api/v1/public/requests/'.$reference.'?phone=777123456')->assertOk();
+    }
+
     public function test_custom_only_request_and_validation_rules(): void
     {
         $this->owner('request_validation');

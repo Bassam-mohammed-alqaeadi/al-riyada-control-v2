@@ -287,6 +287,25 @@ export function normalizeReference(text: string): string {
 }
 
 /** A phone number as it is compared: digits only, without the international prefix, and at most the last nine. */
+/** Strict public API input normalization; keep formatting validation separate from comparison. */
+export function publicRequestPhone(phone: string): string {
+  return toLatinDigits(phone).trim()
+}
+
+export function publicRequestReference(reference: string): string {
+  const value = toLatinDigits(reference).trim().toUpperCase()
+  const match = /^RQ[\s-]*([A-Z0-9]{10})$/.exec(value)
+  return match ? "RQ-" + match[1] : value
+}
+
+export const publicRequestStatuses = ["new", "contacted", "in_progress", "completed"] as const
+const publicRequestStatusLabels: Record<string, string> = {
+  new: "طلب جديد", contacted: "تم التواصل", in_progress: "قيد التنفيذ", completed: "مكتمل", cancelled: "ملغي",
+}
+export function publicRequestStatusLabel(status: string): string {
+  return Object.hasOwn(publicRequestStatusLabels, status) ? publicRequestStatusLabels[status] : "قيد المعالجة"
+}
+
 export function phoneKey(phone: string): string {
   const digits = toLatinDigits(phone).replace(/\D/g, "").replace(/^00/, "")
   return digits.length > 9 ? digits.slice(-9) : digits
@@ -414,7 +433,7 @@ export function stepIssues(step: number, draft: SiteRequestDraft): SiteRequestIs
   if (step === 2) {
     const issues: SiteRequestIssue[] = []
     if (!draft.name.trim()) issues.push({ field: "name", message: "أدخل اسمك." })
-    if (draft.phone.replace(/\D/g, "").length < 6) issues.push({ field: "phone", message: "أدخل رقم هاتف صحيحاً مع رمز الدولة." })
+    if (publicRequestPhone(draft.phone).replace(/\D/g, "").length < 7) issues.push({ field: "phone", message: "أدخل رقم هاتف صحيحاً مع رمز الدولة." })
     return issues
   }
   return []

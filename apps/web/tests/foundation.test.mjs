@@ -1138,3 +1138,29 @@ test("a card -> detail transition runs only with the API and motion on",()=>{
  assert.equal(viewTransitionAllowed({supported:false,reducedMotion:false}),false)
  assert.equal(viewTransitionAllowed({supported:true,reducedMotion:true}),false)
 })
+
+test("P0 preview demo load and clear preserve owner records and their dependencies", async () => {
+ const store = await load("../src/features/business/preview-store.ts")
+ const demo = store.buildBusinessDemo()
+ const owned = { ...demo.quotes[0], id: "owner-quote", reference: "QT-9000" }
+ const customer = { ...demo.customers[0], id: "owner-customer", name: "عميل حقيقي" }
+ store.replaceBusiness({ customers: [...demo.customers, customer], requests: demo.requests, quotes: [...demo.quotes, owned] })
+ const before = structuredClone(store.businessSnapshot())
+ store.loadBusinessDemo()
+ assert.deepEqual(store.businessSnapshot(), before)
+ store.clearBusinessDemo()
+ assert.deepEqual(store.businessSnapshot().quotes, [owned])
+ assert.ok(store.businessSnapshot().customers.some(entry => entry.id === customer.id))
+ assert.ok(store.businessSnapshot().requests.some(entry => entry.id === owned.request_id))
+ assert.ok(store.businessSnapshot().customers.some(entry => entry.id === owned.customer_id))
+ store.clearBusiness()
+})
+
+test("P0 live tracking accepts Arabic digits and translates server statuses", () => {
+ assert.equal(site.publicRequestPhone(" ٠٠٩٦٧ ٧٧٧١٢٣٤٥٦ "), "00967 777123456")
+ assert.equal(site.publicRequestPhone("۰۱۲۳۴۵۶۷۸۹"), "0123456789")
+ assert.equal(site.publicRequestReference(" rq abcdefg٢٣٤ "), "RQ-ABCDEFG234")
+ assert.equal(site.publicRequestReference("RQ-ABC!DEFG234"), "RQ-ABC!DEFG234")
+ assert.deepEqual(site.publicRequestStatuses, ["new","contacted","in_progress","completed"])
+ for (const status of [...site.publicRequestStatuses, "cancelled", "unknown"]) assert.match(site.publicRequestStatusLabel(status), /[\u0600-\u06ff]/)
+})

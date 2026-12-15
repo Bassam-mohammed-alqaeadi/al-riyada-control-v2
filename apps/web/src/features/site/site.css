@@ -680,7 +680,7 @@ html:has(.site) { scroll-padding-top: 96px; }
 .st-track { padding: 28px; display: grid; gap: 18px; }
 .st-track-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .st-track-status { padding: 6px 14px; border-radius: 8px; font-weight: 800; font-size: 14.5px; background: var(--st-gold-soft); color: var(--st-gold-deep); }
-.st-track-status[data-status="done"] { background: var(--st-green-soft); color: var(--st-green); }
+.st-track-status[data-status="done"], .st-track-status[data-status="completed"] { background: var(--st-green-soft); color: var(--st-green); }
 .st-track-status[data-status="cancelled"] { background: rgba(194, 42, 42, .1); color: var(--st-danger); }
 .st-track-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .st-track-steps li { display: grid; gap: 6px; justify-items: center; text-align: center; padding: 12px 8px; border-radius: 14px; border: 1px solid var(--st-line); color: var(--st-ink-3); font-size: 14px; font-weight: 700; }

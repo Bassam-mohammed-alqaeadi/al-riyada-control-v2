@@ -12,7 +12,7 @@ import type { PreviewState } from "@/features/catalog/preview-store"
 import { usePreviewState } from "@/features/catalog/use-preview"
 import type { Category, PanelSettings } from "@/features/settings/model"
 import { useSettings } from "@/features/settings/store"
-import { KINDS } from "./model"
+import { KINDS, publicRequestPhone, publicRequestReference } from "./model"
 
 /** True in a production build: the visitor gets the real catalog and real request submission. */
 export const publicApiLive = process.env.NODE_ENV === "production"
@@ -259,7 +259,7 @@ export async function submitPublicRequest(input: PublicRequestInput): Promise<{ 
       redirect: "error",
       body: JSON.stringify({
         name: input.name,
-        phone: input.phone,
+        phone: publicRequestPhone(input.phone),
         area: input.area,
         notes: input.notes,
         custom: input.custom,
@@ -317,7 +317,7 @@ export async function fetchPublicRequest(reference: string, phone: string): Prom
   let response: Response
   try {
     response = await fetch(
-      "/identity-api/public/requests/" + encodeURIComponent(reference.trim()) + "?phone=" + encodeURIComponent(phone.trim()),
+      "/identity-api/public/requests/" + encodeURIComponent(publicRequestReference(reference)) + "?phone=" + encodeURIComponent(publicRequestPhone(phone)),
       { headers: { Accept: "application/json" }, cache: "no-store", redirect: "error" },
     )
   } catch {

@@ -32,6 +32,9 @@ final class PublicVisitorRequestController
             ]], 201);
         }
 
+        if (is_string($request->input('phone'))) {
+            $request->merge(['phone' => $this->requests->latinDigits($request->input('phone'))]);
+        }
         $phone = is_string($request->input('phone')) ? $this->requests->normalizePhone($request->input('phone')) : '';
         $limited = $this->rateLimited([
             ['visitor-request-create:'.hash('sha256', $request->ip().'|'.$phone), 5, 3600],
@@ -125,7 +128,7 @@ final class PublicVisitorRequestController
 
     public function track(Request $request, string $reference): JsonResponse
     {
-        $reference = strtoupper(trim($reference));
+        $reference = $this->requests->normalizeReference($reference);
         $limited = $this->rateLimited([
             ['visitor-request-track:'.hash('sha256', $request->ip().'|'.$reference), 10, 600],
             ['visitor-request-track-ip:'.hash('sha256', (string) $request->ip()), 60, 3600],

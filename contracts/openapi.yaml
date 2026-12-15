@@ -612,7 +612,8 @@ paths:
         - name: reference
           in: path
           required: true
-          schema: {type: string, pattern: '^RQ-[A-Z0-9]{10}$'}
+          description: Canonical RQ reference; lower case, Arabic digits and a space or dash separator are normalized.
+          schema: {type: string, pattern: '^[Rr][Qq][\s-]*[A-Za-z0-9٠-٩۰-۹]{10}$'}
         - name: phone
           in: query
           required: true
@@ -1091,7 +1092,7 @@ components:
       required: [name, phone]
       properties:
         name: {type: string, minLength: 2, maxLength: 120}
-        phone: {type: string, minLength: 7, maxLength: 30, pattern: '^\+?[0-9\s\-()]+$'}
+        phone: {type: string, minLength: 7, maxLength: 30, pattern: '^\+?[0-9٠-٩۰-۹\s\-()]+$'}
         area: {type: string, nullable: true, maxLength: 120}
         notes: {type: string, nullable: true, maxLength: 1000}
         custom: {type: string, nullable: true, maxLength: 160}

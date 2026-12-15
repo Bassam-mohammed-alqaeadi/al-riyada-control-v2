@@ -138,4 +138,18 @@ export function buildBusinessDemo(): BusinessState {
   return { customers, requests, quotes }
 }
 
-export function loadBusinessDemo() { state = buildBusinessDemo(); emit() }
+// Demo data must never replace a non-empty business workspace.
+export function loadBusinessDemo() {
+  if (state.customers.length || state.requests.length || state.quotes.length) return
+  state = buildBusinessDemo()
+  emit()
+}
+
+export function clearBusinessDemo() {
+  const quotes = state.quotes.filter(entry => !entry.id.startsWith("demo-"))
+  const requests = state.requests.filter(entry => !entry.id.startsWith("demo-") || quotes.some(quote => quote.request_id === entry.id))
+  const customers = state.customers.filter(entry => !entry.id.startsWith("demo-") ||
+    requests.some(request => request.customer_id === entry.id) || quotes.some(quote => quote.customer_id === entry.id))
+  state = { customers, requests, quotes }
+  emit()
+}
