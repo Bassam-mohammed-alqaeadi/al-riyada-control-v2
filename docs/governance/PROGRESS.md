@@ -49,3 +49,15 @@
 | P0-AUD-19/22 | bootstrap الآمن والنشر قبل الاختبار | لم يعدل؛ لا إثبات حالة Render الفعلية؛ منع دفع كود إلى arena | محجوب نشر المنتج حتى إثبات البوابة |
 - بيئة Linux، Node 24.24.0، npm 11.21.3. npm ci --no-audit --no-fund: 590 حزمة، 0. الاختبارات على المصدر المعدل: test:foundation 75/75، test:contract 3/3، test:identity 7/7، lint 0، typecheck 0، build 0. المحاولة الأولى typecheck/build تعثرت بسبب EROFS في مساحة العمل؛ أعيدت جميع الأوامر بنجاح في نسخة قابلة للكتابة بعد تحديث العقد. git diff --check PASS. PHP/Composer/psql غير متاحة؛ اختبار Laravel/PostgreSQL غير منفذ؛ لا ادعاء قبول P0 أو اعتماد بصري.
 - التالي: مراجعة المعاينة في الإنتاج دون كتابة بيانات حية، فصل bootstrap الأولي عن استعادة المالك، إصلاح SEO والتأكد من CI/Render في QA. لا انتقال لأي معلم.
+
+## دفعة P0-02 — تهيئة المالك والاستعادة وبوابة النشر
+- الأساس: e8574d8663c2a647d21bba908fd5cdae40c044ca. نفس فرع المراجعة fix/p0-preview-tracking؛ لا تغيير لفرع Render ولا دمج أو نشر.
+- اكتشاف المهارات: npx skills find 'Laravel application security authentication' نجح؛ لا مهارة Laravel مطابقة ذات مصدر موثوق في النتائج المراجعة، ولم تثبت حزمة. مراجع: Laravel 12 Prompts https://laravel.com/docs/12.x/prompts وRender Blueprint https://render.com/docs/blueprint-spec.
+| الملاحظة | التغيير | اختبار/دليل | حالة القبول |
+|---|---|---|---|
+| P0-AUD-19 | bootstrap أولي فقط بقفل PostgreSQL؛ رفض أي منظمة أو مستخدم موجود؛ لا كلمة مرور في argv؛ وضع env للتهيئة الأولى، إزالة المتغيرات من عملية الخدمة بعد التهيئة | OwnerProvisioningTest: إنشاء أول مالك، إعادة التشغيل دون تغيير، رفض الموظف المعطل؛ PHP parser PASS، PHPUnit NOT RUN | قيد التحقق |
+| P0-AUD-19 | استعادة منفصلة بتأكيد من shell تفاعلي موثوق؛ مالك نشط بمنظمة نشطة فقط؛ منع إعادة تفعيل الحسابات، إبطال جلسات قديمة وremember token وتغيير كلمة مؤقتة وتدقيق | OwnerProvisioningTest: استعادة وجلسة منتهية وتغيير كلمة، رفض staff/disabled، رفض non-interactive؛ PHP parser PASS، PHPUnit NOT RUN | قيد التحقق |
+| P0-AUD-22 | autoDeployTrigger: "off" للخدمتين في Blueprint؛ دليل تشغيل يطلب تحقق لوحة Render وQA ونسخة احتياطية واعتماد SHA قبل نشر مقصود | فحص YAML PASS؛ فحص shell entrypoint PASS؛ سياسة لوحة Render الفعلية NOT RUN | محجوب نشر المنتج حتى إثبات الإعداد الفعلي |
+- npm ci: 590 حزمة exit 0؛ foundation 75/75، contract 3/3، identity 7/7؛ lint/typecheck/build جميعها exit 0. فحص صياغة console.php وOwnerProvisioningTest عبر php-parser خارج تبعيات المشروع PASS (ليس PHP runtime)، git diff --check PASS.
+- PHP/Composer/PostgreSQL غير موجودة في البيئة؛ اختبارات Laravel الجديدة الخمسة معلقة على قاعدة al_riyada_control_test. لا تغيير في API HTTP أو مخطط DB. لا إجراء استعادة فعلي ولا قراءة/تغيير أسرار الإنتاج. ينبغي حذف OWNER_BOOTSTRAP_* من إعدادات الاستضافة بعد التهيئة؛ لا استعادة من الإقلاع التلقائي.
+- التالي: اختبار الخلفية والتكامل، التحقق الفعلي من إعدادات النشر، معالجة معاينة الإنتاج والتصنيفات المتبقية وSEO. لا تغيير حالة معلم.

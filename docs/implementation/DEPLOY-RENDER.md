@@ -40,10 +40,20 @@ serves on `$PORT`. A fresh database therefore needs no manual migration step.
 Provision the first owner once, from the service shell:
 
 ```bash
-php artisan identity:bootstrap --email=owner@example.com --name="Owner" --password='...' --yes
+php artisan identity:bootstrap
 ```
 
-It refuses to run twice, so re-running it is harmless.
+It refuses any existing organization or user without altering records. The password is entered using masked prompts. For a shell-less first deployment, set OWNER_BOOTSTRAP_EMAIL, OWNER_BOOTSTRAP_NAME and OWNER_BOOTSTRAP_PASSWORD as service secrets (not Git or argv); startup uses `--from-env --yes --no-interaction`. Remove all three immediately after the first login. Startup never resets an existing account.
+
+For an existing active owner, use a trusted interactive service shell only:
+
+```bash
+php artisan identity:recover-owner owner@example.test
+```
+
+Supply a new temporary password twice and explicitly confirm. The command rejects staff, inactive users/organizations, non-interactive calls and reuse of the current password; revokes old sessions via session_version; clears remember token; requires a password change at next sign-in; records an audit event without secrets. A shell-less service must obtain authorized shell access for recovery, never recycle bootstrap credentials.
+
+Release gate: the Blueprint declares `autoDeployTrigger: off` for both services. This is desired configuration, not evidence of current dashboard state. Before merging product fixes, an authorized operator must confirm both live services have auto-deploy disabled, verify the tested SHA in QA (API, PostgreSQL, web, login/recovery), and back up data. Then deploy the exact approved revision intentionally and validate health and critical journeys; do not use a blind rollback of database migrations.
 
 Check: `GET /up` answers 200.
 
@@ -68,8 +78,7 @@ against the real API.
 
 ## Known limits of this deployment
 
-- Visitor requests on the public site are still stored in the visitor's browser only; they do
-  not reach the company until the sales backend exists.
+- Production visitor requests use the public API; delivery and tracking must be verified on the approved build. Development preview remains browser-local.
 - Uploaded catalog media lives on the API service's local disk and is lost on redeploy until
   object storage is wired.
 - The API runs on PHP's built-in server (a few workers). Fine for the pilot; move to a real

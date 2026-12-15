@@ -15,6 +15,8 @@ services:
     runtime: docker
     rootDir: apps/api
     branch: arena/234cf096-al-riyada-control-v2
+    # Explicit release gate: deploy the verified commit only after owner approval.
+    autoDeployTrigger: "off"
     plan: free
     healthCheckPath: /up
     envVars:
@@ -56,6 +58,8 @@ services:
     runtime: node
     rootDir: apps/web
     branch: arena/234cf096-al-riyada-control-v2
+    # Explicit release gate: deploy the verified commit only after owner approval.
+    autoDeployTrigger: "off"
     plan: free
     buildCommand: npm ci && npm run build
     startCommand: npm start
